@@ -1,0 +1,23 @@
+{
+  "id": "org.geb.osworld",
+  "pack_version": "0.3.0",
+  "protocol_version": "1",
+  "benchmark": {
+    "name": "OSWorld",
+    "upstream_version": null,
+    "source_url": "https://github.com/xlang-ai/OSWorld",
+    "authorization": "not_configured"
+  },
+  "runtime": {
+    "native": "geb-native-v1",
+    "official": "not_configured"
+  },
+  "evaluation": {
+    "native_label": "GEB_NATIVE",
+    "verified_requires": "隔离桌面 VM、镜像及原生验证器"
+  },
+  "security": {
+    "network": "deny",
+    "code_execution": false
+  }
+}

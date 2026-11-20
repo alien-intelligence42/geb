@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["apps/server", "apps/cli", "apps/worker", "crates/*"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["fs", "limit", "set-header"] }
+uuid = { version = "1", features = ["v4"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sha2 = "0.10"
+geb-protocol = { path = "crates/geb-protocol" }
+geb-challenge = { path = "crates/geb-challenge" }
+geb-core = { path = "crates/geb-core" }
+geb-agent = { path = "crates/geb-agent" }
+geb-eval = { path = "crates/geb-eval" }
+geb-replay = { path = "crates/geb-replay" }
+geb-runner = { path = "crates/geb-runner" }

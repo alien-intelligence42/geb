@@ -1,0 +1,12 @@
+[package]
+name = "geb-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+geb-runner.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

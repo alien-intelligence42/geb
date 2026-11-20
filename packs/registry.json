@@ -1,0 +1,467 @@
+[
+  {
+    "id": "gsm8k",
+    "name": "GSM8K",
+    "zone": "Merchant Quarter",
+    "subtitle": "贸易城 · 数量与补给",
+    "color": "#e5ae68",
+    "version": "0.3.0",
+    "upstream_url": "https://github.com/openai/grade-school-math",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "授权题库与固定版本验证协议",
+    "challenge": {
+      "id": "supply",
+      "title": "远征队的补给",
+      "pack": "gsm8k",
+      "kind": "number",
+      "prompt": "18 位冒险者即将出发。每人每天需要 2 瓶药水，旅程持续 4 天。仓库已有 95 瓶，还需要采购多少瓶？",
+      "data": {
+        "unit": "瓶",
+        "people": 18,
+        "daily": 2,
+        "days": 4,
+        "stock": 95
+      },
+      "answer": 49,
+      "hints": [
+        "先计算全队每天需要的数量。",
+        "将人数 × 每天用量 × 天数，再减去库存。",
+        "18 × 2 × 4 − 95。"
+      ]
+    }
+  },
+  {
+    "id": "math",
+    "name": "MATH / MATH-500",
+    "zone": "Math Spire",
+    "subtitle": "魔法塔 · 数学与推理",
+    "color": "#b59af2",
+    "version": "0.3.0",
+    "upstream_url": "https://github.com/hendrycks/math",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "授权题库与数学等价性验证器",
+    "challenge": {
+      "id": "equation",
+      "title": "法阵的未知数",
+      "pack": "math",
+      "kind": "number",
+      "prompt": "法阵需要一个正整数作为钥匙。已知 x² − 5x + 6 = 0，请输入两个根中较大的一个。",
+      "data": {
+        "expression": "x² − 5x + 6 = 0"
+      },
+      "answer": 3,
+      "hints": [
+        "试着分解这个二次多项式。",
+        "寻找两个和为 5、积为 6 的数。",
+        "两个根分别为 2 和 3。"
+      ]
+    }
+  },
+  {
+    "id": "arc12",
+    "name": "ARC-AGI-1 / 2",
+    "zone": "Pattern Ruins",
+    "subtitle": "符文遗迹 · 观察与规律",
+    "color": "#79c7ed",
+    "version": "0.3.0",
+    "upstream_url": "https://arcprize.org/",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "授权任务与固定 ARC 版本",
+    "challenge": {
+      "id": "runes",
+      "title": "镜中的符文",
+      "pack": "arc12",
+      "kind": "grid",
+      "prompt": "古老的符文会在镜中完整显现。观察示例，沿竖直中轴左右镜像输入图案，在右侧画板绘制输出。",
+      "data": {
+        "examples": [
+          {
+            "input": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "output": [
+              [
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                1,
+                1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        "input": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            1,
+            0
+          ]
+        ],
+        "width": 3,
+        "height": 3
+      },
+      "answer": [
+        [
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "hints": [
+        "每一行的格子数量保持不变。",
+        "第一列和最后一列互换，中间一列保持不变。",
+        "先画右上角，再画中心，最后画下排中间和右侧。"
+      ]
+    }
+  },
+  {
+    "id": "arc3",
+    "name": "ARC-AGI-3",
+    "zone": "Unknown Labyrinth",
+    "subtitle": "未知迷宫 · 探索与反馈",
+    "color": "#daa4e2",
+    "version": "0.3.0",
+    "upstream_url": "https://arcprize.org/",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "官方环境 API、版本和隔离 Runner",
+    "challenge": {
+      "id": "labyrinth",
+      "title": "失落的回路",
+      "pack": "arc3",
+      "kind": "exploration",
+      "prompt": "移动光点，从左上角到右下角的能量出口。深色方块不可通过。这是 GEB 原创探索练习，不是官方 ARC-AGI-3 环境。",
+      "data": {
+        "map": [
+          [
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0
+          ]
+        ],
+        "goal": [
+          3,
+          3
+        ]
+      },
+      "answer": [
+        3,
+        3
+      ],
+      "hints": [
+        "先向右移动。",
+        "穿过第二列可进入第三行。",
+        "右、下、下、右、右、下。"
+      ]
+    }
+  },
+  {
+    "id": "osworld",
+    "name": "OSWorld",
+    "zone": "Machine Citadel",
+    "subtitle": "机械城 · 设备与依赖",
+    "color": "#8acbb1",
+    "version": "0.3.0",
+    "upstream_url": "https://github.com/xlang-ai/OSWorld",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "隔离桌面 VM、镜像及原生验证器",
+    "challenge": {
+      "id": "control",
+      "title": "唤醒传送网络",
+      "pack": "osworld",
+      "kind": "switches",
+      "prompt": "工程师留下三台设备。按照依赖顺序开启电源、冷却系统和传送网络，再验证设备状态。这是原创设备面板，并非真实 OSWorld 桌面。",
+      "data": {
+        "switches": [
+          {
+            "id": "power",
+            "name": "主电源",
+            "description": "为公会设备提供能量",
+            "requires": []
+          },
+          {
+            "id": "cooling",
+            "name": "冷却系统",
+            "description": "需要主电源在线",
+            "requires": [
+              "power"
+            ]
+          },
+          {
+            "id": "link",
+            "name": "传送网络",
+            "description": "需要电源与冷却同时在线",
+            "requires": [
+              "power",
+              "cooling"
+            ]
+          }
+        ]
+      },
+      "answer": true,
+      "hints": [
+        "冷却系统需要电源。",
+        "传送网络需要电源和冷却。",
+        "依次开启：主电源、冷却系统、传送网络。"
+      ]
+    }
+  },
+  {
+    "id": "swebench",
+    "name": "SWE-bench Verified",
+    "zone": "Code Forge",
+    "subtitle": "代码锻炉 · 阅读与修复",
+    "color": "#ed9b84",
+    "version": "0.3.0",
+    "upstream_url": "https://www.swebench.com/",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "隔离容器、授权仓库、测试及资源配额",
+    "challenge": {
+      "id": "patch",
+      "title": "修复锻炉计数器",
+      "pack": "swebench",
+      "kind": "choice",
+      "prompt": "计数器遗漏了最后一枚齿轮。选择正确的修复方案。本练习只检查修复选择，不执行代码，也不产生 SWE-bench 成绩。",
+      "data": {
+        "code": "def count_gears(n):\n    return sum(range(n))\n\n# Expected: count_gears(3) == 6",
+        "options": [
+          {
+            "id": "inclusive",
+            "text": "return sum(range(1, n + 1))"
+          },
+          {
+            "id": "double",
+            "text": "return n * 2"
+          },
+          {
+            "id": "negative",
+            "text": "return sum(range(-n, 0))"
+          }
+        ]
+      },
+      "answer": "inclusive",
+      "hints": [
+        "检查 range(n) 是否包含 n。",
+        "应累加从 1 到 n 的全部数字。",
+        "终点需要设置为 n + 1。"
+      ]
+    }
+  },
+  {
+    "id": "webarena",
+    "name": "WebArena",
+    "zone": "Web Bazaar",
+    "subtitle": "网络市集 · 信息与操作",
+    "color": "#e2ba77",
+    "version": "0.3.0",
+    "upstream_url": "https://github.com/web-arena-x/webarena",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "隔离网站集群、浏览器和目标验证器",
+    "challenge": {
+      "id": "bazaar",
+      "title": "挑选远征背包",
+      "pack": "webarena",
+      "kind": "browser",
+      "prompt": "补给官需要一个容量至少 20 L、价格不超过 50 金币的背包。将唯一符合条件的商品加入清单并提交。此处是原创本地商店，不是官方 WebArena。",
+      "data": {
+        "products": [
+          {
+            "id": "scout",
+            "name": "侦察背包",
+            "capacity": 12,
+            "price": 30
+          },
+          {
+            "id": "ranger",
+            "name": "游侠背包",
+            "capacity": 24,
+            "price": 45
+          },
+          {
+            "id": "royal",
+            "name": "皇家背包",
+            "capacity": 32,
+            "price": 80
+          }
+        ]
+      },
+      "answer": [
+        "ranger"
+      ],
+      "hints": [
+        "同时检查容量和价格。",
+        "侦察背包太小，皇家背包超出预算。",
+        "选择 24 L、45 金币的游侠背包。"
+      ]
+    }
+  },
+  {
+    "id": "bfcl",
+    "name": "BFCL",
+    "zone": "Tool Sanctum",
+    "subtitle": "工具神殿 · 函数与参数",
+    "color": "#a7c886",
+    "version": "0.3.0",
+    "upstream_url": "https://github.com/ShishirPatil/gorilla",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "授权样例、工具 Schema 和官方协议",
+    "challenge": {
+      "id": "tool",
+      "title": "召唤天气信使",
+      "pack": "bfcl",
+      "kind": "tool",
+      "prompt": "请调用天气工具，查询 Singapore 的摄氏温度。提交符合 Schema 的 JSON 调用。本练习验证调用结构，不访问真实天气服务。",
+      "data": {
+        "schema": {
+          "name": "get_weather",
+          "parameters": {
+            "city": "string",
+            "unit": "celsius | fahrenheit"
+          }
+        },
+        "template": {
+          "name": "get_weather",
+          "arguments": {
+            "city": "",
+            "unit": "celsius"
+          }
+        }
+      },
+      "answer": {
+        "name": "get_weather",
+        "arguments": {
+          "city": "Singapore",
+          "unit": "celsius"
+        }
+      },
+      "hints": [
+        "工具名是 get_weather。",
+        "arguments 中必须包含 city 与 unit。",
+        "city 填 Singapore，unit 填 celsius。"
+      ]
+    }
+  },
+  {
+    "id": "gaia",
+    "name": "GAIA",
+    "zone": "Research Isles",
+    "subtitle": "情报群岛 · 检索与整合",
+    "color": "#88bedc",
+    "version": "0.3.0",
+    "upstream_url": "https://huggingface.co/gaia-benchmark",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "合法任务访问、研究工具与文件权限",
+    "challenge": {
+      "id": "research",
+      "title": "寻找最后的航船",
+      "pack": "gaia",
+      "kind": "text",
+      "prompt": "阅读港口记录：哪艘船从月湾出发，且比「晨星号」更晚到达？提交船名。这是原创离线证据练习，不代表 GAIA 官方任务。",
+      "data": {
+        "documents": [
+          {
+            "title": "港口日志 · A",
+            "text": "晨星号从星港出发，于 14:00 抵达。银帆号从月湾出发，于 16:30 抵达。"
+          },
+          {
+            "title": "港口日志 · B",
+            "text": "曙光号从月湾出发，于 12:15 抵达。海鸥号从星港出发，于 17:00 抵达。"
+          }
+        ]
+      },
+      "answer": "银帆号",
+      "hints": [
+        "先找出从月湾出发的航船。",
+        "比较银帆号和曙光号的到达时间。",
+        "银帆号于 16:30 到达，晚于 14:00。"
+      ]
+    }
+  },
+  {
+    "id": "livecodebench",
+    "name": "LiveCodeBench",
+    "zone": "Algorithm Arena",
+    "subtitle": "算法竞技场 · 程序与序列",
+    "color": "#c5a0ed",
+    "version": "0.3.0",
+    "upstream_url": "https://livecodebench.github.io/",
+    "runner_status": "NOT_CONFIGURED",
+    "requirement": "隔离代码执行器、授权题库和测试用例",
+    "challenge": {
+      "id": "algorithm",
+      "title": "解读能量序列",
+      "pack": "livecodebench",
+      "kind": "number",
+      "prompt": "阅读下方程序，输入它的输出。此关为原创程序追踪练习，不执行提交代码，不产生 LiveCodeBench 成绩。",
+      "data": {
+        "code": "values = [3, 1, 4, 1, 5]\nbest = 0\nfor value in values:\n    best = max(best, value)\nprint(best)"
+      },
+      "answer": 5,
+      "hints": [
+        "best 保存目前遇到的最大值。",
+        "依次比较 3、1、4、1、5。",
+        "最终最大值为 5。"
+      ]
+    }
+  }
+]

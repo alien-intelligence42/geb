@@ -1,0 +1,23 @@
+{
+  "id": "org.geb.bfcl",
+  "pack_version": "0.3.0",
+  "protocol_version": "1",
+  "benchmark": {
+    "name": "BFCL",
+    "upstream_version": null,
+    "source_url": "https://github.com/ShishirPatil/gorilla",
+    "authorization": "not_configured"
+  },
+  "runtime": {
+    "native": "geb-native-v1",
+    "official": "not_configured"
+  },
+  "evaluation": {
+    "native_label": "GEB_NATIVE",
+    "verified_requires": "授权样例、工具 Schema 和官方协议"
+  },
+  "security": {
+    "network": "deny",
+    "code_execution": false
+  }
+}

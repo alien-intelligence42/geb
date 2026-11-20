@@ -1,0 +1,7 @@
+/target/
+/node_modules/
+/apps/web/dist/
+/data/
+/test-results/
+.env
+.DS_Store

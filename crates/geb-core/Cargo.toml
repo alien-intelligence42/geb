@@ -1,0 +1,15 @@
+[package]
+name = "geb-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+geb-protocol.workspace = true
+geb-challenge.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+geb-agent.workspace = true

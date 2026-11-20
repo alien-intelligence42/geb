@@ -1,0 +1,23 @@
+{
+  "id": "org.geb.math",
+  "pack_version": "0.3.0",
+  "protocol_version": "1",
+  "benchmark": {
+    "name": "MATH / MATH-500",
+    "upstream_version": null,
+    "source_url": "https://github.com/hendrycks/math",
+    "authorization": "not_configured"
+  },
+  "runtime": {
+    "native": "geb-native-v1",
+    "official": "not_configured"
+  },
+  "evaluation": {
+    "native_label": "GEB_NATIVE",
+    "verified_requires": "授权题库与数学等价性验证器"
+  },
+  "security": {
+    "network": "deny",
+    "code_execution": false
+  }
+}

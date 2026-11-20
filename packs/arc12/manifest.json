@@ -1,0 +1,23 @@
+{
+  "id": "org.geb.arc12",
+  "pack_version": "0.3.0",
+  "protocol_version": "1",
+  "benchmark": {
+    "name": "ARC-AGI-1 / 2",
+    "upstream_version": null,
+    "source_url": "https://arcprize.org/",
+    "authorization": "not_configured"
+  },
+  "runtime": {
+    "native": "geb-native-v1",
+    "official": "not_configured"
+  },
+  "evaluation": {
+    "native_label": "GEB_NATIVE",
+    "verified_requires": "授权任务与固定 ARC 版本"
+  },
+  "security": {
+    "network": "deny",
+    "code_execution": false
+  }
+}
