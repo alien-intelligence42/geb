@@ -36,14 +36,14 @@ test('Native resets consume the shared action budget and concurrent requests com
  expect((await act(request,s,current.seq,{name:'RESET'})).status()).toBe(422);
 });
 
-async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-arc]').click();await expect(page.locator('[data-arc-game]')).toHaveCount(3);}
+async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.keyboard.press('Escape');await page.getByRole('button',{name:/远征地图/}).click();await page.locator('[data-open-arc]').click();await expect(page.locator('[data-arc-game]')).toHaveCount(3);}
 
 test('Real keyboard gameplay survives refresh and provides an immutable visual replay',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);await page.screenshot({path:'test-results/arc3-catalog.png',fullPage:true});
  await page.locator(`[data-arc-game="${games[0].id}"]`).click();await expect(page.locator('#arc-board')).toBeVisible();
  const initial=await page.locator('#arc-board').evaluate(c=>c.toDataURL());await page.locator('#arc-board').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
  await expect(page.locator('#arc-feedback')).toContainText('ACTION4');const after=await page.locator('#arc-board').evaluate(c=>c.toDataURL());expect(after).not.toBe(initial);
- await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-arc]').click();await page.getByRole('button',{name:'继续探索',exact:true}).click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(after);
+ await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.keyboard.press('Escape');await page.getByRole('button',{name:/远征地图/}).click();await page.locator('[data-open-arc]').click();await page.getByRole('button',{name:'继续探索',exact:true}).click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(after);
  await page.screenshot({path:'test-results/arc3-playing.png',fullPage:true});
  await page.getByRole('button',{name:'查看逐步回放',exact:true}).click();await expect(page.locator('#arc-frame-label')).toHaveText('1 / 2');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(initial);await expect(page.getByRole('button',{name:'动作 4',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'下一帧',exact:true}).click();expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(after);

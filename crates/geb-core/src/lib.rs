@@ -423,11 +423,14 @@ impl Game {
                 }
                 if e.id == "mentor" {
                     self.progress.quest_started = true;
-                    self.message=if self.config.world=="guild"{"艾琳：传送门失去了能量。帮补给官筹齐药水，解读镜像符文，再让工程师的设备恢复运转。集齐三枚符文后，回来激活传送门。"}else{"艾琳：完成本区域的原创试炼，获得符文，然后激活传送门结束远征。"}.into();
+                    self.message=if self.config.world=="guild"{"艾琳：远征队的回讯中断了，传送门也失去了能量。先帮米洛筹齐补给，解读研究台的镜像符文，再让诺瓦的设备恢复运转。集齐三枚符文，重启传送门，我们才能追查失联的航路。"}else{"艾琳：完成本区域的原创试炼，获得符文，然后激活传送门结束远征。"}.into();
                     if self.external_definition.is_some() {
                         self.message="艾琳：这次挑战使用已导入的源任务。前往试炼站提交答案；结果由独立 Worker 验证，来源和证据会随运行保存。".into();
                     } else if !self.world.quest_order.is_empty() {
                         self.message = format!("艾琳：欢迎来到{}。依照任务列表完成三处试炼；每获得一枚符文，下一处机关便会解锁。集齐三枚符文后激活传送门。", self.world.area);
+                    }
+                    if self.config.world == "arc12" && self.external_definition.is_none() {
+                        self.message = "艾琳：这座遗迹保存着失联航路的三段拓印。观察石上留下的输入与输出，复原镜像规律。依次修复三处符文，再激活传送门，把完整拓印带回公会。它能标出信标的位置，却不能替你解开门后的规则。".into();
                     }
                     kind = "quest.started";
                 } else if e.id == "guild_portal" {
@@ -444,7 +447,11 @@ impl Game {
                     self.progress.xp += 150;
                     self.progress.coins += 50;
                     self.status = "FINISHED".into();
-                    self.message = "传送门已重启！公会的十条远征路线再次点亮。".into();
+                    self.message = match self.config.world.as_str() {
+                        "guild" => "传送门已重启，但远征队仍未回应。艾琳请你前往符文遗迹，追查失联的航路。打开主线日志继续。",
+                        "arc12" if self.external_definition.is_none() => "三段航路拓印已复原。返回主线日志，将拓印交给艾琳，开启未知迷宫的信标委托。",
+                        _ => "传送门已重启！本区域的远征记录已经保存。",
+                    }.into();
                     kind = "run.finished";
                 } else {
                     if !self.progress.quest_started {

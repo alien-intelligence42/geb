@@ -24,6 +24,7 @@ use tokio::{
     sync::Mutex as AsyncMutex,
 };
 use uuid::Uuid;
+mod journey;
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Environment {
@@ -86,12 +87,21 @@ struct Run {
     status: String,
     started: u64,
     updated: u64,
+    #[serde(default)]
+    journey_id: Option<String>,
+    #[serde(default)]
+    signal_recovered: bool,
 }
 impl Run {
+    fn accept_observation(&mut self, observation: Observation) {
+        self.signal_recovered |= journey::recovered(&observation);
+        self.observation = observation;
+    }
     fn public(&self) -> Value {
         json!({"run_id":self.id,"game_id":self.game.id,"title":self.game.title,"seq":self.seq,
             "status":self.status,"observation":self.observation,"actions":self.actions.len(),
             "max_actions":self.max_actions,"seed":self.seed,"started":self.started,"updated":self.updated,
+            "journey_id":self.journey_id,"signal_recovered":self.signal_recovered,
             "resets":self.actions.iter().filter(|a|a.name=="RESET").count(),
             "evaluation_label":"UNVERIFIED","mode":"LOCAL_PRACTICE","verified":false,
             "provenance":{"source_url":self.game.source_url,"environment_sha256":self.game.environment_sha256,
@@ -199,6 +209,7 @@ impl Arcade {
             .unwrap_or_default();
         let conn = Connection::open(data.join("arc3.sqlite")).expect("ARC database");
         conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS arc_runs(id TEXT PRIMARY KEY,state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS arc_frames(run_id TEXT NOT NULL,seq INTEGER NOT NULL,payload TEXT NOT NULL,hash TEXT NOT NULL,request_key TEXT,request TEXT NOT NULL,PRIMARY KEY(run_id,seq),UNIQUE(run_id,request_key));").expect("ARC schema");
+        conn.execute_batch("CREATE TABLE IF NOT EXISTS journeys(id TEXT PRIMARY KEY,rune_run_id TEXT,restored INTEGER NOT NULL DEFAULT 0);").expect("journey schema");
         Self {
             manifest: Arc::new(manifest),
             root: root.into(),
@@ -322,6 +333,7 @@ struct Create {
     seed: u32,
     #[serde(default = "default_budget")]
     max_actions: usize,
+    journey_id: Option<String>,
 }
 fn default_budget() -> usize {
     500
@@ -338,8 +350,11 @@ async fn catalog(State(app): State<App>) -> Json<Value> {
         json!({"ready":app.arcade.ready(),"games":app.arcade.manifest.games,"sdk_version":app.arcade.manifest.sdk_version,"engine_version":app.arcade.manifest.engine_version,"mode":"LOCAL_PRACTICE"}),
     )
 }
-async fn create(State(app): State<App>, Json(req): Json<Create>) -> ApiResult {
+async fn create(State(app): State<App>, headers: HeaderMap, Json(req): Json<Create>) -> ApiResult {
     let arc = &app.arcade;
+    if let Some(id) = &req.journey_id {
+        journey::authorize_launch(&app, id, &headers, &req.game_id)?;
+    }
     if !arc.ready() {
         return Err(ApiError(
             503,
@@ -372,6 +387,8 @@ async fn create(State(app): State<App>, Json(req): Json<Create>) -> ApiResult {
         status: "RUNNING".into(),
         started: now(),
         updated: now(),
+        journey_id: req.journey_id,
+        signal_recovered: false,
     };
     arc.store
         .lock()
@@ -477,7 +494,8 @@ async fn actions(
     if current.seq != req.observation_seq || current.status != "RUNNING" {
         return Err(ApiError(409, "运行状态已变化，本次动作未保存".into()));
     }
-    run.observation = result?;
+    // A native checkpoint is permanent story evidence, even after RESET.
+    run.accept_observation(result?);
     run.seq += 1;
     run.updated = now();
     if run.observation.state == "WIN" {
@@ -528,6 +546,7 @@ async fn replay(State(app): State<App>, Path(id): Path<String>, headers: HeaderM
 }
 pub fn routes() -> Router<App> {
     Router::new()
+        .merge(journey::routes())
         .route("/api/v1/arc3/environments", get(catalog))
         .route("/api/v1/arc3/runs", post(create))
         .route("/api/v1/arc3/runs/{id}", get(observation))
