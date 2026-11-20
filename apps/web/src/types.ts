@@ -12,6 +12,6 @@ export interface Observation {
 export interface Action { type: string; params: Record<string, unknown> }
 export interface GameEvent { kind: string; message: string; data: any }
 export interface Frame { seq: number; timestamp_ms: number; action: Action | null; events: GameEvent[]; observation: Observation }
-export interface Pack { id: string; name: string; zone: string; subtitle: string; color: string; pack_version: string; runner_status: string; imported_tasks: number; requirement: string; native_ready: boolean; challenge_title: string; upstream_url: string }
+export interface Pack { interactive_ready?: boolean; id: string; name: string; zone: string; subtitle: string; color: string; pack_version: string; runner_status: string; imported_tasks: number; requirement: string; native_ready: boolean; challenge_title: string; upstream_url: string }
 
 export interface ImportedTask { id: string; pack: string; title: string; kind: string; upstream_task_id: string; evaluation_label: string; task_sha256: string; provenance: { source_url: string; upstream_version: string; license: string; split: string; origin: string } }

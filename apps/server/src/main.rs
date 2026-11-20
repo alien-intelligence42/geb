@@ -22,6 +22,7 @@ use tower_http::{
     limit::RequestBodyLimitLayer, services::ServeDir, set_header::SetResponseHeaderLayer,
 };
 use uuid::Uuid;
+mod arc3;
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -88,6 +89,7 @@ struct App {
     model: Option<Arc<ModelConnector>>,
     catalog: Arc<geb_runner::Catalog>,
     worker: geb_runner::WorkerClient,
+    arcade: arc3::Arcade,
 }
 fn authorize<'a>(d: &'a Data, id: &str, h: &HeaderMap) -> Result<&'a Session, ApiError> {
     let s = d
@@ -137,7 +139,7 @@ fn record(
 }
 async fn health(State(app): State<App>) -> Json<Value> {
     Json(
-        json!({"status":"ok","version":env!("CARGO_PKG_VERSION"),"protocol_version":"1","model_configured":app.model.is_some(),"model_id":app.model.as_ref().map(|m|m.model()),"official_runners":"NOT_CONFIGURED","static_worker_ready":app.worker.ready(),"imported_tasks":app.catalog.tasks.len()}),
+        json!({"status":"ok","version":env!("CARGO_PKG_VERSION"),"protocol_version":"1","model_configured":app.model.is_some(),"model_id":app.model.as_ref().map(|m|m.model()),"official_runners":"NOT_CONFIGURED","arc3_ready":app.arcade.ready(),"static_worker_ready":app.worker.ready(),"imported_tasks":app.catalog.tasks.len()}),
     )
 }
 async fn worlds() -> Json<Value> {
@@ -152,7 +154,7 @@ async fn worlds() -> Json<Value> {
     Json(json!(worlds))
 }
 async fn benchmarks(State(app): State<App>) -> Json<Value> {
-    Json(json!(geb_challenge::packs().into_iter().map(|p|{let count=app.catalog.tasks.values().filter(|t|t.pack==p.id).count();json!({"id":p.id,"name":p.name,"zone":p.zone,"subtitle":p.subtitle,"color":p.color,"pack_version":p.version,"upstream_url":p.upstream_url,"runner_status":if count>0&&app.worker.ready(){"STATIC_READY"}else{p.runner_status.as_str()},"imported_tasks":count,"official_verified":false,"requirement":p.requirement,"native_ready":true,"evaluation_label":"GEB_NATIVE","challenge_title":p.challenge.title})}).collect::<Vec<_>>()))
+    Json(json!(geb_challenge::packs().into_iter().map(|p|{let count=app.catalog.tasks.values().filter(|t|t.pack==p.id).count();json!({"id":p.id,"name":p.name,"zone":p.zone,"subtitle":p.subtitle,"color":p.color,"pack_version":p.version,"upstream_url":p.upstream_url,"runner_status":if count>0&&app.worker.ready(){"STATIC_READY"}else{p.runner_status.as_str()},"interactive_ready":p.id=="arc3"&&app.arcade.ready(),"imported_tasks":count,"official_verified":false,"requirement":p.requirement,"native_ready":true,"evaluation_label":"GEB_NATIVE","challenge_title":p.challenge.title})}).collect::<Vec<_>>()))
 }
 async fn tasks(State(app): State<App>) -> Json<Value> {
     Json(
@@ -576,6 +578,7 @@ async fn main() {
                 .unwrap_or_else(|| data_dir.join("tasks")),
         )),
         worker: geb_runner::WorkerClient::discover(),
+        arcade: arc3::Arcade::new(&root, &data_dir),
     };
     for error in &app.catalog.errors {
         eprintln!("Task import error: {error}");
@@ -602,6 +605,7 @@ async fn main() {
         }
     });
     let router=Router::new().route("/api/v1/health",get(health)).route("/api/v1/worlds",get(worlds)).route("/api/v1/benchmarks",get(benchmarks)).route("/api/v1/tasks",get(tasks)).route("/api/v1/sessions",post(create)).route("/api/v1/runs",get(runs)).route("/api/v1/sessions/{id}/observation",get(observation)).route("/api/v1/sessions/{id}/actions",post(actions)).route("/api/v1/sessions/{id}/agent-step",post(agent_step)).route("/api/v1/sessions/{id}/results",get(results)).route("/api/v1/sessions/{id}/replay",get(replay)).route("/api/v1/sessions/{id}/stream",get(stream)).route("/api/v1/sessions/{id}/{op}",post(control))
+        .merge(arc3::routes())
         .fallback_service(ServeDir::new(root.join("apps/web/dist")))
         .layer(RequestBodyLimitLayer::new(64*1024))
         .layer(SetResponseHeaderLayer::if_not_present(header::X_CONTENT_TYPE_OPTIONS,header::HeaderValue::from_static("nosniff")))

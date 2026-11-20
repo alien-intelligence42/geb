@@ -1,14 +1,15 @@
 {
   "name": "geb",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "cargo build -p geb-worker && cargo run -p geb-server",
     "build": "tsc --noEmit && vite build",
     "dev:web": "vite --host 127.0.0.1",
     "test": "cargo test --workspace",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "setup:arc3": "python3 scripts/setup-arc3.py"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",

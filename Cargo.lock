@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "geb-agent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-protocol",
  "reqwest",
@@ -292,7 +292,7 @@ dependencies = [
 
 [[package]]
 name = "geb-challenge"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-protocol",
  "serde",
@@ -302,7 +302,7 @@ dependencies = [
 
 [[package]]
 name = "geb-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-agent",
  "geb-core",
@@ -314,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "geb-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-agent",
  "geb-challenge",
@@ -326,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "geb-eval"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-protocol",
  "serde",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "geb-protocol"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "geb-replay"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-protocol",
  "rusqlite",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "geb-runner"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-challenge",
  "serde",
@@ -366,7 +366,7 @@ dependencies = [
 
 [[package]]
 name = "geb-server"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "geb-agent",
@@ -376,8 +376,10 @@ dependencies = [
  "geb-protocol",
  "geb-replay",
  "geb-runner",
+ "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tower-http",
  "uuid",
@@ -385,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "geb-worker"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "geb-runner",
  "serde_json",

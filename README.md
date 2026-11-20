@@ -1,6 +1,6 @@
 # GEB · Game for Every Benchmark
 
-根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.3 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 像素 RPG、Human / Agent / Replay，以及十张区域地图、三十处原创试炼。
+根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.4 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 像素 RPG、Human / Agent / Replay，十张区域地图、三十处原创试炼，以及真实 ARC-AGI-3 本地交互环境。
 
 当前可以完成首章与十个原创区域，并导入真实 GSM8K / ARC 源任务，通过独立 Rust Worker 验证。原创任务标记 `GEB_NATIVE`，导入任务标记 `UNVERIFIED`。**这不是已完成官方 Benchmark 集成的 v1.0**：桌面/代码/浏览器隔离环境与完整官方协议仍未接入。
 
@@ -25,6 +25,47 @@ npm run dev:web
 打开 Vite 输出的地址。Vite 把 `/api` 和 WebSocket 请求代理到 `127.0.0.1:3000`；无需每次重建前端。正式本地预览由 Rust 直接提供 `apps/web/dist`。
 
 `GEB_PORT` 可调整后端端口；`GEB_DATA_DIR` 可调整数据目录，默认 `data/`。若修改后端端口，也要相应修改 Vite 的代理。
+
+## 真实 ARC-AGI-3 实验室
+
+首页点击「进入真实 ARC-AGI-3」，或从「远征地图」进入 ARC 实验室。当前接入三个官方公开环境：`ls20-9607627b`、`ft09-0d8bbf25`、`vc33-5430563c`。游戏画面、允许动作、关卡完成与失败状态均由官方 SDK / 引擎返回。方向键对应 ACTION1–4，空格对应 ACTION5，点击对应 ACTION6，Z 对应 ACTION7；界面只显示当前环境允许的操作。
+
+首次安装（macOS / Linux，需要联网）：
+
+```sh
+npm run setup:arc3
+npm run build
+npm run dev
+```
+
+安装脚本在 `data/arc3/` 内创建独立 Python 3.12、SDK 和依赖，不修改系统 Python。SDK 固定为 `arc-agi==0.9.10`，引擎固定为 `arcengine==0.9.3`，全部 Python 依赖见 `scripts/arc3/requirements.txt`。脚本下载三个指定版本的公开环境，保存文件 SHA-256 和初始画面，并实际验证离线加载。重新执行会检查已有文件，不静默替换版本；首次下载需要官方服务可访问。
+
+安装后游戏使用 `OFFLINE` 模式，无需 ARC API 密钥或模型密钥。支持键盘、鼠标、触屏、原生 RESET、刷新继续、逐步回放、JSON 导出。每次运行默认最多 500 个动作（包括重置）；API 可设置 10–1000。原生 WIN 结束运行，GAME_OVER 允许使用原生 RESET 重试；重置不会清除累计行动数。
+
+本轮接入提供**真人玩法与统一动作 API**，尚未把配置模型的自动操作接入 ARC 实验室。原有 RPG 的模型入口仍使用原有规则与接口。此处是可重试的公开环境练习，结果为 `UNVERIFIED / LOCAL_PRACTICE`，不计算或上传官方排行榜成绩。
+
+运行与凭据保存在本地 `arc3.sqlite`，原生帧与动作记录组成 SHA-256 链。Worker 重启后从固定版本环境、种子和已保存动作重建状态，执行下一步前核对重建画面。环境或 SDK 版本变化、Worker 错误和过期动作都不会写成一次成功操作。Python 子进程清空环境变量、限制请求/响应和执行超时；只加载已锁定的官方环境文件，不接受用户代码。这是进程边界，**不是 OS 级代码沙箱**。
+
+`data/arc3/` 的运行时、下载环境与 `arc3.sqlite` 均不提交到 Git。更换运行时目录可设置 `GEB_ARC3_DIR`。未安装环境时，公会与原有静态任务仍可使用。
+
+API：
+
+- `GET /api/v1/arc3/environments`：公开目录、初始画面和就绪状态。
+- `POST /api/v1/arc3/runs`：`{"game_id":"ls20-9607627b","seed":0,"max_actions":500}`，返回 `token` 和公开 `run`。
+- `GET /api/v1/arc3/runs/{id}`：使用 `Authorization: Bearer <token>` 恢复当前画面。
+- `POST /api/v1/arc3/runs/{id}/actions`：同一凭据加 `Idempotency-Key`；正文为 `{"observation_seq":0,"action":{"name":"ACTION4"}}`。点击时使用 `{"name":"ACTION6","x":10,"y":20}`，坐标范围 0–63。
+- `POST /api/v1/arc3/runs/{id}/finish`：结束当前探索；`GET .../{id}/replay` 返回原生帧、动作与版本证据。两者都需凭据。
+
+真实环境的离线集成测试：
+
+```sh
+data/arc3/venv/bin/python scripts/arc3/test_worker.py
+npm run test:e2e -- tests/end-to-end/arcade.spec.js
+```
+
+浏览器 ARC 测试仅在安装了官方环境时运行，未安装时会明确标记 skip。测试覆盖动作与状态集成，不宣称已解出三个游戏的全部关卡。
+
+上游：[官方 Toolkit](https://github.com/arcprize/ARC-AGI)、[ARC-AGI-3](https://arcprize.org/arc-agi/3)。原始环境保存在用户本地；仓库不重新分发环境源码。
 
 ## 真实源任务
 
@@ -165,7 +206,7 @@ cargo run -p geb-cli -- bfcl
 | M2 · Agent Runtime | 规则基线可通关；模型连接、预算和错误计费有模拟服务测试；真实模型通关尚未验证 |
 | 十个主题区域 | 十张独立地形、三十处原创试炼、顺序解锁与任务导航；真人/规则 Agent 通关与移动端验证 |
 | M3 · Static / Grid | GSM8K / ARC 原始数据导入、独立 Worker、真实上游训练样例、地图挑战与证据已接通；MATH/BFCL/GAIA 有受限的规范化静态任务接口，均为 UNVERIFIED |
-| M4 · 外部环境 | 尚无桌面、代码和浏览器隔离 Runner；AC-05 / AC-06 尚未达标 |
+| M4 · 外部环境 | ARC-AGI-3 已接官方 SDK 与三个真实离线环境；桌面、代码和浏览器隔离 Runner 尚未接入，AC-05 / AC-06 尚未达标 |
 | M5 · Release Hardening | 已有本地鉴权、持久化、回放和移动端测试；云端多租户、资源队列、沙箱执行、运营治理尚未实现 |
 | 可扩展性 | 现有验证类型可增加数据定义；全新任务语义仍需新增 Rust 验证器与对应 UI |
 
