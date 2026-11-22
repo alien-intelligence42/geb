@@ -71,6 +71,21 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Positio
  rect(44,190,27,4,'#d9bc83');rect(42,194,31,3,'#9b784d');
  if(life?.gifted){rect(80,183,9,9,'#ba694b');rect(78,181,13,3,'#e09569');flower(84,175,'#e6a9cf');flower(79,178,'#e8c9f0');}
  for(let i=0;i<3;i++){rect(34+i*11,210,3,17,'#b99159');rect(32+i*11,214,15,3,'#dbbb7e');}
+ // Persistent community repairs are drawn into the same camp.
+ if(life?.improvements?.[0])for(const [x,y] of [[57,238],[121,292],[162,320]]){
+  rect(x-2,y,4,15,'#825d37');rect(x-5,y-10,10,12,'#614d35');rect(x-3,y-8,6,8,'#f6d578');rect(x-1,y-7,2,6,'#fff1b5');rect(x-6,y-12,12,3,'#b38950');
+  // Mirrored marks echo the first seal without altering its puzzle.
+  rect(x-4,y-4,2,2,'#9a713d');rect(x+2,y-4,2,2,'#9a713d');
+ }
+ if(life?.improvements?.[1]){
+  rect(129,183,3,32,'#9d7549');rect(155,183,3,32,'#9d7549');rect(128,182,31,3,'#c7a26a');rect(130,187,27,2,'#a98c5b');
+  for(let x=132;x<157;x+=8){rect(x,181,5,3,'#719447');flower(x,180,'#e6b1da');}
+  rect(142,187,1,6,'#c5b991');rect(140,193,5,4,'#d8b85f');
+ }
+ if(life?.improvements?.[2]){
+  rect(108,312,5,29,'#7f6545');rect(103,297,15,18,'#6d614b');rect(105,300,5,12,'#e8b7a8');rect(111,300,5,12,'#a9d9c7');rect(103,295,15,3,'#d6b966');rect(108,292,5,3,'#f4d77c');
+  for(let i=0;i<5;i++){rect(35+i*12,202+i%2,11,1,'#a28e59');rect(38+i*12,203+i%2,5,5,i%2?'#c6d092':'#d3a380');}
+ }
  // Lily pads and reeds belong to water tiles, leaving every path readable.
  for(const [x,y] of [[185,164],[220,110],[112,89],[310,312],[433,270],[99,352]]){
   if(!land(Math.floor(x/T),Math.floor(y/T))){rect(x-5,y,10,3,'#619c73');rect(x-3,y-2,6,2,'#8bbf82');if(x%2)flower(x,y-2,'#e6b0c2');}
@@ -94,7 +109,12 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Positio
  const things=[...w.entities.map(e=>({y:e.position.y*T+18,e})),{y:at.y*T+18,e:null}].sort((a,b)=>a.y-b.y);
  for(const item of things){const e=item.e;if(!e){character(at.x*T+16,item.y,false,Math.abs(w.player.x-at.x)+Math.abs(w.player.y-at.y)>.05);continue;}
   const x=e.position.x*T+16,y=e.position.y*T+18;
-  if(e.kind==='guide')character(x,y,true,false);
+  if(e.kind==='find'){
+   if(e.completed){rect(x-4,y+7,9,2,'#9aad67');continue;}
+   rect(x-10,y+5,21,7,'#4e743955');rect(x-9,y-4,19,14,e.locked?'#9e9367':'#c7a66b');rect(x-6,y-7,13,4,'#dec590');rect(x-1,y-6,3,17,'#907450');
+   if(e.id==='find-1')rect(x-5,y-1,5,6,'#daba6e');if(e.id==='find-2'){rect(x-6,y-1,5,5,'#b4d4ca');rect(x+3,y+1,4,4,'#dfacc4');}
+   if(!e.locked){rect(x+12,y-13,1,5,'#fff0b5');rect(x+10,y-11,5,1,'#fff0b5');}
+  }else if(e.kind==='guide')character(x,y,true,false);
   else if(e.kind==='campfire'){
    rect(x-10,y+6,22,6,'#8b8064');rect(x-8,y+5,16,4,'#765030');rect(x-5,y,11,9,'#d78235');rect(x-3,y-5,7,12,'#f4bd52');rect(x,y-7+(reduced?0:Math.sin(t/130)*2),3,10,'#ffe493');
    if(!reduced){const rise=(t/90)%20;rect(x+3+Math.sin(t/900)*3,y-14-rise,3,3,'#e5dfbd66');}
@@ -119,7 +139,7 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Positio
   }
   const nearby=Math.abs(e.position.x-w.player.x)+Math.abs(e.position.y-w.player.y)<=1;
   if(hovered===e.id||nearby){c.strokeStyle='#ffed9d';c.lineWidth=1;c.strokeRect(e.position.x*T+2,e.position.y*T+2,28,28);}
-  if(hovered===e.id||nearby||['gate','seal'].includes(e.kind)){
+  if(hovered===e.id||nearby||['gate','seal','find'].includes(e.kind)){
    const label=e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':e.name;c.font='8px sans-serif';c.textAlign='center';
    rect(x-label.length*4-4,y+19,label.length*8+8,12,'#334f35df');c.fillStyle=e.locked?'#d5d5a5':'#fff0c5';c.fillText(label,x,y+28);
   }
@@ -129,11 +149,15 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Positio
  }
  if(evening){rect(0,0,512,384,'#69465c38');const glow=c.createRadialGradient(80,210,0,80,210,50);glow.addColorStop(0,'#ffc35b44');glow.addColorStop(1,'#ffc35b00');c.fillStyle=glow;c.fillRect(30,160,100,100);}
  else if(life?.phase==='morning'){rect(0,0,512,384,'#ffdf7f0b');}
+ if(evening&&life?.improvements?.[0])for(const [x,y] of [[57,233],[121,287],[162,315]]){const g=c.createRadialGradient(x,y,0,x,y,23);g.addColorStop(0,'#ffe7a577');g.addColorStop(1,'#ffd87800');c.fillStyle=g;c.fillRect(x-23,y-23,46,46);}
+ if(life?.improvements?.[2]){const g=c.createRadialGradient(111,306,2,111,306,evening?65:28);g.addColorStop(0,'#fff3b166');g.addColorStop(1,'#fff3b100');c.fillStyle=g;c.fillRect(46,241,130,130);}
+
 }
 
 export function campIcon(kind:string):string{
  const head='<svg viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges">';
  const art:Record<string,string>={
+  book:'<path fill="#73533b" d="M5 4h23v25H5z"/><path fill="#e8d09a" d="M8 6h18v20H8z"/><path fill="#b29c66" d="M7 6h3v21H7zM13 10h10v2H13zM13 15h10v2H13zM13 20h7v2H13z"/>',
   seed:'<path fill="#a27742" d="M6 15h20v13H6z"/><path fill="#e5c884" d="M8 17h16v9H8z"/><path fill="#609441" d="M15 6h3v13h-3zM7 7h8v5H7zM18 4h8v6h-8z"/>',
   water:'<path fill="#69a2ae" d="M5 14h17v13H5zM22 17h6v4h-6zM26 12h4v7h-4z"/><path fill="#b2d3cd" d="M7 10h12v4H7zM4 17H1v8h4v-3H3v-3h1z"/><path fill="#d4e8d3" d="M27 25h2v3h-2z"/>',
   flower:'<path fill="#648f44" d="M15 13h3v16h-3zM7 20h8v4H7zM18 17h7v4h-7z"/><path fill="#d891b7" d="M11 3h11v17H11zM7 7h19v9H7z"/><path fill="#f3d480" d="M13 9h7v6h-7z"/>',

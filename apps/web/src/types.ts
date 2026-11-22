@@ -1,4 +1,4 @@
-export interface CampLife { day:number; phase:"morning"|"afternoon"|"evening"; garden:{planted:boolean;watered:boolean;growth:number}; flowers:number; gifted:boolean; objective:string }
+export interface CampLife { improvements:boolean[]; day:number; phase:"morning"|"afternoon"|"evening"; garden:{planted:boolean;watered:boolean;growth:number}; flowers:number; gifted:boolean; objective:string }
 export interface Position { x: number; y: number }
 export interface Entity { id: string; name: string; kind: string; position: Position; challenge_id: string | null; completed: boolean; locked?: boolean }
 export interface Challenge { id: string; title: string; pack: string; kind: string; prompt: string; data: any; state: any; attempts: number; evaluation_label: string; hint_level: number }

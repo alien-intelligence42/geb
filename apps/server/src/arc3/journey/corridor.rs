@@ -1,6 +1,8 @@
 //! A playable GEB overworld around native ARC chambers. Its original seal
 //! puzzles have their own validator; they never count as native ARC success.
 use super::*;
+#[path = "camp.rs"]
+mod camp;
 
 const SEALS: [(i32, i32); 3] = [(3, 8), (9, 7), (12, 3)];
 const GATES: [(i32, i32); 3] = [(5, 8), (9, 5), (13, 2)];
@@ -29,6 +31,8 @@ pub(super) struct Corridor {
     flowers: u32,
     #[serde(default)]
     gifted: bool,
+    #[serde(default)]
+    projects: camp::Projects,
 }
 fn first_day() -> u32 {
     1
@@ -56,6 +60,7 @@ impl Default for Corridor {
             garden: Garden::default(),
             flowers: 0,
             gifted: false,
+            projects: camp::Projects::default(),
         }
     }
 }
@@ -198,22 +203,24 @@ pub(super) fn public(c: &Corridor, id: &str, nodes: &[Value], restored: bool) ->
         entities.push(json!({"id":format!("seal-{i}"),"name":TITLES[i],"kind":"seal","position":{"x":SEALS[i].0,"y":SEALS[i].1},"completed":c.seals[i],"locked":locked}));
         entities.push(json!({"id":format!("gate-{i}"),"name":NODES[i].1,"kind":"gate","position":{"x":GATES[i].0,"y":GATES[i].1},"completed":recovered[i],"locked":locked||!c.seals[i]}));
     }
+    entities.extend(camp::entities(c, nodes));
     let challenge=c.active.map(|i|json!({"id":format!("{id}:seal-v1:{i}"),"title":TITLES[i],"kind":"arc","pack":"geb-seals",
         "prompt":"石碑留下了两次变化。观察它们共有的规律，在空白石板上补出第三次变化。",
         "data":puzzle(i).0,"state":{},"attempts":c.attempts[i],"evaluation_label":"GEB_NATIVE","hint_level":0}));
     let current = recovered.iter().position(|v| !*v);
     let objective = match current {
         Some(i) if !c.seals[i] => format!("走近{}，解读图案，唤醒回声门。", TITLES[i]),
+        Some(2) => "进入归航核心，找回最后一段回声，再回营地敲响归航钟。".into(),
         Some(i) => format!("进入{}，完成一个原生关卡，接通下一段木桥。", NODES[i].1),
         None if restored => "归航钟已经响起。远征完成，可以重访各岛继续深入。".into(),
         None => "三段回声已经齐备。沿接通的木桥回营地，敲响归航钟。".into(),
     };
     json!({"seq":c.seq,"player":{"x":c.x,"y":c.y},"tiles":tiles(recovered),"entities":entities,
         "seals":c.seals,"active":challenge,"journal":c.journal,"objective":objective,
-        "bridges":[recovered[0],recovered[1]],"restored":restored,
+        "bridges":[recovered[0],recovered[1]],"restored":restored,"community":camp::public(c,nodes),
         "life":{"day":c.day,"phase":if c.steps_today<18 {"morning"} else if c.steps_today<42 {"afternoon"} else {"evening"},
-            "garden":c.garden,"flowers":c.flowers,"gifted":c.gifted,
-            "objective":if c.gifted {"艾琳把你送的回声花放在了小屋门口。"} else {"种一朵回声花，浇水照料两天，再把它送给艾琳。"}}})
+            "garden":c.garden,"flowers":c.flowers,"gifted":c.gifted,"improvements":c.projects.built,
+            "objective":if c.gifted {"艾琳把你送的回声花放在了小屋门口。"} else if c.projects.built[1] {"花架已搭好，种花浇水后过夜一次就能采摘，再把花送给艾琳。"} else {"种一朵回声花，浇水照料两天，再把它送给艾琳。"}}})
 }
 
 async fn trial(State(app): State<App>) -> ApiResult {
@@ -273,6 +280,7 @@ enum CorridorAction {
     Tend { task: String },
     Rest,
     Gift,
+    Build { project: usize },
 }
 fn step(
     c: &mut Corridor,
@@ -313,8 +321,17 @@ fn step(
             if c.active.is_some() {
                 return Err(ApiError(422, "先完成或离开当前石碑".into()));
             }
-            if entity_id == "guide" && near(c, GUIDE) {
-                if c.gifted {
+            if let Some(index) = entity_id.strip_prefix("find-") {
+                let i = index
+                    .parse::<usize>()
+                    .map_err(|_| ApiError(422, "未知材料".into()))?;
+                camp::gather(c, nodes, i)?
+            } else if entity_id == "guide" && near(c, GUIDE) {
+                if c.projects.built[2] {
+                    "艾琳：灯亮了，花也开了。我会守着这片湖，等你和远征队回家。".into()
+                } else if c.gifted && nodes.iter().any(|n| n["recovered"] == true) {
+                    "艾琳：你的花我一直照料着。新回声带来了远征队的来信，一起看看营地手账吧，还有一些东西等着我们修好。".into()
+                } else if c.gifted {
                     "艾琳：花已经摆在门口了，远远就能看见。你去探索吧，我会照看营地，等你回来。"
                         .into()
                 } else if c.flowers > 0 {
@@ -431,7 +448,8 @@ fn step(
             c.day = c.day.saturating_add(1);
             c.steps_today = 0;
             if c.garden.planted && c.garden.watered {
-                c.garden.growth = (c.garden.growth + 1).min(2);
+                c.garden.growth =
+                    (c.garden.growth + if c.projects.built[1] { 2 } else { 1 }).min(2);
             }
             c.garden.watered = false;
             if c.garden.growth >= 2 {
@@ -443,6 +461,7 @@ fn step(
                 format!("春日，第 {} 天。营火熄成暖炭，新的一天开始了。", c.day)
             }
         }
+        CorridorAction::Build { project } => camp::build(c, nodes, *project)?,
         CorridorAction::Gift => {
             if c.active.is_some() || !near(c, GUIDE) {
                 return Err(ApiError(422, "先走到艾琳身旁".into()));
@@ -527,6 +546,121 @@ mod tests {
         }
     }
     #[test]
+    fn camp_projects_link_exploration_and_gardening_without_fabricating_signals() {
+        let mut c = Corridor::default();
+        let n = nodes(0);
+        let action = |i| CorridorAction::Interact {
+            entity_id: format!("find-{i}"),
+        };
+        assert!(step(&mut c, &action(0), &n, true).is_err());
+        assert!(step(
+            &mut c,
+            &CorridorAction::Build {
+                project: usize::MAX
+            },
+            &n,
+            true
+        )
+        .is_err());
+        walk(&mut c, camp::FINDS[0], &n);
+        step(&mut c, &action(0), &n, true).unwrap();
+        step(&mut c, &action(0), &n, true).unwrap();
+        walk(&mut c, GUIDE, &n);
+        let before = serde_json::to_value(&c).unwrap();
+        assert!(step(&mut c, &CorridorAction::Build { project: 0 }, &n, true).is_err());
+        assert_eq!(serde_json::to_value(&c).unwrap(), before);
+        walk(&mut c, SEALS[0], &n);
+        step(
+            &mut c,
+            &CorridorAction::Interact {
+                entity_id: "seal-0".into(),
+            },
+            &n,
+            true,
+        )
+        .unwrap();
+        step(
+            &mut c,
+            &CorridorAction::Submit {
+                answer: puzzle(0).1,
+            },
+            &n,
+            true,
+        )
+        .unwrap();
+        // Being ready never bypasses the physical hand-in.
+        walk(&mut c, BELL, &n);
+        assert!(step(&mut c, &CorridorAction::Build { project: 0 }, &n, true).is_err());
+        walk(&mut c, GUIDE, &n);
+        step(&mut c, &CorridorAction::Build { project: 0 }, &n, true).unwrap();
+        assert!(step(&mut c, &CorridorAction::Build { project: 0 }, &n, true).is_err());
+        assert_eq!(
+            public(&c, "fixture", &n, false)["bridges"],
+            json!([false, false])
+        );
+        assert_eq!(
+            public(&c, "fixture", &n, false)["community"]["letters"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        // Saved native checkpoints are supplied as fixtures, not claimed as played wins.
+        let n = nodes(1);
+        walk(&mut c, camp::FINDS[1], &n);
+        step(&mut c, &action(1), &n, true).unwrap();
+        walk(&mut c, GUIDE, &n);
+        assert!(step(&mut c, &CorridorAction::Build { project: 1 }, &n, true).is_err());
+        c.flowers = 1;
+        let before = serde_json::to_value(&c).unwrap();
+        assert!(step(
+            &mut c,
+            &CorridorAction::Build { project: 1 },
+            &nodes(0),
+            true
+        )
+        .is_err());
+        assert_eq!(serde_json::to_value(&c).unwrap(), before);
+        step(&mut c, &CorridorAction::Build { project: 1 }, &n, true).unwrap();
+        assert_eq!(c.flowers, 0);
+        assert!(step(&mut c, &CorridorAction::Build { project: 1 }, &n, true).is_err());
+        c = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        walk(&mut c, GARDEN, &n);
+        for task in ["plant", "water"] {
+            step(
+                &mut c,
+                &CorridorAction::Tend { task: task.into() },
+                &n,
+                true,
+            )
+            .unwrap();
+        }
+        walk(&mut c, CAMPFIRE, &n);
+        step(&mut c, &CorridorAction::Rest, &n, true).unwrap();
+        assert_eq!(c.garden.growth, 2);
+        let n = nodes(2);
+        walk(&mut c, camp::FINDS[2], &n);
+        step(&mut c, &action(2), &n, true).unwrap();
+        walk(&mut c, GUIDE, &n);
+        assert!(step(&mut c, &CorridorAction::Build { project: 2 }, &n, true).is_err());
+        step(
+            &mut c,
+            &CorridorAction::Build { project: 2 },
+            &nodes(3),
+            true,
+        )
+        .unwrap();
+        assert_eq!(c.projects.built, [true; 3]);
+        assert_eq!(
+            public(&c, "fixture", &nodes(3), false)["community"]["letters"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert_eq!(public(&c, "fixture", &nodes(3), false)["restored"], false); // Bell remains a separate action.
+    }
+    #[test]
     fn camp_garden_requires_water_and_rest_and_keeps_adventure_independent() {
         let mut c = Corridor::default();
         let n = nodes(0);
@@ -568,7 +702,14 @@ mod tests {
     fn old_corridor_saves_gain_a_fresh_camp_without_losing_position_or_seals() {
         let mut saved = serde_json::to_value(Corridor::default()).unwrap();
         let obj = saved.as_object_mut().unwrap();
-        for field in ["day", "steps_today", "garden", "flowers", "gifted"] {
+        for field in [
+            "day",
+            "steps_today",
+            "garden",
+            "flowers",
+            "gifted",
+            "projects",
+        ] {
             obj.remove(field);
         }
         obj.insert("x".into(), json!(9));
@@ -579,6 +720,7 @@ mod tests {
         assert_eq!(c.day, 1);
         assert!(!c.garden.planted);
         assert!(!c.gifted);
+        assert_eq!(c.projects.built, [false; 3]);
     }
     #[test]
     fn complete_playable_route_requires_seals_native_checkpoints_and_return_to_camp() {

@@ -92,3 +92,32 @@ for(const width of [1440,390])test(`Camp life at ${width}px grows a flower acros
  expect(state.corridor.life.gifted).toBe(true);expect(state.signals).toBe(0);expect(state.corridor.bridges).toEqual([false,false]);expect(state.corridor.seals).toEqual([false,false,false]);
  await page.screenshot({path:`test-results/corridor-camp-gift-${width}.png`,fullPage:true});expect(await page.locator('.corridor-shell').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);expect(errors).toEqual([]);
 });
+
+for(const width of [1440,390])test(`Camp repair at ${width}px connects shore materials, the mirror seal, and Eileen’s hand-in`,async({page,request})=>{
+ await page.setViewportSize({width,height:width===390?844:1050});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);
+ await page.locator('#camp-book-open').click();await expect(page.locator('#camp-book')).toBeVisible();
+ await expect(page.locator('.camp-letter')).toContainText('留一盏回家的灯');
+ await expect(page.locator('[data-book-target="find-1"]')).toBeDisabled();
+ const pos=await page.locator('#corridor-position').textContent();await page.keyboard.press('d');await expect(page.locator('#corridor-position')).toHaveText(pos);
+ await page.screenshot({path:`test-results/camp-book-${width}.png`,fullPage:true});
+ expect(await page.locator('#camp-book').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+ await page.locator('[data-book-target="find-0"]').click();await expect(page.locator('#camp-book')).not.toBeVisible();await expect(page.locator('#corridor-notice')).toContainText('找到了一包漂流木');
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')));
+ let state=await (await request.get(base(saved),{headers:auth(saved)})).json();
+ expect(state.corridor.community.projects[0].gathered).toBe(true);expect(state.corridor.community.projects[0].ready).toBe(false);
+ expect((await action(request,saved,state.corridor.seq,{type:'build',project:0})).status()).toBe(422);
+ await solveFirst(page);await page.locator('#camp-book-open').click();await page.getByRole('button',{name:'找艾琳一起修复',exact:true}).click();
+ await expect(page.locator('#camp-book')).toBeVisible();await page.locator('[data-build-project="0"]').click();
+ await expect(page.locator('[data-project="0"]')).toContainText('已落成');await expect(page.locator('.camp-book-feedback')).toContainText('引路灯立好');
+ await expect(page.locator('[data-build-project="0"]')).toHaveCount(0);
+ await page.keyboard.press('Escape');await expect(page.locator('#camp-book')).not.toBeVisible();
+ await page.screenshot({path:`test-results/camp-lanterns-${width}.png`,fullPage:true});
+ await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();await page.locator('#camp-book-open').click();
+ await expect(page.locator('[data-project="0"]')).toContainText('已落成');
+ state=await (await request.get(base(saved),{headers:auth(saved)})).json();
+ expect(state.corridor.life.improvements).toEqual([true,false,false]);expect(state.signals).toBe(0);expect(state.corridor.bridges).toEqual([false,false]);
+ expect((await action(request,saved,state.corridor.seq,{type:'build',project:0})).status()).toBe(422);
+ expect((await action(request,saved,state.corridor.seq,{type:'build',project:1})).status()).toBe(422);
+ expect(errors).toEqual([]);
+});
