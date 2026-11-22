@@ -1,10 +1,11 @@
+export interface CampLife { day:number; phase:"morning"|"afternoon"|"evening"; garden:{planted:boolean;watered:boolean;growth:number}; flowers:number; gifted:boolean; objective:string }
 export interface Position { x: number; y: number }
-export interface Entity { id: string; name: string; kind: string; position: Position; challenge_id: string | null; completed: boolean }
+export interface Entity { id: string; name: string; kind: string; position: Position; challenge_id: string | null; completed: boolean; locked?: boolean }
 export interface Challenge { id: string; title: string; pack: string; kind: string; prompt: string; data: any; state: any; attempts: number; evaluation_label: string; hint_level: number }
 export interface Observation {
  evaluation_label: string; task: { id: string; title: string; pack: string; provenance: { source_url: string; upstream_version: string; license: string; split: string; origin: string }; task_sha256: string } | null;
  protocol_version: string; run_id: string; seq: number; status: string; actor: string; mode: string; message: string;
- world_view: { id: string; name: string; width: number; height: number; tiles: number[][]; player: Position; facing: string; entities: Entity[]; quest_order?: string[]; area?: string; version?: string };
+ world_view: { id: string; name: string; width: number; height: number; tiles: number[][]; player: Position; facing: string; entities: Entity[]; camp?: CampLife; quest_order?: string[]; area?: string; version?: string };
  challenge: Challenge | null; available_actions: string[];
  progress: { quest_started: boolean; completed: string[]; inventory: string[]; xp: number; coins: number; portal_open: boolean; assisted: boolean };
  remaining_budget: { actions: number; max_actions: number; submissions: number; max_submissions: number; tool_calls: number; max_tools: number; max_seconds: number };

@@ -210,6 +210,7 @@ impl Arcade {
         let conn = Connection::open(data.join("arc3.sqlite")).expect("ARC database");
         conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS arc_runs(id TEXT PRIMARY KEY,state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS arc_frames(run_id TEXT NOT NULL,seq INTEGER NOT NULL,payload TEXT NOT NULL,hash TEXT NOT NULL,request_key TEXT,request TEXT NOT NULL,PRIMARY KEY(run_id,seq),UNIQUE(run_id,request_key));").expect("ARC schema");
         conn.execute_batch("CREATE TABLE IF NOT EXISTS journeys(id TEXT PRIMARY KEY,rune_run_id TEXT,restored INTEGER NOT NULL DEFAULT 0);").expect("journey schema");
+        conn.execute_batch("CREATE TABLE IF NOT EXISTS corridors(id TEXT PRIMARY KEY,token TEXT,state TEXT NOT NULL);").expect("corridor schema");
         Self {
             manifest: Arc::new(manifest),
             root: root.into(),

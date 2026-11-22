@@ -36,13 +36,12 @@ test('Story gates use authenticated guild and rune evidence; clients cannot gran
  for(const [headers,game_id,status] of [[auth(runes),state.nodes[0].game_id,403],[auth(guild),state.nodes[1].game_id,422]]){
   expect((await request.post('/api/v1/arc3/runs',{headers,data:{game_id,journey_id:guild.run_id}})).status()).toBe(status);
  }
- if(state.arc_ready){
-  const r=await request.post('/api/v1/arc3/runs',{headers:auth(guild),data:{game_id:state.nodes[0].game_id,journey_id:guild.run_id}});
-  expect(r.status()).toBe(200);const arc=await r.json();expect(arc.run.journey_id).toBe(guild.run_id);expect(arc.run.signal_recovered).toBe(false);
-  const reset=await request.post(`/api/v1/arc3/runs/${arc.run.run_id}/actions`,{headers:{...auth(arc),'Idempotency-Key':crypto.randomUUID()},data:{observation_seq:0,action:{name:'RESET'}}});
-  expect(reset.status()).toBe(200);expect((await journal(request,guild)).signals).toBe(0);
-  expect((await reset.json()).evaluation_label).toBe('UNVERIFIED');
- }
+ const launch=()=>request.post('/api/v1/arc3/runs',{headers:auth(guild),data:{game_id:state.nodes[0].game_id,journey_id:guild.run_id}});
+ expect((await launch()).status()).toBe(422);
+ expect((await request.post(`${route(guild)}/corridor`,{headers:auth(guild),data:{}})).status()).toBe(200);
+ // Starting a native run through the API cannot skip the map's seal or distance gate.
+ expect((await launch()).status()).toBe(422);
+
 });
 
 test('Main story connects completed guild, rune hand-in and native expedition; refresh and return keep context',async({page,request})=>{
@@ -61,16 +60,12 @@ test('Main story connects completed guild, rune hand-in and native expedition; r
  await page.screenshot({path:'test-results/journey-desktop.png',fullPage:true});
  await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('#panel [data-open-journey]').click();
  await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
- const state=await journal(request,guild);
- if(state.arc_ready){
-  await page.getByRole('button',{name:'沿航路进入未知迷宫',exact:true}).click();
-  await expect(page.locator('[data-arc-game]').nth(0)).toBeEnabled();await expect(page.locator('[data-arc-game]').nth(1)).toBeDisabled();
-  await page.locator('[data-arc-game]').nth(0).click();await expect(page.locator('.arcade-story-card')).toContainText('当前目标：完成一个原生关卡');
-  await page.locator('#arc-board').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
-  await page.getByRole('button',{name:'返回公会',exact:true}).click();await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
-  await page.getByRole('button',{name:'沿航路进入未知迷宫',exact:true}).click();await page.getByRole('button',{name:'继续探索',exact:true}).click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
-  await page.getByRole('button',{name:'返回公会',exact:true}).click();
- }else await expect(page.locator('#story-enter')).toBeDisabled();
+ await page.getByRole('button',{name:'走进异律回廊',exact:true}).click();
+ await expect(page.locator('#corridor-map')).toBeVisible();
+ await expect(page.locator('[data-corridor-target="seal-0"]')).toBeEnabled();
+ await expect(page.locator('[data-corridor-target="seal-1"]')).toBeDisabled();
+ await page.locator('#corridor-close').click();
+ await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'test-results/journey-mobile.png',fullPage:true});
  expect(await page.locator('#panel').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);

@@ -1,0 +1,94 @@
+import { test, expect } from '@playwright/test';
+
+const auth=s=>({Authorization:`Bearer ${s.token}`});
+const base=s=>`/api/v1/arc3/journeys/${s.id}`;
+const answer=[[[0,0,1],[0,1,0],[0,1,1]]];
+async function start(request){const r=await request.post('/api/v1/arc3/trials');expect(r.status()).toBe(200);return r.json();}
+async function action(request,s,seq,action){return request.post(`${base(s)}/corridor/actions`,{headers:auth(s),data:{observation_seq:seq,action}});}
+async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();await expect(page.locator('#corridor-position')).toHaveText('2 : 9');}
+async function solveFirst(page){
+ await page.locator('[data-corridor-target="seal-0"]').click();await expect(page.locator('#corridor-puzzle')).toBeVisible();
+ await page.getByRole('button',{name:'让石碑回应',exact:true}).click();await expect(page.locator('.corridor-puzzle-feedback')).toContainText('刻痕还没有呼应');
+ for(const cell of ['2,0','1,1','1,2','2,2'])await page.locator(`[data-arc-cell="${cell}"]`).click();
+ await page.getByRole('button',{name:'让石碑回应',exact:true}).click();await expect(page.locator('#corridor-puzzle')).not.toBeVisible();
+ await expect(page.locator('#corridor-notice')).toContainText('封印解除了');
+}
+
+test('Trial world authenticates movement, seals and chamber proximity without granting native success',async({request})=>{
+ const s=await start(request);expect(s.state.mode).toBe('trial');expect(s.state.corridor.player).toEqual({x:2,y:9});
+ expect((await request.get(base(s))).status()).toBe(403);
+ expect((await action(request,s,0,{type:'submit',answer})).status()).toBe(422);
+ expect((await action(request,s,0,{type:'interact',entity_id:'seal-1'})).status()).toBe(422);
+ const arc=()=>request.post('/api/v1/arc3/runs',{headers:auth(s),data:{journey_id:s.id,game_id:s.state.nodes[0].game_id}});
+ expect((await arc()).status()).toBe(422);
+ let response=await action(request,s,0,{type:'move',dx:1,dy:0});expect(response.status()).toBe(200);
+ expect((await action(request,s,0,{type:'move',dx:1,dy:0})).status()).toBe(409);
+ response=await action(request,s,1,{type:'interact',entity_id:'seal-0'});expect(response.status()).toBe(200);
+ const open=await response.json();expect(open.state.corridor.active.data.examples).toHaveLength(2);expect(open.state.corridor.active.answer).toBeUndefined();
+ expect((await action(request,s,2,{type:'move',dx:1,dy:0})).status()).toBe(422);
+ response=await action(request,s,2,{type:'submit',answer});expect(response.status()).toBe(200);
+ let state=(await response.json()).state;expect(state.corridor.seals).toEqual([true,false,false]);expect(state.signals).toBe(0);expect(state.corridor.bridges).toEqual([false,false]);
+ expect((await arc()).status()).toBe(422);
+ for(const seq of [3,4])expect((await action(request,s,seq,{type:'move',dx:1,dy:0})).status()).toBe(200);
+ expect((await action(request,s,5,{type:'move',dx:1,dy:0})).status()).toBe(422);
+ if(state.arc_ready){
+  const r=await arc();expect(r.status()).toBe(200);const run=await r.json();expect(run.run.signal_recovered).toBe(false);
+  expect((await request.get(base(s),{headers:auth(s)})).status()).toBe(200);
+ }
+ expect((await request.post(`${base(s)}/debrief`,{headers:auth(s),data:{}})).status()).toBe(422);
+ state=await (await request.get(base(s),{headers:auth(s)})).json();expect(state.corridor.player).toEqual({x:5,y:9});expect(state.corridor.seq).toBe(5);
+ expect(JSON.stringify(state)).not.toContain(s.token);
+});
+
+test('A player walks, solves a seal, enters native ARC and returns to the same island',async({page,request})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);
+ await page.screenshot({path:'test-results/corridor-desktop.png',fullPage:true});
+ await expect(page.locator('[data-corridor-target="seal-1"]')).toBeDisabled();
+ await solveFirst(page);const pos=await page.locator('#corridor-position').textContent();
+ await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();
+ await expect(page.locator('#corridor-position')).toHaveText(pos);await expect(page.locator('[data-corridor-target="gate-0"]')).toBeEnabled();
+ const health=await (await request.get('/api/v1/health')).json();
+ if(health.arc3_ready){
+  await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-board')).toBeVisible();await expect(page.locator('[data-arc-game]')).toHaveCount(0);
+  await page.locator('#arc-board').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
+  await page.getByRole('button',{name:'退回回廊',exact:true}).click();await expect(page.locator('#corridor-map')).toBeVisible();await expect(page.locator('#corridor-score')).toContainText('0 / 3');
+  await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
+  await page.getByRole('button',{name:'退回回廊',exact:true}).click();
+ }
+ await page.locator('#corridor-close').click();await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
+});
+
+test('390px touch play preserves the seal draft across refresh and has no horizontal overflow',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await enter(page);
+ await page.getByRole('button',{name:'回廊向右',exact:true}).click();await expect(page.locator('#corridor-position')).toHaveText('3 : 9');
+ await page.locator('#corridor-interact').click();await expect(page.locator('#corridor-puzzle')).toBeVisible();
+ await page.locator('[data-arc-cell="2,0"]').click();
+ await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();
+ await expect(page.locator('#corridor-puzzle')).toBeVisible();await expect(page.locator('[data-arc-cell="2,0"]')).toHaveClass(/arc-color-1/);
+ await page.screenshot({path:'test-results/corridor-seal-mobile.png',fullPage:true});
+ expect(await page.locator('#corridor-puzzle').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+ await page.getByRole('button',{name:'暂时离开',exact:true}).click();await expect(page.locator('#corridor-puzzle')).not.toBeVisible();
+ await page.screenshot({path:'test-results/corridor-mobile.png',fullPage:true});expect(await page.locator('.corridor-shell').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+});
+
+for(const width of [1440,390])test(`Camp life at ${width}px grows a flower across two watered nights, saves it, and decorates Eileen’s cottage`,async({page,request})=>{
+ await page.setViewportSize({width,height:width===390?844:1050});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);
+ const go=async(id,notice)=>{await page.locator(`[data-camp-target="${id}"]`).click();await expect(page.locator('#corridor-notice')).toContainText(notice);};
+ const act=id=>page.locator(`[data-camp-action="${id}"]`).click();
+ await go('garden','工具篮');await act('plant');await expect(page.locator('#camp-life')).toContainText('种子已种下');
+ for(let day=2;day<=3;day++){
+  await act('water');await expect(page.locator('#camp-life')).toContainText('今天已浇水');
+  await go('campfire','营火噼啪');await act('rest');await expect(page.locator('#camp-calendar')).toContainText(`第 ${day} 天`);
+  await go('garden',day===3?'花开了':'幼苗');
+ }
+ await act('harvest');await expect(page.locator('#camp-life')).toContainText('回声花 × 1');
+ await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();
+ await expect(page.locator('#camp-life')).toContainText('回声花 × 1');await expect(page.locator('#camp-calendar')).toContainText('第 3 天');
+ await go('guide','愿意把它送给我');await act('gift');await expect(page.locator('#camp-life')).toContainText('小屋门口');await expect(page.locator('#camp-life')).toContainText('回声花 × 0');
+ await expect(page.locator('[data-camp-action="gift"]')).toHaveCount(0);
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')));
+ const state=await (await request.get(base(saved),{headers:auth(saved)})).json();
+ expect(state.corridor.life.gifted).toBe(true);expect(state.signals).toBe(0);expect(state.corridor.bridges).toEqual([false,false]);expect(state.corridor.seals).toEqual([false,false,false]);
+ await page.screenshot({path:`test-results/corridor-camp-gift-${width}.png`,fullPage:true});expect(await page.locator('.corridor-shell').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);expect(errors).toEqual([]);
+});

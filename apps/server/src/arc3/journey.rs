@@ -1,9 +1,10 @@
 //! GEB story progress is derived from authenticated, durable game evidence.
 //! It never changes native ARC observations, actions, budgets or scoring.
 use super::*;
+mod corridor;
 
 const NODES: [(&str, &str, &str, &str); 3] = [
-    ("ls20-9607627b", "回声之门", "艾琳", "拓印指向了第一处失联节点。石上的规律只是过去的记录；走进门内，观察一次行动如何改变世界，找到仍在响应的信标。"),
+    ("ls20-9607627b", "回声之门", "艾琳", "门前石碑留下了过去的记录。走进回声门，观察一次行动如何改变世界，找到仍在响应的信标。"),
     ("ft09-0d8bbf25", "折光庭院", "符文研究员", "第一枚信标送回了第二处坐标。但这里不会沿用上一扇门的规则。重新观察、提出猜想，用环境的反馈检验它。"),
     ("vc33-5430563c", "归航核心", "工程师 · 诺瓦", "两段回声已经接通，最后一段仍然沉默。让这座节点再次响应，我们才能把三枚信标连成回到公会的航路。"),
 ];
@@ -13,6 +14,10 @@ pub(super) fn recovered(o: &Observation) -> bool {
 }
 
 fn authorize_guild(app: &App, id: &str, headers: &HeaderMap) -> Result<bool, ApiError> {
+    if id.starts_with("trial_") {
+        let store = app.arcade.store.lock().map_err(|_| internal())?;
+        return corridor::authorize_trial(&store, id, headers).map(|_| true);
+    }
     let data = app.data.lock().map_err(|_| internal())?;
     let session = super::super::authorize(&data, id, headers)?;
     if session.game.config.world != "guild" || session.game.config.mode != "adventure" {
@@ -32,6 +37,7 @@ fn snapshot(store: &Store, id: &str, portal_open: bool, ready: bool) -> Result<V
         .optional()
         .map_err(|_| internal())?;
     let (rune_run_id, restored) = state.unwrap_or((None, false));
+    let trial = id.starts_with("trial_");
     // Read authoritative saved runs, not client-reported achievements.
     let mut stmt = store.conn.prepare("SELECT state FROM arc_runs WHERE json_extract(state,'$.journey_id')=?1 ORDER BY json_extract(state,'$.updated') DESC").map_err(|_| internal())?;
     let rows = stmt
@@ -43,7 +49,7 @@ fn snapshot(store: &Store, id: &str, portal_open: bool, ready: bool) -> Result<V
             serde_json::from_str::<Run>(&row.map_err(|_| internal())?).map_err(|_| internal())?,
         );
     }
-    let mut unlocked = portal_open && rune_run_id.is_some();
+    let mut unlocked = portal_open && (rune_run_id.is_some() || trial);
     let nodes: Vec<Value> = NODES
         .iter()
         .map(|(game, title, speaker, briefing)| {
@@ -63,15 +69,17 @@ fn snapshot(store: &Store, id: &str, portal_open: bool, ready: bool) -> Result<V
         "RESTORED"
     } else if !portal_open {
         "GUILD"
-    } else if rune_run_id.is_none() {
+    } else if rune_run_id.is_none() && !trial {
         "RUNES"
     } else if signals == 3 {
         "RETURN"
     } else {
         "SIGNALS"
     };
+    let corridor = corridor::load(store, id)?.map(|c| corridor::public(&c, id, &nodes, restored));
     Ok(
         json!({"id":id,"title":"失联的航路","phase":phase,"portal_open":portal_open,
+        "mode":if trial {"trial"} else {"story"},"corridor":corridor,
         "rune_run_id":rune_run_id,"signals":signals,"nodes":nodes,"arc_ready":ready,
         "reward":if restored {Some("归航者徽记")} else {None},
         "objective":"每个节点完成至少一个原生关卡，取回信标；三枚齐备后返回公会校准航路。"}),
@@ -98,6 +106,10 @@ pub(super) fn authorize_launch(
             "航路尚未解锁：先完成公会、交回遗迹拓印，再按顺序恢复信标".into(),
         ));
     }
+    let c = corridor::load(&store, id)?
+        .ok_or_else(|| ApiError(422, "先走进异律回廊，在地图上解开封印并靠近回声门".into()))?;
+    let index = NODES.iter().position(|n| n.0 == game).unwrap();
+    corridor::can_enter(&c, index)?;
     Ok(())
 }
 
@@ -159,9 +171,15 @@ async fn debrief(State(app): State<App>, Path(id): Path<String>, headers: Header
 
 fn complete(store: &Store, id: &str, portal: bool, ready: bool) -> Result<Value, ApiError> {
     let state = snapshot(store, id, portal, ready)?;
-    if state["signals"] != 3 || !portal || state["rune_run_id"].is_null() {
+    if state["signals"] != 3
+        || !portal
+        || (state["rune_run_id"].is_null() && state["mode"] != "trial")
+    {
         return Err(ApiError(422, "三枚信标尚未齐备，航路无法校准".into()));
     }
+    let c = corridor::load(store, id)?
+        .ok_or_else(|| ApiError(422, "先返回异律回廊的归航钟前".into()))?;
+    corridor::at_bell(&c)?;
     store
         .conn
         .execute("UPDATE journeys SET restored=1 WHERE id=?1", [id])
@@ -171,6 +189,7 @@ fn complete(store: &Store, id: &str, portal: bool, ready: bool) -> Result<Value,
 
 pub(super) fn routes() -> Router<App> {
     Router::new()
+        .merge(corridor::routes())
         .route("/api/v1/arc3/journeys/{id}", get(get_journey))
         .route("/api/v1/arc3/journeys/{id}/runes", post(runes))
         .route("/api/v1/arc3/journeys/{id}/debrief", post(debrief))
@@ -183,6 +202,10 @@ mod tests {
     fn store() -> Store {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("CREATE TABLE journeys(id TEXT PRIMARY KEY,rune_run_id TEXT,restored INTEGER DEFAULT 0); CREATE TABLE arc_runs(id TEXT PRIMARY KEY,state TEXT); CREATE TABLE arc_frames(run_id TEXT,seq INTEGER,payload TEXT,hash TEXT,request_key TEXT,request TEXT,PRIMARY KEY(run_id,seq));").unwrap();
+        conn.execute_batch(
+            "CREATE TABLE corridors(id TEXT PRIMARY KEY,token TEXT,state TEXT NOT NULL);",
+        )
+        .unwrap();
         Store {
             conn,
             busy: HashSet::new(),
@@ -292,6 +315,14 @@ mod tests {
             assert!(!state(&store).to_string().contains("private"));
         }
         assert_eq!(state(&store)["phase"], "RETURN");
+        assert!(complete(&store, "guild", true, true).is_err());
+        store
+            .conn
+            .execute(
+                "INSERT INTO corridors(id,state) VALUES('guild',?1)",
+                [serde_json::to_string(&corridor::Corridor::default()).unwrap()],
+            )
+            .unwrap();
         let reward = complete(&store, "guild", true, true).unwrap();
         assert_eq!(complete(&store, "guild", true, true).unwrap(), reward);
         assert_eq!(state(&store)["phase"], "RESTORED");
@@ -315,5 +346,48 @@ mod tests {
         assert_eq!(state(&store)["nodes"][0]["mastered"], true);
         assert_eq!(state(&store)["signals"], 1);
         assert_eq!(r.public()["evaluation_label"], "UNVERIFIED");
+    }
+
+    #[test]
+    fn standalone_trial_uses_native_evidence_and_settles_once_without_a_forged_rune_proof() {
+        let mut store = store();
+        let id = "trial_fixture";
+        store
+            .conn
+            .execute("INSERT INTO journeys(id) VALUES(?1)", [id])
+            .unwrap();
+        store
+            .conn
+            .execute(
+                "INSERT INTO corridors(id,token,state) VALUES(?1,'trial-secret',?2)",
+                params![
+                    id,
+                    serde_json::to_string(&corridor::Corridor::default()).unwrap()
+                ],
+            )
+            .unwrap();
+        let initial = snapshot(&store, id, true, true).unwrap();
+        assert_eq!(initial["phase"], "SIGNALS");
+        assert!(initial["rune_run_id"].is_null());
+        assert!(corridor::authorize_trial(&store, id, &HeaderMap::new()).is_err());
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            "Bearer trial-secret".parse().unwrap(),
+        );
+        corridor::authorize_trial(&store, id, &headers).unwrap();
+        for index in 0..3 {
+            assert!(complete(&store, id, true, true).is_err());
+            let mut r = run(index, Some(id));
+            r.accept_observation(observation(1, "NOT_FINISHED"));
+            store.save(&r, None, None, "").unwrap();
+        }
+        let end = complete(&store, id, true, true).unwrap();
+        assert_eq!(end["phase"], "RESTORED");
+        assert_eq!(end["reward"], "归航者徽记");
+        assert!(end["rune_run_id"].is_null());
+        assert!(!end.to_string().contains("trial-secret"));
+        assert_eq!(complete(&store, id, true, true).unwrap(), end);
+        assert_eq!(snapshot(&store, "guild", true, true).unwrap()["signals"], 0);
     }
 }

@@ -1,3 +1,4 @@
+import { drawPastoral } from './pastoral';
 import type { Entity, Observation, Position } from './types';
 
 const T = 32, W = 512, H = 384;
@@ -60,6 +61,11 @@ export class WorldRenderer {
  private draw(t: number) {
   if(this.destroyed)return;requestAnimationFrame(n=>this.draw(n));if(t-this.last<30)return;const dt=Math.min(1,(t-this.last)/95);this.last=t;this.frame++;
   const c=this.sc; c.clearRect(0,0,W,H);this.rect(0,0,W,H,'#233c37');
+  if(this.o?.world_view.camp){
+   const target=this.o.world_view.player;this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);
+   drawPastoral(c,this.o,this.at,t,this.reduced,this.hovered);
+   this.ctx.imageSmoothingEnabled=false;this.ctx.clearRect(0,0,W*2,H*2);this.ctx.drawImage(this.scene,0,0,W*2,H*2);return;
+  }
   const regional=!!this.o?.world_view.quest_order?.length;
   const theme=regional?themes[this.o!.world_view.id]:undefined;
   const tiles=this.o?.world_view.tiles;for(let y=0;y<12;y++)for(let x=0;x<16;x++){
@@ -68,6 +74,16 @@ export class WorldRenderer {
    else if(tile===1&&theme){this.rect(x*T,y*T,T,T,theme[0]);this.rect(x*T+1,y*T+3,30,27,theme[2]);this.rect(x*T+3,y*T+3,26,4,'#ffffff23');this.rect(x*T+1,y*T+29,30,3,'#00000040');this.rect(x*T+15,y*T+9,1,17,'#00000020');this.rect(x*T+2,y*T+17,28,1,'#00000020');}
    else if(tile===3){this.rect(x*T,y*T,T,T,theme?.[1]??palette.path[n]);this.rect(x*T+2,y*T+2,13,12,'#ffffff06');this.rect(x*T+17,y*T+17,13,12,'#00000008');this.rect(x*T+2,y*T+15,27,1,'#535e5155');this.rect(x*T+15,y*T+1,1,13,'#535e5155');}
    else {this.rect(x*T,y*T,T,T,theme?.[0]??palette.grass[n]);this.rect(x*T+6,y*T+9,1,3,'#64826a66');this.rect(x*T+9,y*T+11,1,3,'#64826a66');this.rect(x*T+22,y*T+24,3,1,'#74917344');}
+  }
+  // Broken bridge stones stay visible under the water; recovered bridges glow.
+  if(this.o?.world_view.entities.some(e=>e.kind==='bell')){
+   for(const [x,y] of [[6,9],[7,9],[9,4],[10,4]]){
+    const open=tiles?.[y][x]===3;
+    this.rect(x*T+2,y*T+8,28,19,open?'#6e8d87':'#465565');
+    this.rect(x*T+3,y*T+8,26,2,open?'#bddac3':'#72808a');
+    this.rect(x*T+13,y*T+13,3,11,open?'#455e5b':'#323b53');
+    if(open){this.rect(x*T+3,y*T+26,26,2,'#a3d4b4');}else{this.rect(x*T+1,y*T+15,30,2,'#60889855');}
+   }
   }
   // Outer garden wall and trees use original Canvas pixel art.
   if(!regional){
@@ -93,15 +109,18 @@ export class WorldRenderer {
   const entities=this.o?.world_view.entities??[{id:'guild_portal',kind:'portal',position:{x:7,y:2},name:'公会传送门',challenge_id:null,completed:false},{id:'mentor',kind:'mentor',position:{x:7,y:5},name:'公会导师',challenge_id:null,completed:false}];
   for(const e of entities){const x=e.position.x*T+16,y=e.position.y*T+18;
    const order=this.o?.world_view.quest_order??[];const index=e.challenge_id?order.indexOf(e.challenge_id):-1;
-   const locked=index>=0&&order.slice(0,index).some(id=>!this.o?.progress.completed.includes(id));
+   const locked=('locked' in e ? e.locked : undefined)??(index>=0&&order.slice(0,index).some(id=>!this.o?.progress.completed.includes(id)));
    if(e.kind==='portal'){const ready=!!this.o&&this.o.world_view.entities.filter(n=>n.challenge_id).every(n=>n.completed);this.portal(x,y,t,ready||!!this.o?.progress.portal_open);continue;}
    c.globalAlpha=locked?.45:1;
-   if(e.kind==='rune'||e.kind==='station'){this.rect(x-12,y+3,25,10,'#767e72');this.rect(x-10,y,21,8,'#9fa996');this.diamond(x,y-7+Math.sin(t/600)*2,7,e.completed?'#b8ebbc':'#b4b0e5');this.diamond(x,y-8+Math.sin(t/600)*2,3,'#e4e0ff');}
+   if(e.kind==='gate'){this.portal(x,y,t,!locked);}
+   else if(e.kind==='bell'){this.rect(x-12,y+9,24,6,'#898273');this.rect(x-11,y-20,4,30,'#b7aa84');this.rect(x+8,y-20,4,30,'#b7aa84');this.rect(x-11,y-22,23,5,'#d1bd91');this.rect(x-6,y-12,13,13,e.completed?'#b9e3a5':'#cab17e');this.rect(x-9,y,19,3,'#edcf8d');this.rect(x-1,y+3,3,4,'#c19f66');}
+   else if(e.kind==='rune'||e.kind==='station'||e.kind==='seal'){this.rect(x-12,y+3,25,10,'#767e72');this.rect(x-10,y,21,8,'#9fa996');this.diamond(x,y-7+Math.sin(t/600)*2,7,e.completed?'#b8ebbc':'#b4b0e5');this.diamond(x,y-8+Math.sin(t/600)*2,3,'#e4e0ff');}
    else this.character(x,y,e.kind,'down',t,false);
    const nearby=this.o&&Math.abs(e.position.x-this.o.world_view.player.x)+Math.abs(e.position.y-this.o.world_view.player.y)<=1;
    if(this.hovered===e.id||nearby){c.strokeStyle='#cee6b2';c.lineWidth=1;c.strokeRect(e.position.x*T+2,e.position.y*T+2,28,28);}
    if(e.completed){this.diamond(x,y-25,4,'#bce6a8');}else if(e.kind==='mentor'&&!this.o?.progress.quest_started){this.rect(x-3,y-33,7,10,'#dacf9d');this.rect(x,y-31,1,4,'#424b40');this.rect(x,y-26,1,1,'#424b40');}
    c.globalAlpha=1;
+   if(['seal','gate','bell'].includes(e.kind)){c.font='8px sans-serif';c.textAlign='center';const label=e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':'归航钟';this.rect(x-19,y+18,38,13,'#111d2bda');c.fillStyle=locked?'#87949e':e.completed?'#c3eab3':'#eee1bc';c.fillText(label,x,y+27);}
    if(index>=0){this.rect(x-6,y-30,12,10,locked?'#353d41':'#243c36');c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=locked?'#98a29c':theme?.[4]??'#dce9c0';c.fillText(String(index+1),x,y-22);}
   }
   const target=this.o?.world_view.player??{x:7,y:9};const moving=Math.abs(target.x-this.at.x)+Math.abs(target.y-this.at.y)>.05;
