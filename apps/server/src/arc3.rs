@@ -181,6 +181,9 @@ impl Store {
             json!({"run":run.public(),"action":action,"timestamp_ms":run.updated}).to_string();
         let hash = format!("{:x}", Sha256::digest(format!("{prev}{payload}")));
         tx.execute("INSERT INTO arc_frames(run_id,seq,payload,hash,request_key,request) VALUES(?1,?2,?3,?4,?5,?6)",params![run.id,run.seq,payload,hash,key,request]).map_err(|_|internal())?;
+        // Settle a prediction against this committed transition, inside the
+        // same transaction as its native frame. Replays never enter this path.
+        journey::settle_echo_hunt(&tx, run, action)?;
         tx.execute("INSERT INTO arc_runs(id,state) VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET state=excluded.state",params![run.id,serde_json::to_string(run).map_err(|_|internal())?]).map_err(|_|internal())?;
         tx.commit().map_err(|_| internal())
     }
@@ -211,6 +214,8 @@ impl Arcade {
         conn.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS arc_runs(id TEXT PRIMARY KEY,state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS arc_frames(run_id TEXT NOT NULL,seq INTEGER NOT NULL,payload TEXT NOT NULL,hash TEXT NOT NULL,request_key TEXT,request TEXT NOT NULL,PRIMARY KEY(run_id,seq),UNIQUE(run_id,request_key));").expect("ARC schema");
         conn.execute_batch("CREATE TABLE IF NOT EXISTS journeys(id TEXT PRIMARY KEY,rune_run_id TEXT,restored INTEGER NOT NULL DEFAULT 0);").expect("journey schema");
         conn.execute_batch("CREATE TABLE IF NOT EXISTS corridors(id TEXT PRIMARY KEY,token TEXT,state TEXT NOT NULL);").expect("corridor schema");
+        journey::field_notes_schema(&conn).expect("field notes schema");
+        journey::echo_hunt_schema(&conn).expect("echo hunt schema");
         Self {
             manifest: Arc::new(manifest),
             root: root.into(),

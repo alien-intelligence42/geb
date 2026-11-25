@@ -1,5 +1,5 @@
 import { drawPastoral } from './pastoral';
-import type { Entity, Observation, Position } from './types';
+import type { Entity, WorldScene, Position } from './types';
 
 const T = 32, W = 512, H = 384;
 const palette = { grass: ['#304c46','#314e47','#35534a','#2d4943'], path: ['#747463','#777866','#7d7d69','#717562'], wall: '#354440', light: '#b6e3b4' };
@@ -20,26 +20,33 @@ export class WorldRenderer {
  private ctx: CanvasRenderingContext2D;
  private scene = document.createElement('canvas');
  private sc: CanvasRenderingContext2D;
- private o: Observation | null = null;
+ private o: WorldScene | null = null;
  private frame = 0;
  private at: Position = { x: 7, y: 9 };
+ private companionAt:Position|null=null;
  private last = 0;
  private hovered: string | null = null;
  private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
  private destroyed = false;
  onEntity: (id: string) => void = () => {};
  onTile: (p: Position) => void = () => {};
+ onCompanion:()=>void=()=>{};
  constructor(private canvas: HTMLCanvasElement) {
   canvas.width = W * 2; canvas.height = H * 2;
   this.ctx = canvas.getContext('2d')!;
   this.scene.width = W; this.scene.height = H; this.sc = this.scene.getContext('2d')!;
-  canvas.addEventListener('pointermove', e => { const p = this.point(e); this.hovered = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y)?.id ?? null; canvas.style.cursor = this.hovered ? 'pointer' : 'crosshair'; });
+  canvas.addEventListener('pointermove', e => { const p = this.point(e); this.hovered = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y)?.id ?? null; canvas.style.cursor = this.hovered||this.friendHit(e) ? 'pointer' : 'crosshair'; });
   canvas.addEventListener('pointerleave', () => this.hovered = null);
-  canvas.addEventListener('click', e => { const p = this.point(e); const n = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y); if (n) this.onEntity(n.id); else this.onTile(p); });
+  canvas.addEventListener('click', e => { if(this.friendHit(e)){this.onCompanion();return;}const p = this.point(e); const n = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y); if (n) this.onEntity(n.id); else this.onTile(p); });
   requestAnimationFrame(t => this.draw(t));
  }
  private point(e: PointerEvent | MouseEvent): Position { const r = this.canvas.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / r.width * 16), y: Math.floor((e.clientY - r.top) / r.height * 12) }; }
- set(o: Observation) { if (!this.o || this.o.run_id !== o.run_id) this.at = { ...o.world_view.player }; this.o = o; }
+ private friendHit(e:PointerEvent|MouseEvent){
+  if(!this.companionAt||!this.o?.world_view.companion)return false;
+  const r=this.canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+  return Math.abs(x-(this.companionAt.x*T+16))<12&&Math.abs(y-(this.companionAt.y*T+8))<14;
+ }
+ set(o: WorldScene) { if (!this.o || this.o.run_id !== o.run_id){this.at = { ...o.world_view.player };this.companionAt=null;} this.o = o; }
  destroy() { this.destroyed = true; }
  private rect(x: number, y: number, w: number, h: number, color: string) { this.sc.fillStyle = color; this.sc.fillRect(Math.round(x), Math.round(y), w, h); }
  private diamond(x: number, y: number, size: number, color: string) { const c = this.sc; c.fillStyle = color; c.beginPath(); c.moveTo(x, y-size); c.lineTo(x+size,y); c.lineTo(x,y+size); c.lineTo(x-size,y); c.fill(); }
@@ -63,7 +70,13 @@ export class WorldRenderer {
   const c=this.sc; c.clearRect(0,0,W,H);this.rect(0,0,W,H,'#233c37');
   if(this.o?.world_view.camp){
    const target=this.o.world_view.player;this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);
-   drawPastoral(c,this.o,this.at,t,this.reduced,this.hovered);
+   if(this.o.world_view.companion){
+    this.companionAt??={x:this.at.x-.65,y:this.at.y-.3};
+    const drift=this.reduced?1:Math.min(1,dt*.32);
+    this.companionAt.x+=(this.at.x-.65-this.companionAt.x)*drift;
+    this.companionAt.y+=(this.at.y-.3-this.companionAt.y)*drift;
+   }else this.companionAt=null;
+   drawPastoral(c,this.o,this.at,t,this.reduced,this.hovered,this.companionAt);
    this.ctx.imageSmoothingEnabled=false;this.ctx.clearRect(0,0,W*2,H*2);this.ctx.drawImage(this.scene,0,0,W*2,H*2);return;
   }
   const regional=!!this.o?.world_view.quest_order?.length;

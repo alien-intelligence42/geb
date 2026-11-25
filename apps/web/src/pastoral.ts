@@ -1,8 +1,9 @@
-import type { Observation, Position } from './types';
+import type { WorldScene, Position } from './types';
+import { echoColors } from './field-notes';
 
 // Original procedural pixel art. Tile positions always come from the server;
 // scenery changes presentation, never collision or the native ARC picture.
-export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Position,t:number,reduced:boolean,hovered:string|null){
+export function drawPastoral(c:CanvasRenderingContext2D,o:WorldScene,at:Position,t:number,reduced:boolean,hovered:string|null,friendAt:Position|null=null){
  const T=32,w=o.world_view,life=w.camp,evening=life?.phase==='evening';
  const rect=(x:number,y:number,a:number,b:number,color:string)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),a,b);};
  const land=(x:number,y:number)=>x>=0&&y>=0&&x<16&&y<12&&w.tiles[y][x]!==2;
@@ -70,6 +71,16 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Positio
  rect(76,155,15,15,'#72513a');rect(78,157,11,11,evening?'#ffe6a1':'#92c5bf');rect(83,157,1,11,'#e9ca87');rect(78,162,11,1,'#e9ca87');
  rect(44,190,27,4,'#d9bc83');rect(42,194,31,3,'#9b784d');
  if(life?.gifted){rect(80,183,9,9,'#ba694b');rect(78,181,13,3,'#e09569');flower(84,175,'#e6a9cf');flower(79,178,'#e8c9f0');}
+ // Each keepsake uses colours actually brought home in a saved observation.
+ // This is scenery, never a replacement for the native success that builds bridges.
+ if(w.field_notes?.length){
+  rect(25,199,2,30,'#785532');rect(101,199,2,30,'#785532');rect(26,202,76,1,'#e8d5a1');
+  w.field_notes.slice(-6).forEach((note,i)=>{
+   const x=29+i*12,y=204+(i%2);rect(x,y,9,11,'#f6e9c9');
+   note.palette.slice(0,6).forEach((color,j)=>rect(x+1+(j%2)*3,y+2+Math.floor(j/2)*2,3,2,echoColors[color]??'#999999'));
+   rect(x+3,y-3,2,4,'#a97b43');
+  });
+ }
  for(let i=0;i<3;i++){rect(34+i*11,210,3,17,'#b99159');rect(32+i*11,214,15,3,'#dbbb7e');}
  // Persistent community repairs are drawn into the same camp.
  if(life?.improvements?.[0])for(const [x,y] of [[57,238],[121,292],[162,320]]){
@@ -151,6 +162,26 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:Observation,at:Positio
  else if(life?.phase==='morning'){rect(0,0,512,384,'#ffdf7f0b');}
  if(evening&&life?.improvements?.[0])for(const [x,y] of [[57,233],[121,287],[162,315]]){const g=c.createRadialGradient(x,y,0,x,y,23);g.addColorStop(0,'#ffe7a577');g.addColorStop(1,'#ffd87800');c.fillStyle=g;c.fillRect(x-23,y-23,46,46);}
  if(life?.improvements?.[2]){const g=c.createRadialGradient(111,306,2,111,306,evening?65:28);g.addColorStop(0,'#fff3b166');g.addColorStop(1,'#fff3b100');c.fillStyle=g;c.fillRect(46,241,130,130);}
+
+ // A small friend earned through predictions in the real environment.
+ // It floats behind the player and never changes tiles, collision or scoring.
+ const friend=w.companion;
+ if(friend&&friendAt){
+  const playful=friend.playful_until>t;
+  const bob=reduced?0:Math.sin(t/320)*2;
+  const orbit=playful&&!reduced?(friend.playful_until-t)/360:0;
+  const x=friendAt.x*T+16+(playful&&!reduced?Math.cos(orbit)*12:0),y=friendAt.y*T+8+bob+(playful&&!reduced?Math.sin(orbit)*8:0);
+  const color=echoColors[friend.colors[0]??11];
+  const glow=c.createRadialGradient(x,y,1,x,y,evening?29:17);glow.addColorStop(0,'#fff0ae88');glow.addColorStop(1,'#fff0ae00');c.fillStyle=glow;c.fillRect(x-29,y-29,58,58);
+  rect(x-7,y+12,15,3,'#426b3944');
+  rect(x-7,y-8,4,5,'#9fc78a');rect(x+4,y-10,4,6,'#c5d88c');
+  rect(x-7,y-4,15,11,'#d6b86d');rect(x-5,y-7,11,16,'#ffe3a0');rect(x-8,y-2,17,7,'#ffeab5');rect(x-4,y-5,8,3,'#fff5d3');
+  rect(x-5,y+7,4,3,'#eecf88');rect(x+2,y+7,4,3,'#eecf88');
+  rect(x-4,y,2,playful?1:3,'#394e3d');rect(x+3,y,2,playful?1:3,'#394e3d');rect(x,y+4,2,1,'#a98554');
+  rect(x-7,y+3,2,1,'#e6ae87');rect(x+6,y+3,2,1,'#e6ae87');rect(x-2,y+7,5,2,color);
+  friend.colors.forEach((col,i)=>{const a=t/650+i*2.1;rect(x+(reduced?(i-1)*10:Math.sin(a)*14),y+(reduced?-14:Math.cos(a)*10)-5,2,2,echoColors[col]);});
+  if(playful){c.font='7px sans-serif';c.textAlign='center';c.fillStyle='#fff0c5';c.fillText(friend.name,x,y-16);}
+ }
 
 }
 

@@ -1,0 +1,109 @@
+/* The lens is an instrument in the lakeside scene, with a separate observation layer. */
+.arcade-lens-tabs{display:flex;align-items:center;gap:4px;padding:9px 12px;border-top:1px solid #34434b;background:#202d33;flex-wrap:wrap}
+.arcade-lens-tabs button{border:1px solid transparent;border-radius:6px;padding:7px 14px;background:transparent;color:#aebfba;font:inherit;font-size:13px;cursor:pointer}
+.arcade-lens-tabs button[aria-pressed=true]{background:#d5c58b;color:#263631;border-color:#ebdb9d}
+.arcade-lens-tabs button:disabled{opacity:.4;cursor:default}
+.arcade-lens-tabs>span{font-size:11px;color:#9aada3;margin-left:auto}
+.arcade-observation-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:#2b3934;border-top:1px solid #5c725b;font-size:12px;line-height:1.8;color:#d6ddbf}
+.arcade-observation-banner button{margin-left:auto}
+.arcade-screen.is-observing canvas{cursor:default}
+.arcade-fieldbook{padding:20px;border-radius:10px;border:1px solid #7c8a6c;background:#26332e;margin-bottom:18px}
+.fieldbook-heading{display:flex;flex-direction:column;gap:8px}
+.fieldbook-heading>span{font-size:10px;letter-spacing:1px;color:#b7c4a6}
+.fieldbook-heading>b{font-size:19px;color:#e1e8d1}
+#arc-observation-summary{font-size:13px;line-height:1.9;color:#c6d1c4;margin:14px 0}
+.fieldbook-note-label{display:block;font-size:13px;color:#d7dfcc;margin:18px 0 8px}
+.fieldbook-note-label span{display:block;font-size:11px;color:#a6b4a4;margin-top:4px}
+#arc-note-input{box-sizing:border-box;resize:vertical;width:100%;max-width:100%;min-height:70px;border:1px solid #60705c;border-radius:6px;background:#19271f;padding:10px;font:inherit;font-size:13px;line-height:1.8;color:#dce7d1;margin-bottom:12px}
+#arc-note-input::placeholder{color:#8b9b88}
+#arc-note-input:focus-visible{outline:2px solid #d3c083;outline-offset:2px}
+.fieldbook-status{font-size:11px;line-height:1.8;color:#b9c8ac;margin:10px 0 0}
+.arcade-source summary{cursor:pointer}
+.arcade-source p{margin:10px 0 0;overflow-wrap:anywhere}
+.arcade-embedded{min-height:0;overflow:visible;padding:0;background:transparent;color:#334637;z-index:auto;min-width:0}
+.arcade-embedded .arcade-header{height:auto;min-height:74px;padding:0 0 18px;gap:14px;border-color:#c7c4a8;align-items:center}
+.arcade-embedded .arcade-header>div{min-width:0}
+.arcade-embedded .arcade-brand{font-family:inherit;font-weight:600;font-size:12px;line-height:1.6;color:#617458;padding:0;text-align:left;letter-spacing:1px}
+.arcade-embedded .arcade-brand span{font-family:inherit;font-size:11px;line-height:1.6;color:#80916d;letter-spacing:0;margin-left:8px}
+.arcade-embedded .arcade-header h2{font:600 24px/1.5 Georgia,serif;color:#3d523d;margin:5px 0 0}
+.arcade-embedded .arcade-header>#arc-close{flex-shrink:0}
+.arcade-embedded .arcade-play{grid-template-columns:minmax(0,1fr) 260px;gap:18px;margin-top:18px}
+.arcade-embedded .arcade-sidebar{display:flex;flex-direction:column;min-width:0;gap:14px}
+.arcade-embedded .arcade-sidebar>div,.arcade-embedded .arcade-sidebar>section{margin:0}
+.arcade-embedded .arcade-stage{background:#e7e8d3;border:1px solid #9aa482;box-shadow:0 5px 20px #3c553316;border-radius:12px;min-width:0}
+.arcade-embedded .arcade-stage-bar{background:#475e4e;color:#e2e8d5;font-size:11px;gap:8px;line-height:1.4;height:42px}
+.arcade-embedded .arcade-stage-bar span:last-child{color:#ecdfad;font-size:11px;text-align:right}
+.arcade-embedded .arcade-lens-tabs{background:#e1e4cf;border-top:0;padding:9px}
+.arcade-embedded .arcade-lens-tabs button{color:#5c7055;padding:6px 12px;font-size:12px}
+.arcade-embedded .arcade-lens-tabs button[aria-pressed=true]{color:#f3f0db;background:#526f53;border-color:#526f53}
+.arcade-embedded .arcade-lens-tabs>span{color:#768365;font-size:10px}
+.arcade-embedded .arcade-screen{padding:16px;background:#24352e}
+.arcade-embedded .arcade-screen canvas{max-width:512px}
+.arcade-embedded .arcade-inputs{padding:14px 10px 2px;gap:6px}
+.arcade-embedded .arcade-key{min-width:48px;padding:7px 10px;border-color:#a0ae8a;background:#d1dac0;color:#395238}
+.arcade-embedded .arcade-key span{color:#627557}
+.arcade-embedded .arcade-key:hover:not(:disabled){background:#c3d2ad}
+.arcade-embedded .arcade-feedback{color:#516b48;font-size:12px;margin:10px 14px 14px;line-height:1.9;text-align:left}
+.arcade-embedded .arcade-click-hint{color:#486444;font-size:12px}
+.arcade-embedded .arcade-click-hint small{color:#7d8c6c}
+.arcade-embedded .arcade-story-card{padding:16px;border:0;border-left:3px solid #97aa7a;border-radius:0;background:#e4e7d4}
+.arcade-embedded .eyebrow{color:#74805f;font-size:10px;letter-spacing:1px}
+.arcade-embedded .arcade-story-card h2{color:#526544;font-size:17px;line-height:1.6;margin:9px 0}
+.arcade-embedded .arcade-story-card p{color:#6b785c;font-size:12px;line-height:1.9;margin:7px 0}
+.arcade-embedded .arcade-story-card .story-objective{color:#727442;font-size:11px;margin-bottom:0}
+.arcade-embedded .arcade-fieldbook{padding:17px;background:#f5efdc;border-color:#cfc29b;border-radius:6px;box-shadow:2px 3px 0 #d8d0b7}
+.arcade-embedded .fieldbook-heading>span{color:#9a8860;font-size:9px;letter-spacing:.6px}
+.arcade-embedded .fieldbook-heading>b{color:#756344;font-size:19px}
+.arcade-embedded #arc-observation-summary{color:#7e7358;font-size:12px;margin:12px 0}
+.arcade-embedded .fieldbook-note-label{color:#786647;font-size:12px;margin-top:14px}
+.arcade-embedded .fieldbook-note-label span{color:#9e9175;font-size:10px}
+.arcade-embedded #arc-note-input{font-family:inherit;color:#645a45;background:#fffaf0;border-color:#d1c4a5;font-size:12px;min-height:70px}
+.arcade-embedded #arc-note-input::placeholder{color:#a5997b}
+.arcade-embedded .fieldbook-status{color:#99865f;font-size:10px}
+.arcade-embedded .arcade-progress-card{padding:15px;border-color:#ccd1b6;background:#e9ead9;border-radius:6px}
+.arcade-embedded .arcade-levels{gap:5px;margin-top:12px}
+.arcade-embedded .arcade-levels span{width:24px;height:24px;font-size:11px;border-color:#bbc5a5;color:#9aa486}
+.arcade-embedded .arcade-levels .complete{background:#779564;border-color:#779564;color:#f5f5df}
+.arcade-embedded .arcade-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:15px}
+.arcade-embedded .arcade-metrics div>span{font-size:10px;color:#849171}
+.arcade-embedded .arcade-metrics strong{font-size:18px;color:#576d4a;white-space:nowrap}
+.arcade-embedded .arcade-metrics small{font-size:9px;color:#859474}
+.arcade-embedded .arcade-observe-card{padding:14px;border:0;border-top:1px solid #cdd2b8;background:transparent;border-radius:0}
+.arcade-embedded .arcade-observe-card h3{font-size:12px;color:#758664}
+.arcade-embedded .arcade-observe-card p{font-size:11px;color:#869273;line-height:1.8;margin:8px 0 12px}
+.arcade-embedded .arcade-run-tools{gap:8px}
+.arcade-embedded .arcade-source{font-size:10px;color:#839174;margin:0;line-height:1.9}
+.arcade-embedded .arcade-source span{color:#8e997f;font-size:10px}
+.arcade-embedded .arcade-observation-banner{background:#e8dfbf;color:#817344;border-color:#d6c99e;font-size:11px}
+.arcade-embedded .arcade-timeline{border-color:#bbc6a6;background:#e9ecd9;padding:14px;gap:10px}
+.arcade-embedded .arcade-timeline p{color:#6b7d5d;font-size:12px}
+.arcade-embedded .arcade-notice,.arcade-embedded .arcade-intro{color:#6c805d}
+@media(max-width:1150px){.arcade-embedded .arcade-play{grid-template-columns:minmax(0,1fr) 230px;gap:14px}.arcade-embedded .arcade-lens-tabs>span{display:none}.arcade-embedded .arcade-screen{padding:12px}}
+@media(max-width:900px){.arcade-embedded .arcade-play{grid-template-columns:1fr}.arcade-embedded .arcade-sidebar{display:grid;grid-template-columns:1fr 1fr;gap:14px}.arcade-embedded .arcade-fieldbook{grid-column:2;grid-row:1 / span 2}.arcade-embedded .arcade-stage{max-width:none}.arcade-embedded .arcade-screen canvas{max-width:460px}}
+@media(max-width:600px){.arcade-embedded{padding:0}.arcade-embedded .arcade-header{padding:0 0 12px;min-height:60px;gap:8px}.arcade-embedded .arcade-brand span{display:inline;font-size:10px;margin-left:5px}.arcade-embedded .arcade-header h2{font-size:21px;margin:2px 0 0}.arcade-embedded .arcade-play{margin-top:12px;gap:14px}.arcade-embedded .arcade-screen{padding:10px}.arcade-embedded .arcade-sidebar{display:flex;gap:14px}.arcade-embedded .arcade-fieldbook{order:-1}.arcade-embedded .arcade-lens-tabs>span{display:block}.arcade-embedded .arcade-lens-tabs button{padding:6px 13px}.arcade-embedded .arcade-key{min-width:46px}.arcade-embedded .arcade-metrics{gap:16px}.arcade-embedded .arcade-story-card p,.arcade-embedded #arc-observation-summary{font-size:13px}.arcade-embedded .fieldbook-status{font-size:11px}.arcade-embedded .arcade-observation-banner{padding:10px 12px}.arcade-embedded .arcade-observation-banner button{margin-left:0}}
+
+/* Keep the instrument legible against the lake's dark canopy and its paper cards. */
+.corridor-shell .arcade-embedded .arcade-header{border-color:#b8c09a66}
+.corridor-shell .arcade-embedded .arcade-brand{color:#e7d6a4;font-size:12px}
+.corridor-shell .arcade-embedded .arcade-brand span{color:#c8d1af;font-size:11px}
+.corridor-shell .arcade-embedded .arcade-header h2{color:#f1dfae}
+.corridor-shell .arcade-embedded .arcade-story-card .eyebrow,
+.corridor-shell .arcade-embedded .arcade-progress-card .eyebrow{color:#657441;font-size:11px;letter-spacing:1px}
+.corridor-shell .arcade-embedded .arcade-story-card h2{color:#405735}
+.corridor-shell .arcade-embedded .arcade-story-card p{color:#526343;font-size:13px}
+.corridor-shell .arcade-embedded .arcade-story-card .story-objective{color:#62682f;font-size:12px}
+.corridor-shell .arcade-embedded #arc-observation-summary{color:#695d44;font-size:13px}
+.corridor-shell .arcade-embedded .fieldbook-note-label{color:#68583b;font-size:13px}
+.corridor-shell .arcade-embedded .fieldbook-note-label span{color:#847250;font-size:11px}
+.corridor-shell .arcade-embedded .fieldbook-heading>span{color:#827046;font-size:10px}
+.corridor-shell .arcade-embedded .fieldbook-status{color:#7a6543;font-size:12px;line-height:1.9}
+.corridor-shell .arcade-embedded .arcade-metrics div>span{color:#66744d;font-size:11px}
+.corridor-shell .arcade-embedded .arcade-metrics small{color:#68764f}
+.corridor-shell .arcade-embedded .arcade-observe-card{border-color:#b8c09a66}
+.corridor-shell .arcade-embedded .arcade-observe-card h3{color:#e8d9af;font-size:13px}
+.corridor-shell .arcade-embedded .arcade-observe-card p{color:#c8d2b7;font-size:12px;line-height:1.9}
+.corridor-shell .arcade-embedded .arcade-source,
+.corridor-shell .arcade-embedded .arcade-source span{color:#bfccab;font-size:12px}
+.corridor-shell .arcade-embedded .arcade-notice,
+.corridor-shell .arcade-embedded .arcade-intro{color:#d0dbbd}
+@media(max-width:600px){.corridor-shell .arcade-embedded .arcade-brand span{font-size:10px}}

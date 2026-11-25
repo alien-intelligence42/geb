@@ -1,8 +1,11 @@
 import type { Observation } from './types';
 import type { CorridorState } from './corridor';
+import type { EchoHunt } from './echo-hunt';
 
 export interface StoryNode { game_id:string; title:string; speaker:string; briefing:string; unlocked:boolean; recovered:boolean; mastered:boolean; evidence_run_id:string|null }
-export interface Journey { id:string; title:string; mode:'story'|'trial'; corridor:CorridorState|null; phase:'GUILD'|'RUNES'|'SIGNALS'|'RETURN'|'RESTORED'; portal_open:boolean; rune_run_id:string|null; signals:number; nodes:StoryNode[]; arc_ready:boolean; reward:string|null; objective:string }
+export interface FieldNote { id:string; run_id:string; seq:number; game_id:string; action:{name:string;x?:number;y?:number}; changed_pixels:number; levels_gained:number; palette:number[]; note:string }
+export interface FieldFilm extends FieldNote { before:number[][]; after:number[][] }
+export interface Journey { id:string; title:string; mode:'story'|'trial'; field_notes:FieldNote[]; echo_hunt:EchoHunt; corridor:CorridorState|null; phase:'GUILD'|'RUNES'|'SIGNALS'|'RETURN'|'RESTORED'; portal_open:boolean; rune_run_id:string|null; signals:number; nodes:StoryNode[]; arc_ready:boolean; reward:string|null; objective:string }
 export interface JourneyContext { id:string; token:string; state:Journey }
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 
@@ -36,7 +39,7 @@ export class JourneyLog {
   const dialogue={
    GUILD:'艾琳：远征队失去了音讯，传送门也熄灭了。米洛的补给、研究台的符文和诺瓦的设备，是我们重新出发的第一步。',
    RUNES:'艾琳：门亮了，却没有传回远征队的声音。诺瓦发现航路坐标已经散失。去符文遗迹，把三段残缺的拓印复原；它们记着信标最后出现的位置。',
-   SIGNALS:'艾琳：拓印指向水面上的三座岛。先解读门前石碑的刻痕，打开封印；再进入回声门，在行动中发现新规则。取回的回声，会让断桥重新浮出水面。',
+   SIGNALS:'艾琳：拓印指向水面上的三座岛。走近回声门，展开透镜，试着改变远方的世界。把值得回看的那一步收进手账；找到信标，桥就会重新浮出水面。石碑上的旧刻痕，也可以慢慢研究。',
    RETURN:'诺瓦：三段回声都回来了。沿着你接通的石桥回营地，敲响归航钟，让远征队听见回家的方向。',
    RESTORED:'艾琳：收到远征队的回讯了——他们正在归航。你带回的不只是三枚信标，还有在陌生世界里发现规则的方法。公会为你留下了归航者徽记。',
   }[phase];

@@ -62,8 +62,8 @@ test('Main story connects completed guild, rune hand-in and native expedition; r
  await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
  await page.getByRole('button',{name:'走进异律回廊',exact:true}).click();
  await expect(page.locator('#corridor-map')).toBeVisible();
- await expect(page.locator('[data-corridor-target="seal-0"]')).toBeEnabled();
- await expect(page.locator('[data-corridor-target="seal-1"]')).toBeDisabled();
+ await expect(page.locator('[data-corridor-target="gate-0"]')).toBeEnabled();
+ await expect(page.locator('[data-corridor-target="gate-1"]')).toBeDisabled();
  await page.locator('#corridor-close').click();
  await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
  await page.setViewportSize({width:390,height:844});

@@ -2,9 +2,27 @@
 //! It never changes native ARC observations, actions, budgets or scoring.
 use super::*;
 mod corridor;
+mod echo_hunt;
+mod field_notes;
+
+pub(super) fn field_notes_schema(conn: &Connection) -> rusqlite::Result<()> {
+    field_notes::schema(conn)
+}
+
+pub(super) fn echo_hunt_schema(conn: &Connection) -> rusqlite::Result<()> {
+    echo_hunt::schema(conn)
+}
+
+pub(super) fn settle_echo_hunt(
+    conn: &Connection,
+    run: &Run,
+    action: Option<&Action>,
+) -> Result<(), ApiError> {
+    echo_hunt::settle(conn, run, action)
+}
 
 const NODES: [(&str, &str, &str, &str); 3] = [
-    ("ls20-9607627b", "回声之门", "艾琳", "门前石碑留下了过去的记录。走进回声门，观察一次行动如何改变世界，找到仍在响应的信标。"),
+    ("ls20-9607627b", "回声之门", "艾琳", "桥那边还有人在等。走近回声门，尝试一次行动，把前后的变化留成底片；找到规律，就能让第一段航路重新响应。"),
     ("ft09-0d8bbf25", "折光庭院", "符文研究员", "第一枚信标送回了第二处坐标。但这里不会沿用上一扇门的规则。重新观察、提出猜想，用环境的反馈检验它。"),
     ("vc33-5430563c", "归航核心", "工程师 · 诺瓦", "两段回声已经接通，最后一段仍然沉默。让这座节点再次响应，我们才能把三枚信标连成回到公会的航路。"),
 ];
@@ -79,7 +97,7 @@ fn snapshot(store: &Store, id: &str, portal_open: bool, ready: bool) -> Result<V
     let corridor = corridor::load(store, id)?.map(|c| corridor::public(&c, id, &nodes, restored));
     Ok(
         json!({"id":id,"title":"失联的航路","phase":phase,"portal_open":portal_open,
-        "mode":if trial {"trial"} else {"story"},"corridor":corridor,
+        "mode":if trial {"trial"} else {"story"},"corridor":corridor,"field_notes":field_notes::list(store,id,false)?,"echo_hunt":echo_hunt::public(&store.conn,id)?,
         "rune_run_id":rune_run_id,"signals":signals,"nodes":nodes,"arc_ready":ready,
         "reward":if restored {Some("归航者徽记")} else {None},
         "objective":"每个节点完成至少一个原生关卡，取回信标；三枚齐备后返回公会校准航路。"}),
@@ -107,7 +125,7 @@ pub(super) fn authorize_launch(
         ));
     }
     let c = corridor::load(&store, id)?
-        .ok_or_else(|| ApiError(422, "先走进异律回廊，在地图上解开封印并靠近回声门".into()))?;
+        .ok_or_else(|| ApiError(422, "先走进异律回廊，在地图上靠近回声门".into()))?;
     let index = NODES.iter().position(|n| n.0 == game).unwrap();
     corridor::can_enter(&c, index)?;
     Ok(())
@@ -190,6 +208,8 @@ fn complete(store: &Store, id: &str, portal: bool, ready: bool) -> Result<Value,
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .merge(corridor::routes())
+        .merge(field_notes::routes())
+        .merge(echo_hunt::routes())
         .route("/api/v1/arc3/journeys/{id}", get(get_journey))
         .route("/api/v1/arc3/journeys/{id}/runes", post(runes))
         .route("/api/v1/arc3/journeys/{id}/debrief", post(debrief))
@@ -199,13 +219,15 @@ pub(super) fn routes() -> Router<App> {
 mod tests {
     use super::*;
 
-    fn store() -> Store {
+    pub(super) fn store() -> Store {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("CREATE TABLE journeys(id TEXT PRIMARY KEY,rune_run_id TEXT,restored INTEGER DEFAULT 0); CREATE TABLE arc_runs(id TEXT PRIMARY KEY,state TEXT); CREATE TABLE arc_frames(run_id TEXT,seq INTEGER,payload TEXT,hash TEXT,request_key TEXT,request TEXT,PRIMARY KEY(run_id,seq));").unwrap();
         conn.execute_batch(
             "CREATE TABLE corridors(id TEXT PRIMARY KEY,token TEXT,state TEXT NOT NULL);",
         )
         .unwrap();
+        field_notes_schema(&conn).unwrap();
+        echo_hunt_schema(&conn).unwrap();
         Store {
             conn,
             busy: HashSet::new(),
@@ -221,7 +243,7 @@ mod tests {
             full_reset: false,
         }
     }
-    fn run(index: usize, journey: Option<&str>) -> Run {
+    pub(super) fn run(index: usize, journey: Option<&str>) -> Run {
         Run {
             id: format!("fixture-{index}-{}", journey.unwrap_or("practice")),
             token: "private".into(),

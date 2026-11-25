@@ -53,7 +53,7 @@ impl Default for Corridor {
             active: None,
             attempts: [0; 3],
             journal: vec![
-                "艾琳：桥断了，回声却还在。先去发光的石碑看看，再走进它身后的门。".into(),
+                "艾琳：桥断了，回声却还在。走进湖边的回声门，把一次行动前后的变化带回来，我们一起寻找归途。".into(),
             ],
             day: 1,
             steps_today: 0,
@@ -112,8 +112,8 @@ fn near(c: &Corridor, p: (i32, i32)) -> bool {
     (c.x - p.0).abs() + (c.y - p.1).abs() <= 1
 }
 pub(super) fn can_enter(c: &Corridor, index: usize) -> Result<(), ApiError> {
-    if c.active.is_some() || !c.seals[index] || !near(c, GATES[index]) {
-        return Err(ApiError(422, "先解开门前石碑，再走近这扇回声门".into()));
+    if c.active.is_some() || !near(c, GATES[index]) {
+        return Err(ApiError(422, "先放下石板，再走近这扇回声门".into()));
     }
     Ok(())
 }
@@ -201,17 +201,19 @@ pub(super) fn public(c: &Corridor, id: &str, nodes: &[Value], restored: bool) ->
     for i in 0..3 {
         let locked = nodes[i]["unlocked"] != true;
         entities.push(json!({"id":format!("seal-{i}"),"name":TITLES[i],"kind":"seal","position":{"x":SEALS[i].0,"y":SEALS[i].1},"completed":c.seals[i],"locked":locked}));
-        entities.push(json!({"id":format!("gate-{i}"),"name":NODES[i].1,"kind":"gate","position":{"x":GATES[i].0,"y":GATES[i].1},"completed":recovered[i],"locked":locked||!c.seals[i]}));
+        entities.push(json!({"id":format!("gate-{i}"),"name":NODES[i].1,"kind":"gate","position":{"x":GATES[i].0,"y":GATES[i].1},"completed":recovered[i],"locked":locked}));
     }
     entities.extend(camp::entities(c, nodes));
     let challenge=c.active.map(|i|json!({"id":format!("{id}:seal-v1:{i}"),"title":TITLES[i],"kind":"arc","pack":"geb-seals",
-        "prompt":"石碑留下了两次变化。观察它们共有的规律，在空白石板上补出第三次变化。",
+        "prompt":"这是一处可选的观察练习。比较两次变化，在空白石板上补出第三次变化；也可以暂时放下石板，直接探索回声门。",
         "data":puzzle(i).0,"state":{},"attempts":c.attempts[i],"evaluation_label":"GEB_NATIVE","hint_level":0}));
     let current = recovered.iter().position(|v| !*v);
     let objective = match current {
-        Some(i) if !c.seals[i] => format!("走近{}，解读图案，唤醒回声门。", TITLES[i]),
         Some(2) => "进入归航核心，找回最后一段回声，再回营地敲响归航钟。".into(),
-        Some(i) => format!("进入{}，完成一个原生关卡，接通下一段木桥。", NODES[i].1),
+        Some(i) => format!(
+            "走进{}，观察行动留下的变化。找回信标，就能接通下一段木桥；石碑可以留待闲暇时研究。",
+            NODES[i].1
+        ),
         None if restored => "归航钟已经响起。远征完成，可以重访各岛继续深入。".into(),
         None => "三段回声已经齐备。沿接通的木桥回营地，敲响归航钟。".into(),
     };
@@ -252,8 +254,7 @@ async fn enter(State(app): State<App>, Path(id): Path<String>, headers: HeaderMa
         return Err(ApiError(422, "先交回航路拓印，再进入异律回廊".into()));
     }
     if load(&store, &id)?.is_none() {
-        let mut c = Corridor::default();
-        c.seals = recovered_nodes(state["nodes"].as_array().unwrap());
+        let c = Corridor::default();
         store
             .conn
             .execute(
@@ -339,7 +340,7 @@ fn step(
                 } else if nodes.iter().any(|n| n["recovered"] == true) {
                     "艾琳：我听见桥那头的鸟叫了。你带回的回声，正在让岛屿重新苏醒。累了就在营火边歇一晚，花圃也等着你呢。".into()
                 } else {
-                    "艾琳：欢迎来到回声湖。石碑和门后的世界各有规律，慢慢观察就好。想歇一会儿，可以种下回声花；浇过水后休息一晚，它就会长大一点。".into()
+                    "艾琳：欢迎来到回声湖。直接去回声门看看吧，把一次行动的前后画面收进手账，我们回来一起研究。石碑是闲暇时的观察练习；想歇一会儿，也可以种下回声花。".into()
                 }
             } else if entity_id == "garden" && near(c, GARDEN) {
                 if c.garden.growth >= 2 {
@@ -372,10 +373,11 @@ fn step(
                 match kind {
                     "seal" if near(c, SEALS[i]) => {
                         if c.seals[i] {
-                            "石碑已经亮起，回声门正在等待你。".into()
+                            "石碑已经亮起，这份纹样可以留给营地修复。回声门随时等待你。".into()
                         } else {
                             c.active = Some(i);
-                            "研究两组刻痕，找出相同的变化。".into()
+                            "研究两组刻痕，找出相同的变化。这是可选练习，暂时放下也能走进回声门。"
+                                .into()
                         }
                     }
                     "gate" => {
@@ -383,7 +385,8 @@ fn step(
                         if !ready {
                             return Err(ApiError(
                                 503,
-                                "回声门的原生环境尚未安装。石碑进度已经保存。".into(),
+                                "回声门暂时无法响应。营地与观察练习仍可探索，已有进度会保留。"
+                                    .into(),
                             ));
                         }
                         enter = Some(NODES[i].0.into());
@@ -401,7 +404,10 @@ fn step(
             if *answer == puzzle(i).1 {
                 c.seals[i] = true;
                 c.active = None;
-                let note = format!("{}亮起，{}的封印解除了。", TITLES[i], NODES[i].1);
+                let note = format!(
+                    "{}亮起，你把观察到的纹样记进手账。它可以用于营地修复，回声门仍有自己的规律。",
+                    TITLES[i]
+                );
                 c.journal.push(note.clone());
                 note
             } else {
@@ -723,12 +729,12 @@ mod tests {
         assert_eq!(c.projects.built, [false; 3]);
     }
     #[test]
-    fn complete_playable_route_requires_seals_native_checkpoints_and_return_to_camp() {
+    fn playable_route_keeps_optional_seals_separate_from_native_checkpoints() {
         let mut c = Corridor::default();
         for i in 0..3 {
             let n = nodes(i);
             walk(&mut c, GATES[i], &n);
-            assert!(can_enter(&c, i).is_err());
+            assert!(can_enter(&c, i).is_ok());
             walk(&mut c, SEALS[i], &n);
             step(
                 &mut c,
@@ -800,6 +806,32 @@ mod tests {
         assert_eq!(c.seals, [true; 3]);
         assert_eq!(c.journal.len(), 4);
     }
+    #[test]
+    fn all_three_doors_can_be_entered_without_solving_optional_seals() {
+        let mut c = Corridor::default();
+        for i in 0..3 {
+            let n = nodes(i);
+            walk(&mut c, GATES[i], &n);
+            let (_, entered) = step(
+                &mut c,
+                &CorridorAction::Interact {
+                    entity_id: format!("gate-{i}"),
+                },
+                &n,
+                true,
+            )
+            .unwrap();
+            assert_eq!(entered.as_deref(), Some(NODES[i].0));
+            assert_eq!(c.seals, [false; 3]);
+            assert_eq!(
+                public(&c, "fixture", &n, false)["bridges"],
+                json!([i > 0, i > 1])
+            );
+        }
+        c.active = Some(2);
+        assert!(can_enter(&c, 2).is_err());
+    }
+
     #[test]
     fn water_remote_gates_and_out_of_order_seals_cannot_be_bypassed() {
         let mut c = Corridor::default();

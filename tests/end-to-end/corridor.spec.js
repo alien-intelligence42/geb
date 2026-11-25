@@ -7,11 +7,11 @@ async function start(request){const r=await request.post('/api/v1/arc3/trials');
 async function action(request,s,seq,action){return request.post(`${base(s)}/corridor/actions`,{headers:auth(s),data:{observation_seq:seq,action}});}
 async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();await expect(page.locator('#corridor-position')).toHaveText('2 : 9');}
 async function solveFirst(page){
- await page.locator('[data-corridor-target="seal-0"]').click();await expect(page.locator('#corridor-puzzle')).toBeVisible();
+ await page.locator('[data-corridor-study="seal-0"]').click();await expect(page.locator('#corridor-puzzle')).toBeVisible();
  await page.getByRole('button',{name:'让石碑回应',exact:true}).click();await expect(page.locator('.corridor-puzzle-feedback')).toContainText('刻痕还没有呼应');
  for(const cell of ['2,0','1,1','1,2','2,2'])await page.locator(`[data-arc-cell="${cell}"]`).click();
  await page.getByRole('button',{name:'让石碑回应',exact:true}).click();await expect(page.locator('#corridor-puzzle')).not.toBeVisible();
- await expect(page.locator('#corridor-notice')).toContainText('封印解除了');
+ await expect(page.locator('[data-corridor-target="gate-0"]')).toBeEnabled();
 }
 
 test('Trial world authenticates movement, seals and chamber proximity without granting native success',async({request})=>{
@@ -43,7 +43,7 @@ test('Trial world authenticates movement, seals and chamber proximity without gr
 test('A player walks, solves a seal, enters native ARC and returns to the same island',async({page,request})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);
  await page.screenshot({path:'test-results/corridor-desktop.png',fullPage:true});
- await expect(page.locator('[data-corridor-target="seal-1"]')).toBeDisabled();
+ await expect(page.locator('[data-corridor-target="gate-1"]')).toBeDisabled();
  await solveFirst(page);const pos=await page.locator('#corridor-position').textContent();
  await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();
  await expect(page.locator('#corridor-position')).toHaveText(pos);await expect(page.locator('[data-corridor-target="gate-0"]')).toBeEnabled();
@@ -51,9 +51,9 @@ test('A player walks, solves a seal, enters native ARC and returns to the same i
  if(health.arc3_ready){
   await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-board')).toBeVisible();await expect(page.locator('[data-arc-game]')).toHaveCount(0);
   await page.locator('#arc-board').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
-  await page.getByRole('button',{name:'退回回廊',exact:true}).click();await expect(page.locator('#corridor-map')).toBeVisible();await expect(page.locator('#corridor-score')).toContainText('0 / 3');
+  await page.locator('#arc-close').click();await expect(page.locator('#corridor-map')).toBeVisible();await expect(page.locator('#corridor-score')).toContainText('0 / 3');
   await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
-  await page.getByRole('button',{name:'退回回廊',exact:true}).click();
+  await page.locator('#arc-close').click();
  }
  await page.locator('#corridor-close').click();await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
 });
@@ -69,6 +69,29 @@ test('390px touch play preserves the seal draft across refresh and has no horizo
  expect(await page.locator('#corridor-puzzle').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
  await page.getByRole('button',{name:'暂时离开',exact:true}).click();await expect(page.locator('#corridor-puzzle')).not.toBeVisible();
  await page.screenshot({path:'test-results/corridor-mobile.png',fullPage:true});expect(await page.locator('.corridor-shell').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+});
+
+test('An unavailable native chamber keeps the lake and optional stone study usable',async({page,request})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/arc3/journeys/*/corridor/actions',async route=>{
+  const body=route.request().postDataJSON();
+  if(body.action?.type==='interact'&&body.action.entity_id==='gate-0'){
+   await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{message:'回声门暂时无法响应。营地与观察练习仍可探索，已有进度会保留。'}})});
+  }else await route.continue();
+ });
+ await enter(page);await page.locator('[data-corridor-target="gate-0"]').click();
+ await expect(page.locator('#corridor-notice')).toContainText('回声门暂时无法响应');
+ await expect(page.locator('#corridor-map')).toBeVisible();
+ await expect(page.locator('#corridor-fieldwork')).not.toBeVisible();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')));
+ const state=await (await request.get(base(saved),{headers:auth(saved)})).json();
+ expect(state.corridor.seals).toEqual([false,false,false]);expect(state.signals).toBe(0);
+ await page.locator('[data-corridor-study="seal-0"]').click();
+ await expect(page.locator('#corridor-puzzle')).toBeVisible();
+ await page.getByRole('button',{name:'暂时离开',exact:true}).click();
+ await page.locator('#camp-book-open').click();await expect(page.locator('#camp-book')).toBeVisible();
+ await page.keyboard.press('Escape');await page.locator('#corridor-close').click();
+ await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
 });
 
 for(const width of [1440,390])test(`Camp life at ${width}px grows a flower across two watered nights, saves it, and decorates Eileen’s cottage`,async({page,request})=>{
