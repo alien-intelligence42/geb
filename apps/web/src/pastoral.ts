@@ -1,5 +1,6 @@
 import type { WorldScene, Position } from './types';
 import { echoColors } from './field-notes';
+import { drawLakeVoyage } from './lake-voyage';
 
 // Original procedural pixel art. Tile positions always come from the server;
 // scenery changes presentation, never collision or the native ARC picture.
@@ -162,6 +163,8 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:WorldScene,at:Position
  else if(life?.phase==='morning'){rect(0,0,512,384,'#ffdf7f0b');}
  if(evening&&life?.improvements?.[0])for(const [x,y] of [[57,233],[121,287],[162,315]]){const g=c.createRadialGradient(x,y,0,x,y,23);g.addColorStop(0,'#ffe7a577');g.addColorStop(1,'#ffd87800');c.fillStyle=g;c.fillRect(x-23,y-23,46,46);}
  if(life?.improvements?.[2]){const g=c.createRadialGradient(111,306,2,111,306,evening?65:28);g.addColorStop(0,'#fff3b166');g.addColorStop(1,'#fff3b100');c.fillStyle=g;c.fillRect(46,241,130,130);}
+
+ if(w.voyage)drawLakeVoyage(c,w.voyage,t,reduced);
 
  // A small friend earned through predictions in the real environment.
  // It floats behind the player and never changes tiles, collision or scoring.

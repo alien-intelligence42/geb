@@ -1,0 +1,33 @@
+#camp-voyage{padding:20px;background:#f5e6bd;color:#48523b;border:2px solid #c3a36b;border-radius:6px;box-shadow:inset 0 0 0 3px #fffae640}
+.shore-story-heading{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.shore-story-heading>div:first-child{min-width:0}
+.shore-story-heading span{font-size:11px;letter-spacing:.08em;color:#7d704b}
+.shore-story-heading h2{font-size:21px;line-height:1.4;margin:8px 0 0;font-family:var(--serif)}
+.shore-paperboat{width:70px;flex:0 0 70px;filter:drop-shadow(0 3px 5px #a67e3733)}
+.shore-paperboat svg{display:block;width:100%}
+#camp-voyage>p{font-size:13px;line-height:1.95;margin:14px 0 18px}
+.shore-ending-options{display:grid;gap:10px}
+.shore-ending-options button{padding:13px;text-align:left;border:1px solid #b19b62;background:#fff5d6;color:#40563a;cursor:pointer;border-radius:4px;font:inherit}
+.shore-ending-options button:hover:not(:disabled){background:#f7d798;border-color:#7c8b4d;transform:translateY(-1px)}
+.shore-ending-options button b{display:block;font-size:14px;margin-bottom:4px}
+.shore-ending-options button span{font-size:12px;line-height:1.6;display:block}
+.shore-ending-options button:disabled{opacity:.6;cursor:wait}
+.shore-choice-note{display:block;margin-top:11px;font-size:11px;color:#796e51;line-height:1.8}
+#camp-voyage .shore-story-end{padding-top:13px;border-top:1px solid #bcaa7d;margin-bottom:0;font-size:12px;font-weight:700}
+.shore-story-end span{display:block;font-size:11px;font-weight:400;margin-top:5px;color:#77734f}
+.camp-voyage-ribbon{display:flex;align-items:center;gap:12px;padding:11px 16px;color:#f8e8bd;background:#314f4c;border-bottom:1px solid #a8af793d}
+.camp-voyage-ribbon>svg{width:45px;flex:0 0 45px}
+.camp-voyage-ribbon>div{min-width:0;flex:1}
+.camp-voyage-ribbon b{font-size:13px;display:block;line-height:1.5}
+.camp-voyage-ribbon small{font-size:11px;color:#c8cda5}
+.camp-voyage-ribbon button{flex-shrink:0;max-width:100px;font:inherit;font-size:11px;line-height:1.5;background:#e6c985;color:#3d503c;border:1px solid #efddad;border-radius:3px;padding:7px 10px;cursor:pointer}
+.camp-voyage-ribbon button:disabled{opacity:.6;cursor:wait}
+.camp-voyage-ribbon button:focus-visible,.shore-ending-options button:focus-visible{outline:3px solid #bb8951;outline-offset:3px}
+.shore-celebrating .shore-paperboat{animation:shore-lift 3s ease-in-out}
+@keyframes shore-lift{0%{transform:translateY(0)}35%{transform:translateY(-10px) rotate(-5deg)}75%{transform:translateY(-4px) rotate(4deg)}100%{transform:translateY(0)}}
+@media(max-width:600px){.camp-voyage-ribbon{padding:10px;gap:8px}.camp-voyage-ribbon>svg{width:34px;flex-basis:34px}.camp-voyage-ribbon b{font-size:12px}.camp-voyage-ribbon small{font-size:10px}.camp-voyage-ribbon button{max-width:82px;padding:6px;font-size:10px}#camp-voyage{padding:17px}.shore-story-heading h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.shore-celebrating .shore-paperboat{animation:none}.shore-ending-options button:hover:not(:disabled){transform:none}}
+
+.corridor-shell.surveying .camp-voyage-ribbon{display:none}
+#camp-voyage .shore-story-heading h2{color:#48523b}
+#camp-voyage>p{color:#596043}

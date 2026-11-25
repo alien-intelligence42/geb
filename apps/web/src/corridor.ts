@@ -3,6 +3,7 @@ import { campIcon } from './pastoral';
 import { echoColors, paintFilm, fieldAction, fieldObservation } from './field-notes';
 import { WorldRenderer } from './world';
 import { companionPortrait } from './companion';
+import { paperBoat, shoreMarkup, shoreStory } from './shore-voyage';
 import { arcMarkup, mountArc, arcAnswer, restoreArcSubmission } from './arc';
 import { fetchJourney, type JourneyContext, type Journey, type FieldFilm } from './journey';
 import type { CampLife, Challenge, Entity, Position } from './types';
@@ -36,10 +37,13 @@ export class CorridorView {
  private companionDraft:string|null=null;
  private companionDetailsOpen=false;
  private companionNotice='';
+ private voyageUntil=0;
+ private displayedVoyage='';
  get isOpen(){return !!this.root;}
  constructor(private hooks:{chamber:(context:JourneyContext,game:string,host:HTMLElement)=>Promise<void>;close:(story:boolean)=>void}){
   window.addEventListener('keydown',e=>{
-   if(!this.root||this.root.hidden||this.surveying||this.busy||this.puzzle?.open||this.book?.open||this.film?.open||['INPUT','TEXTAREA','SELECT','BUTTON'].includes((e.target as HTMLElement)?.tagName))return;
+   const interactive=e.target instanceof Element&&e.target.closest('input,textarea,select,button,summary,a[href],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="slider"],[role="textbox"]');
+   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||interactive||!this.root||this.root.hidden||this.surveying||this.busy||this.puzzle?.open||this.book?.open||this.film?.open)return;
    const moves:Record<string,[number,number]>={w:[0,-1],ArrowUp:[0,-1],s:[0,1],ArrowDown:[0,1],a:[-1,0],ArrowLeft:[-1,0],d:[1,0],ArrowRight:[1,0]};
    if(moves[e.key]){e.preventDefault();this.ticket++;const [dx,dy]=moves[e.key];void this.send({type:'move',dx,dy});}
    else if(['e','E',' '].includes(e.key)){e.preventDefault();void this.interactNearby();}
@@ -75,26 +79,31 @@ export class CorridorView {
    }
    this.context!.state=await this.request('/corridor',{});
    const c=this.context!.state.corridor!;
-   this.notice=c.active?'你重新展开了上次的石板。留下的刻痕还在，可以继续研究。':c.seq?`已恢复远征。${c.objective}`:'艾琳：看见那团睡着的小光了吗？去回声门试试，猜中它的回应，捉三束光带回来。';
+   this.notice=c.active?'你重新展开了上次的石板。留下的刻痕还在，可以继续研究。':c.seq?`已恢复远征。${c.objective}`:'艾琳展开湿漉漉的纸条：「如果岸上还有人，请亮两次灯。」雾里的纸船，正在等你的回信。';
   }catch(e){this.notice=(e as Error).message;}finally{this.busy=false;this.render();}
  }
  private mount(){
   document.querySelector<HTMLElement>('#app')!.inert=true;document.body.classList.add('corridor-open');
   this.root=document.createElement('section');this.root.className='corridor-shell';this.root.setAttribute('aria-label','异律回廊');
   this.root.innerHTML=`<header class="corridor-header"><div class="corridor-brand">GEB<span> ECHO LAKE</span></div><button class="button compact" id="corridor-close">保存并离开</button></header>
-   <div class="corridor-title"><div><div class="eyebrow">回声湖畔 · 一起追光</div><h1>异律回廊</h1><p>捉一束远方的光，带一个小伙伴回家。</p></div><div id="corridor-score" class="corridor-score"></div></div>
+   <div class="corridor-title"><div><div class="eyebrow">回声湖畔 · 雾湖来信</div><h1>异律回廊</h1><p>雾里漂来一只纸船，它在等岸上的人回信。</p></div><div id="corridor-score" class="corridor-score"></div></div>
    <div class="corridor-layout"><section class="corridor-map-panel"><div class="corridor-map-bar"><span id="camp-calendar"></span><span id="corridor-position"></span></div><canvas id="corridor-map" tabindex="0" style="visibility:hidden" aria-label="异律回廊地图，方向键或 WASD 移动，E 交互，也可点击地图和机关"></canvas><nav class="camp-toolbelt" aria-label="营地去处"><button data-camp-target="garden">${campIcon('seed')}<span>去花圃</span></button><button data-camp-target="campfire">${campIcon('fire')}<span>去营火</span></button><button data-camp-target="guide">${campIcon('heart')}<span>找艾琳</span></button><button id="camp-book-open">${campIcon('book')}<span>营地手账</span></button></nav><div class="camp-actions" id="camp-actions" aria-label="身边的营地互动"></div><div class="corridor-controls"><span>WASD / 方向键移动 · E 交互 · 点击机关自动走近</span><button class="button compact" id="corridor-interact">交互 E</button></div><div class="corridor-touch"><button data-corridor-move="0,-1" aria-label="回廊向上">↑</button><button data-corridor-move="-1,0" aria-label="回廊向左">←</button><button data-corridor-move="0,1" aria-label="回廊向下">↓</button><button data-corridor-move="1,0" aria-label="回廊向右">→</button></div><p id="corridor-notice" class="corridor-notice" role="status"></p></section>
    <aside class="corridor-sidebar"><section class="camp-life" id="camp-life"></section><section class="corridor-objective"><div class="eyebrow">下一步</div><h2 id="corridor-objective-title">进入回廊</h2><p id="corridor-objective"></p><div id="corridor-nearby"></div></section><section class="corridor-route"><div class="eyebrow">闯关路线</div><div id="corridor-stages"></div></section><details class="corridor-journal"><summary>远征手记</summary><div id="corridor-journal"></div></details></aside></div>
    <footer class="corridor-footer">回声湖营地 · 进度自动保存 <details><summary>关卡来源</summary>石碑为 GEB 原创规律题；回声门连接 ARC-AGI-3 原生环境。本地游玩记录为 UNVERIFIED。</details></footer><dialog id="corridor-puzzle"></dialog><dialog id="camp-book" aria-labelledby="camp-book-title"></dialog>`;
   document.body.append(this.root);
   const friend=document.createElement('section');friend.id='camp-companion';friend.className='camp-companion';
   this.root.querySelector('.corridor-sidebar')!.prepend(friend);
+  const voyage=document.createElement('section');voyage.id='camp-voyage';voyage.className='camp-voyage';
+  this.root.querySelector('.corridor-sidebar')!.prepend(voyage);
+  const ribbon=document.createElement('div');ribbon.id='voyage-ribbon';ribbon.className='camp-voyage-ribbon';
+  this.root.querySelector('.corridor-map-bar')!.after(ribbon);
   const host=document.createElement('div');host.id='corridor-fieldwork';host.hidden=true;
   this.root.querySelector('.corridor-layout')!.append(host);
   const film=document.createElement('dialog');film.id='camp-film';film.setAttribute('aria-labelledby','camp-film-title');this.root.append(film);
   film.addEventListener('close',()=>this.book?.querySelector<HTMLButtonElement>('[data-field-note]')?.focus({preventScroll:true}));
   this.renderer=new WorldRenderer(this.root.querySelector<HTMLCanvasElement>('#corridor-map')!);
   this.renderer.onCompanion=()=>this.petCompanion();
+  this.renderer.onVoyage=()=>void this.walkToShore();
   this.renderer.onEntity=id=>{const e=this.context?.state.corridor?.entities.find(e=>e.id===id);if(e)void this.walk(e.position,e);};
   this.renderer.onTile=p=>void this.walk(p);
   this.root.querySelectorAll<HTMLButtonElement>('[data-camp-target]').forEach(b=>b.onclick=()=>{const e=this.context?.state.corridor?.entities.find(e=>e.id===b.dataset.campTarget);if(e)void this.walk(e.position,e);});
@@ -110,7 +119,7 @@ export class CorridorView {
   if(this.busy||this.surveying)return;this.ticket++;this.puzzle?.close();this.book?.close();this.film?.close();this.renderer?.destroy();this.renderer=null;this.root?.remove();this.root=null;
   document.body.classList.remove('corridor-open');document.querySelector<HTMLElement>('#app')!.inert=false;
   this.hooks.close(this.context?.state.mode==='story');this.context=null;this.loadedDraft='';this.films=[];
-  clearTimeout(this.companionTimer);this.playfulUntil=0;this.companionDraft=null;this.companionNotice='';this.companionDetailsOpen=false;
+  clearTimeout(this.companionTimer);this.playfulUntil=0;this.companionDraft=null;this.companionNotice='';this.companionDetailsOpen=false;this.voyageUntil=0;this.displayedVoyage='';
  }
  updateFieldwork(context:JourneyContext){
   if(!this.root||context.id!==this.context?.id)return;
@@ -120,6 +129,12 @@ export class CorridorView {
   else if((context.state.echo_hunt?.catches.length??0)>this.displayedCatches){
    const hunt=context.state.echo_hunt;
    this.notice=hunt.companion?`${hunt.name}睁开了眼睛！收起透镜，它想跟你去湖边散散步。`:'一束光落在湖面，又钻进了你的瓶子。小家伙离醒来更近了一点。';
+  }
+  const voyage=context.state.echo_hunt?.voyage;
+  if(voyage&&`${voyage.status}:${voyage.step}`!==this.displayedVoyage){
+   if(voyage.status==='ready')this.notice='两拍灯号传过了雾。纸船转向岸边，带着这束光回来，决定这封信的去处吧。';
+   else if(voyage.status==='sailing'&&voyage.step===1)this.notice='第一拍，收到了。纸船转过了一个角度，还在等你的下一拍。';
+   else if(voyage.status==='failed')this.notice=voyage.last_message;
   }
   this.render();
  }
@@ -132,7 +147,7 @@ export class CorridorView {
   if(!this.root||!this.context)return;
   const before=this.context.state.signals;this.setSurveying(false);this.busy=true;
   document.querySelector<HTMLElement>('#app')!.inert=true;
-  try{this.context.state=await fetchJourney(this.context);this.notice=this.context.state.signals>before?(this.context.state.signals===3?'三座岛的回声同时响起。沿木桥回营地，敲响归航钟。':'回声落入桥墩，断桥上铺回了木板。下一座岛已可抵达，营地手账也收到了新的来信。'):this.context.state.echo_hunt?.companion?`${this.context.state.echo_hunt.name}轻轻碰了碰你的肩膀。走几步试试——它已经学会跟着你了。`:this.context.state.field_notes?.length?'你收起透镜。带回的底片已经夹进营地手账，小屋前也挂起了它们的颜色。':'你收起透镜，仍站在湖边。环境里的每一步都已保存，下次可以接着研究。';}
+  try{this.context.state=await fetchJourney(this.context);this.notice=this.context.state.signals>before?(this.context.state.signals===3?'三座岛的回声同时响起。沿木桥回营地，敲响归航钟。':'回声落入桥墩，断桥上铺回了木板。下一座岛已可抵达，营地手账也收到了新的来信。'):this.context.state.echo_hunt?.voyage?.status==='ready'?'两拍灯号已接通。去岸边，把灯留给归来的人，或让纸船带它去远方。':this.context.state.echo_hunt?.companion?`${this.context.state.echo_hunt.name}轻轻碰了碰你的肩膀。走几步试试——它已经学会跟着你了。`:this.context.state.field_notes?.length?'你收起透镜。带回的底片已经夹进营地手账，小屋前也挂起了它们的颜色。':'你收起透镜，仍站在湖边。环境里的每一步都已保存，下次可以接着研究。';}
   catch(e){this.notice=(e as Error).message;}finally{this.busy=false;this.render();this.focusMap();}
  }
  private focusMap(){this.root?.querySelector<HTMLCanvasElement>('#corridor-map')?.focus({preventScroll:true});}
@@ -143,9 +158,11 @@ export class CorridorView {
   const c=this.context?.state.corridor,s=this.context?.state;if(!c||!s)return;
   this.displayedSignals=s.signals;
   this.displayedCatches=s.echo_hunt?.catches.length??0;
+  this.displayedVoyage=`${s.echo_hunt?.voyage?.status??'idle'}:${s.echo_hunt?.voyage?.step??0}`;
   this.root.querySelector<HTMLCanvasElement>('#corridor-map')!.style.visibility='visible';
   // WorldRenderer only renders this server-authored map; game state stays in Rust.
-  this.renderer!.set({run_id:this.context!.id,actor:'human',world_view:{id:'arc3',camp:c.life,field_notes:s.field_notes,companion:s.echo_hunt?.companion?{name:s.echo_hunt.name,colors:s.echo_hunt.catches.map(c=>c.color),playful_until:this.playfulUntil}:undefined,name:'异律回廊',width:16,height:12,tiles:c.tiles,player:c.player,facing:this.facing,entities:c.entities,quest_order:['seal-0','seal-1','seal-2']},progress:{inventory:s.nodes.flatMap((n,i)=>n.recovered?[`island-${i+1}`]:[]),completed:c.seals.flatMap((v,i)=>v?[`seal-${i}`]:[]),quest_started:true,portal_open:c.restored}});
+  this.renderer!.set({run_id:this.context!.id,actor:'human',world_view:{id:'arc3',camp:c.life,field_notes:s.field_notes,voyage:{status:s.echo_hunt?.voyage?.status??'idle',step:s.echo_hunt?.voyage?.step??0,color:s.echo_hunt?.voyage?.color??11,ending:s.echo_hunt?.voyage?.ending??null,celebrate_until:this.voyageUntil},companion:s.echo_hunt?.companion?{name:s.echo_hunt.name,colors:s.echo_hunt.catches.map(c=>c.color),playful_until:this.playfulUntil}:undefined,name:'异律回廊',width:16,height:12,tiles:c.tiles,player:c.player,facing:this.facing,entities:c.entities,quest_order:['seal-0','seal-1','seal-2']},progress:{inventory:s.nodes.flatMap((n,i)=>n.recovered?[`island-${i+1}`]:[]),completed:c.seals.flatMap((v,i)=>v?[`seal-${i}`]:[]),quest_started:true,portal_open:c.restored}});
+  this.renderVoyage();
   this.renderCompanion();
   this.renderLife(c);
   this.root.querySelector('#corridor-position')!.textContent=`${c.player.x} : ${c.player.y}`;
@@ -163,6 +180,73 @@ export class CorridorView {
   this.root.querySelector('#corridor-journal')!.innerHTML=c.journal.map(j=>`<p>${esc(j)}</p>`).join('')+s.nodes.filter(n=>n.recovered).map(n=>`<p class="complete">${esc(n.title)}：回声已带回。${n.mastered?'门内全部关卡已通过。':'可以继续挑战更深的关卡。'}</p>`).join('')+(c.restored?'<p class="corridor-reward">归航者徽记已获得。远征队的回讯，终于穿过回廊。</p>':'');
   this.renderPuzzle();
   if(this.book?.open)this.renderBook();
+ }
+ private renderVoyage(){
+  const panel=this.root?.querySelector<HTMLElement>('#camp-voyage'),ribbon=this.root?.querySelector<HTMLElement>('#voyage-ribbon');
+  if(!panel||!ribbon||!this.context)return;
+  const voyage=this.context.state.echo_hunt?.voyage,story=shoreStory(voyage);
+  const near=Math.abs(this.state.player.x-4)+Math.abs(this.state.player.y-9)<=1;
+  const next=this.nextEchoTarget();
+  const nextNode=next?.kind==='gate'?this.context.state.nodes[Number(next.id.split('-')[1])]:undefined;
+  const nextLabel=this.state.restored?'重访回声门':next?.kind==='bell'?'前往归航钟':`继续探索${nextNode?.title??'回声门'}`;
+  panel.innerHTML=shoreMarkup(voyage,near,this.busy||!!this.state.active,nextLabel);
+  panel.classList.toggle('shore-celebrating',this.voyageUntil>performance.now());
+  ribbon.innerHTML=`${paperBoat()}<div><b>${story.title}</b><small>${voyage?.status==='sailing'?`灯号 ${voyage.step} / 2 · 雾里有人在听`:voyage?.status==='complete'?'这段湖畔故事，留下了你的选择':'雾湖来信 · 两拍灯号，一封回信'}</small></div><button id="voyage-map-cta" ${this.busy||this.state.active?'disabled':''}>${voyage?.status==='ready'?'回岸边放灯':voyage?.status==='complete'?(this.state.restored?'重访回声门':next?.kind==='bell'?'前往归航钟':'继续找回声'):'去发灯号'}</button>`;
+  const go=()=>{if(voyage?.status==='complete')this.continueEcho();else if(voyage?.status==='ready')void this.walkToShore();else this.goVoyage();};
+  panel.querySelector('#voyage-go')?.addEventListener('click',go);
+  panel.querySelector('#voyage-next-echo')?.addEventListener('click',()=>this.continueEcho());
+  panel.querySelector('#voyage-return-shore')?.addEventListener('click',()=>void this.walkToShore());
+  ribbon.querySelector('#voyage-map-cta')?.addEventListener('click',go);
+  panel.querySelectorAll<HTMLButtonElement>('[data-voyage-ending]').forEach(b=>b.onclick=()=>void this.endVoyage(b.dataset.voyageEnding as 'harbor'|'faraway'));
+ }
+ private nextEchoTarget(){
+  if(!this.context)return;
+  const next=this.context.state.nodes.findIndex(node=>node.unlocked&&!node.recovered);
+  const id=this.state.restored?'gate-0':next>=0?`gate-${next}`:this.context.state.signals===3?'bell':'gate-0';
+  return this.state.entities.find(entity=>entity.id===id);
+ }
+ private continueEcho(){
+  if(this.busy||this.surveying||this.state.active)return;
+  const target=this.nextEchoTarget();if(target)void this.walk(target.position,target);
+ }
+ private goVoyage(){
+  if(this.busy||this.surveying||this.state.active)return;
+  const gate=this.state.entities.find(e=>e.id==='gate-0');if(gate)void this.walk(gate.position,gate);
+ }
+ private async walkToShore(){
+  if(this.busy||this.surveying||this.state.active)return;
+  const ticket=this.ticket+1;
+  await this.walk({x:4,y:9});
+  if(!this.root||this.surveying||this.busy||ticket!==this.ticket)return;
+  const near=Math.abs(this.state.player.x-4)+Math.abs(this.state.player.y-9)<=1;
+  if(!near)return;
+  this.setNotice(this.context?.state.echo_hunt?.voyage?.status==='ready'?'你在岸边蹲下来。灯还温热：是留给归来的人，还是托纸船寄给远方？':this.context?.state.echo_hunt?.voyage?.status==='complete'?shoreStory(this.context.state.echo_hunt.voyage).text:'纸船在雾里晃了一下。先去回声门，试着用装置给它发出两拍灯号。');
+  const panel=this.root.querySelector<HTMLElement>('#camp-voyage');
+  panel?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+  panel?.querySelector<HTMLButtonElement>('[data-voyage-ending],#voyage-go,#voyage-next-echo')?.focus({preventScroll:true});
+ }
+ private async endVoyage(ending:'harbor'|'faraway'){
+  if(this.busy||this.surveying||!this.context)return;
+  this.ticket++;
+  let completed=false;
+  this.busy=true;this.renderVoyage();
+  try{
+   this.context.state=await fetchJourney(this.context,'/echo-hunt',{type:'voyage_end',ending});
+   this.voyageUntil=performance.now()+4200;this.notice=shoreStory(this.context.state.echo_hunt.voyage).text;completed=true;
+  }catch(e){
+   this.notice=(e as Error).message;
+   try{
+    this.context.state=await fetchJourney(this.context);
+    if(this.context.state.echo_hunt.voyage?.status==='complete'){
+     completed=true;this.voyageUntil=performance.now()+4200;this.notice=shoreStory(this.context.state.echo_hunt.voyage).text;
+    }
+   }catch{}
+  }
+  finally{
+   this.busy=false;this.render();
+   const focus=this.root?.querySelector<HTMLElement>(completed?'#camp-voyage h2':`[data-voyage-ending="${ending}"]`);
+   if(completed)focus?.setAttribute('tabindex','-1');focus?.focus({preventScroll:true});
+  }
  }
  private renderCompanion(){
   const panel=this.root?.querySelector<HTMLElement>('#camp-companion'),hunt=this.context?.state.echo_hunt;

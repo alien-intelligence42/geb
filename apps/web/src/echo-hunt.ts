@@ -6,7 +6,10 @@ export type EchoSlot='change'|'still'|'wander';
 export interface EchoTarget {x:number;y:number}
 export interface EchoPending extends EchoTarget {run_id:string;observation_seq:number;expectation:EchoExpectation}
 export interface EchoResult extends EchoTarget {run_id:string;seq:number;expectation:EchoExpectation;changed_pixels:number;matched:boolean;cancelled:boolean;new_catch:EchoSlot|null;color:number}
-export interface EchoHunt {pending:EchoPending|null;last_result:EchoResult|null;catches:{slot:EchoSlot;game_id:string;x:number;y:number;color:number}[];streak:number;best_streak:number;companion:boolean;name:string}
+export type EchoVoyageRoute='steady'|'return';
+export interface EchoVoyage {status:'idle'|'sailing'|'failed'|'ready'|'complete';route:EchoVoyageRoute|null;run_id:string|null;step:0|1|2;x:number;y:number;color:number;ending:'harbor'|'faraway'|null;attempts:number;last_message:string}
+export const emptyVoyage=():EchoVoyage=>({status:'idle',route:null,run_id:null,step:0,x:0,y:0,color:11,ending:null,attempts:0,last_message:''});
+export interface EchoHunt {pending:EchoPending|null;last_result:EchoResult|null;catches:{slot:EchoSlot;game_id:string;x:number;y:number;color:number}[];streak:number;best_streak:number;companion:boolean;name:string;voyage?:EchoVoyage}
 export const emptyHunt=():EchoHunt=>({pending:null,last_result:null,catches:[],streak:0,best_streak:0,companion:false,name:'小满'});
 const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const slots:[EchoSlot,string,string][]=[['change','跃光','猜中一次变化'],['still','静光','猜中一次不变'],['wander','远光','另一处的变化']];

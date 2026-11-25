@@ -36,6 +36,7 @@ npm run dev:web
 
 - **可选石碑**：两组输入／输出刻痕提供规则证据，玩家绘制第三组输出。镜像、平移、补全三种原创练习可随时研究，镜面纹样仍可用于修复引路灯；石碑不再是进入真实环境的前置考试。
 - **湖畔勘察**：直接走近回声门，在同一张湖区地图旁展开「回声透镜」。真实 ARC-AGI-3 画面成为可操作的远方装置，湖区保持可见；原生检查点传回信号后，桥在旁边的地图上即时接通。手机上湖区缩成场景预览，原生画面保留完整的正方形和 64×64 坐标。
+- **雾湖来信**：首岛新增一段可完成的湖畔短篇。纸船在雾里等待两拍灯号；在真实原生画面圈选一块 8×8 区域，选择「先静后动」或「改变后还原」的两步计划，再连续亲手操作。每一步由服务端对照已提交的真实画面判定。第一拍让纸船靠近，第二拍成功后可回岸边选择「留一盏归航灯」或「把回信送往远方」，分别留下灯、停泊的纸船，或信箱与远行的纸船。两种结尾持久保存，不能反复领取。失败可重新观察、选择计划；任务不要求先唤醒灯灵。它是 GEB 原创观察任务，成功只说明这两步符合预期，不代表证明了普遍规律，也不授予原生关卡或桥梁进度。
 - **追光捉萤**：透镜里有一只还没醒来的灯灵「小满」。圈住原生画面中的一块 8×8 区域，先猜「会变化／保持原样」，再执行一次真实动作，立刻揭晓。成功收集跃光（一次变化）、静光（一次不变）、远光（另一块区域的变化）；顺序自由，三种齐备后灯灵醒来。猜错不丢已捕捉的光，同一区域和纯静止预测不能刷满。普通原生操作始终可直接进行，追光是可选游戏。
 - **同行的小伙伴**：醒来的灯灵跟随角色在湖边飘动，可点击地图里的它或「摸摸它」互动，也能起一个 1–12 字的名字。花圃、营火和艾琳附近有不同的小反应；名字、三束光和真实配色随远征保存。灯灵属于 GEB 游戏奖励，不改变桥梁、原生关卡或预算。
 - **观察与留证**：每次动作后可切换「此刻／上一步／变化」，比较真实前后帧。比较时暂不接受原生操作，回到此刻继续。可以写下至多 160 字猜想，把这一步收进手账；每次远征最多保留 12 张「回声底片」。无变化也能记录，猜想只是玩家笔记，不会被标成已证实规则。
@@ -103,6 +104,8 @@ API：
 
 追光接口：`POST /api/v1/arc3/journeys/{id}/echo-hunt` 使用旅程凭据，支持 `{"type":"predict","run_id":"...","observation_seq":0,"x":32,"y":40,"expectation":"change"}`、`{"type":"cancel"}`、`{"type":"name","name":"小满"}`。坐标须为 0–56 的 8 倍数；预测只针对当前运行的下一步，忙碌、过期、跨旅程与终态请求会被拒绝。结算与原生帧在同一数据库事务中提交，失败请求不产生奖励，RESET 和结束探索撤回待揭晓预测，回放不结算。快照中的 `echo_hunt` 保存三槽、连中表现、最后结果及同伴名称。命名仅在唤醒后开放。
 
+来信接口沿用 `POST /api/v1/arc3/journeys/{id}/echo-hunt`：`voyage_start` 接受 `route: "steady" | "return"` 以及当前 `run_id / observation_seq / x / y`；`voyage_cancel` 接受当前航次的 `attempts` 并取消本次计划（两拍进度清零，过期航次返回 409）；`voyage_end` 接受 `ending: "harbor" | "faraway"`。只允许首岛本旅程运行，连续两步在原生保存事务中自动判定。RESET、结束运行或不匹配会中断计划；匹配的最后一步优先于原生终态。结尾须实际站在首岛岸边 `(4,9)` 一格内、且未研究石碑；同一结尾幂等，不可改选另一个结尾。旧存档自动获得未开始状态，原生预算仅由实际动作消耗。
+
 原生环境接口：
 
 - `GET /api/v1/arc3/environments`：公开目录、初始画面和就绪状态。
@@ -115,7 +118,7 @@ API：
 
 ```sh
 data/arc3/venv/bin/python scripts/arc3/test_worker.py
-npm run test:e2e -- tests/end-to-end/arcade.spec.js tests/end-to-end/journey.spec.js tests/end-to-end/corridor.spec.js tests/end-to-end/fieldwork.spec.js tests/end-to-end/echo-hunt.spec.js
+npm run test:e2e -- tests/end-to-end/arcade.spec.js tests/end-to-end/journey.spec.js tests/end-to-end/corridor.spec.js tests/end-to-end/fieldwork.spec.js tests/end-to-end/echo-hunt.spec.js tests/end-to-end/voyage.spec.js
 ```
 
 原生 ARC 浏览器测试仅在安装了官方环境时运行，未安装时会明确标记 skip。主线前置、凭据校验和界面测试不依赖安装；解锁、重置后保留检查点、存档兼容和奖励状态另有 Rust 测试。测试覆盖动作与状态集成，不宣称已解出三个游戏的全部关卡。
@@ -268,3 +271,5 @@ cargo run -p geb-cli -- bfcl
 要达到原规格的 v1.0，还需要完成剩余 Pack 的数据与原生验证协议，部署并接入 OSWorld / WebArena / SWE-bench / LiveCodeBench 等隔离环境，添加真实样例测试与证据采集，并完善区域剧情及正式评测配置。
 
 后端默认只监听 `127.0.0.1`，按单用户本地工具设计。浏览器保存的是本地会话凭据；清理站点存储后仍保留服务端历史，但该浏览器不再能读取旧会话的私有回放。数据库含验证答案与会话凭据，不作为公开下载文件提供。事件哈希链用于发现日志损坏，不等同于独立签发的官方评测证书。
+
+本轮玩法设计参考 [GameAnything 的玩法流程](https://github.com/AetherLabsAI/GameAnything/blob/main/skills/gameanything/references/gameplay-flow.md) 与 [PhD 案例](https://github.com/AetherLabsAI/GameAnything/blob/main/docs/examples/phd_zh.md) 中「把主题落到操作与后果」的思路。GEB 实现与画面为原创，未引入其运行器或商业游戏素材。自动测试验证状态、输入与证据一致性；玩家是否愿意重试、理解目标、完成后继续探索，仍需真人试玩反馈。

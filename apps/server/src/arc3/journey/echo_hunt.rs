@@ -55,6 +55,54 @@ struct ResultRecord {
     color: u8,
 }
 
+#[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+enum VoyageStatus {
+    #[default]
+    Idle,
+    Sailing,
+    Failed,
+    Ready,
+    Complete,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+enum VoyageRoute {
+    Steady,
+    Return,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+enum VoyageEnding {
+    Harbor,
+    Faraway,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Voyage {
+    status: VoyageStatus,
+    route: Option<VoyageRoute>,
+    run_id: Option<String>,
+    step: u8,
+    x: u8,
+    y: u8,
+    color: u8,
+    ending: Option<VoyageEnding>,
+    attempts: u32,
+    last_message: String,
+}
+
+// Only the server records the departure frame and the last accepted sequence.
+// These are persisted for restart recovery but never included in a snapshot.
+#[derive(Clone, Serialize, Deserialize)]
+struct VoyageEvidence {
+    observation_seq: u64,
+    initial_crop: Vec<u8>,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Hunt {
@@ -64,6 +112,8 @@ struct Hunt {
     streak: u32,
     best_streak: u32,
     name: String,
+    voyage: Voyage,
+    voyage_evidence: Option<VoyageEvidence>,
 }
 
 impl Default for Hunt {
@@ -75,6 +125,8 @@ impl Default for Hunt {
             streak: 0,
             best_streak: 0,
             name: "小满".into(),
+            voyage: Voyage::default(),
+            voyage_evidence: None,
         }
     }
 }
@@ -107,6 +159,7 @@ fn companion(hunt: &Hunt) -> bool {
 pub(super) fn public(conn: &Connection, id: &str) -> Result<Value, ApiError> {
     let hunt = load(conn, id)?;
     let mut value = serde_json::to_value(&hunt).map_err(|_| internal())?;
+    value.as_object_mut().unwrap().remove("voyage_evidence");
     value["companion"] = json!(companion(&hunt));
     Ok(value)
 }
@@ -121,9 +174,22 @@ enum Request {
         y: u8,
         expectation: Expectation,
     },
-    Cancel,
+    Cancel {},
     Name {
         name: String,
+    },
+    VoyageStart {
+        route: VoyageRoute,
+        run_id: String,
+        observation_seq: u64,
+        x: u8,
+        y: u8,
+    },
+    VoyageCancel {
+        attempts: u32,
+    },
+    VoyageEnd {
+        ending: VoyageEnding,
     },
 }
 
@@ -153,6 +219,79 @@ fn cancelled(prediction: Prediction, seq: u64) -> ResultRecord {
     }
 }
 
+fn active_run(
+    store: &Store,
+    id: &str,
+    run_id: &str,
+    observation_seq: u64,
+    x: u8,
+    y: u8,
+) -> Result<Run, ApiError> {
+    if x > 56 || y > 56 || x % 8 != 0 || y % 8 != 0 {
+        return Err(ApiError(422, "请选择画面中的一格 8×8 追光窗口".into()));
+    }
+    let run = native_run(&store.conn, run_id)?;
+    if run.journey_id.as_deref() != Some(id) {
+        return Err(ApiError(403, "只能使用这次远征的原生环境".into()));
+    }
+    if store.busy.contains(run_id) {
+        return Err(ApiError(409, "动作正在执行，请等这一步揭晓".into()));
+    }
+    if run.seq != observation_seq {
+        return Err(ApiError(409, "画面已经变化，请在当前画面重新选择".into()));
+    }
+    if native_finished(&run) {
+        return Err(ApiError(422, "这轮探索暂时结束了，继续探索后再出发".into()));
+    }
+    if !run.observation.valid() {
+        return Err(ApiError(500, "原生画面记录不完整，暂时不能出发".into()));
+    }
+    Ok(run)
+}
+
+fn native_finished(run: &Run) -> bool {
+    run.status != "RUNNING"
+        || run.actions.len() >= run.max_actions
+        || ["WIN", "GAME_OVER"].contains(&run.observation.state.as_str())
+}
+
+fn crop(frame: &[Vec<u8>], x: u8, y: u8) -> Vec<u8> {
+    frame[y as usize..y as usize + 8]
+        .iter()
+        .flat_map(|row| row[x as usize..x as usize + 8].iter().copied())
+        .collect()
+}
+
+fn at_voyage_shore(store: &Store, id: &str) -> Result<(), ApiError> {
+    // Read only the persisted map position; no native success or bridge changes.
+    #[derive(Deserialize)]
+    struct Position {
+        x: i32,
+        y: i32,
+        active: Option<usize>,
+    }
+    let raw: Option<String> = store
+        .conn
+        .query_row("SELECT state FROM corridors WHERE id=?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(|_| internal())?;
+    let position = raw
+        .map(|raw| serde_json::from_str::<Position>(&raw))
+        .transpose()
+        .map_err(|_| internal())?;
+    if !position.is_some_and(|p| {
+        p.active.is_none() && (i64::from(p.x) - 4).abs() + (i64::from(p.y) - 9).abs() <= 1
+    }) {
+        return Err(ApiError(
+            422,
+            "回到第一座岛的岸边，再决定这封信的去向".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn apply(store: &Store, id: &str, request: Request) -> Result<(), ApiError> {
     let mut hunt = load(&store.conn, id)?;
     match request {
@@ -163,6 +302,12 @@ fn apply(store: &Store, id: &str, request: Request) -> Result<(), ApiError> {
             y,
             expectation,
         } => {
+            if hunt.voyage.status == VoyageStatus::Sailing {
+                return Err(ApiError(
+                    409,
+                    "来信的两步试验正在进行，请完成或暂停后再追光".into(),
+                ));
+            }
             if x > 56 || y > 56 || x % 8 != 0 || y % 8 != 0 {
                 return Err(ApiError(422, "请选择画面中的一格 8×8 追光窗口".into()));
             }
@@ -198,7 +343,7 @@ fn apply(store: &Store, id: &str, request: Request) -> Result<(), ApiError> {
                 expectation,
             });
         }
-        Request::Cancel => {
+        Request::Cancel {} => {
             if hunt
                 .pending
                 .as_ref()
@@ -226,6 +371,106 @@ fn apply(store: &Store, id: &str, request: Request) -> Result<(), ApiError> {
                 return Err(ApiError(422, "灯灵的名字需要 1–12 个字".into()));
             }
             hunt.name = name.into();
+        }
+        Request::VoyageStart {
+            route,
+            run_id,
+            observation_seq,
+            x,
+            y,
+        } => {
+            let run = active_run(store, id, &run_id, observation_seq, x, y)?;
+            if run.game.id != NODES[0].0 {
+                return Err(ApiError(422, "这封来信要从第一座岛的回声门出发".into()));
+            }
+            if hunt.voyage.status == VoyageStatus::Complete {
+                return Err(ApiError(422, "这封来信已经送达，岸边会记住你的选择".into()));
+            }
+            if hunt.voyage.status == VoyageStatus::Ready {
+                return Err(ApiError(
+                    422,
+                    "来信已经准备好了，回到岸边决定它的去向吧".into(),
+                ));
+            }
+            if hunt.pending.is_some() || hunt.voyage.status == VoyageStatus::Sailing {
+                return Err(ApiError(
+                    409,
+                    "先完成或暂停正在进行的预测，再选择航线".into(),
+                ));
+            }
+            let first = run.observation.frame.last().unwrap();
+            let p = Prediction {
+                run_id: run_id.clone(),
+                observation_seq,
+                x,
+                y,
+                expectation: Expectation::Change,
+            };
+            hunt.voyage = Voyage {
+                status: VoyageStatus::Sailing,
+                route: Some(route),
+                run_id: Some(run_id),
+                x,
+                y,
+                color: observed_color(first, first, &p),
+                attempts: hunt.voyage.attempts.saturating_add(1),
+                last_message: match route {
+                    VoyageRoute::Steady => "先让这一格保持原样，再用下一步让它改变。",
+                    VoyageRoute::Return => "先让这一格改变，再用下一步回到出发时的模样。",
+                }
+                .into(),
+                ..Voyage::default()
+            };
+            hunt.voyage_evidence = Some(VoyageEvidence {
+                observation_seq,
+                initial_crop: crop(first, x, y),
+            });
+        }
+        Request::VoyageCancel { attempts } => {
+            if attempts != hunt.voyage.attempts {
+                return Err(ApiError(
+                    409,
+                    "航次已经变化，请查看当前灯号后再决定是否取消".into(),
+                ));
+            }
+            if hunt
+                .voyage
+                .run_id
+                .as_ref()
+                .is_some_and(|r| store.busy.contains(r))
+            {
+                return Err(ApiError(409, "动作正在执行，请等这一步揭晓后再取消".into()));
+            }
+            if hunt.voyage.status == VoyageStatus::Sailing {
+                hunt.voyage = Voyage {
+                    attempts: hunt.voyage.attempts,
+                    last_message: "本次灯号已取消。纸船还在等，下次从第一拍重新开始。".into(),
+                    ..Voyage::default()
+                };
+                hunt.voyage_evidence = None;
+            }
+        }
+        Request::VoyageEnd { ending } => {
+            if hunt.voyage.status == VoyageStatus::Complete {
+                return if hunt.voyage.ending == Some(ending) {
+                    Ok(())
+                } else {
+                    Err(ApiError(422, "这封来信已经送达，不能改变它的去向".into()))
+                };
+            }
+            if hunt.voyage.status != VoyageStatus::Ready {
+                return Err(ApiError(422, "先完成两步航线，再决定这封信的去向".into()));
+            }
+            at_voyage_shore(store, id)?;
+            hunt.voyage.status = VoyageStatus::Complete;
+            hunt.voyage.ending = Some(ending);
+            hunt.voyage.last_message = match ending {
+                VoyageEnding::Harbor => "你把信留在港湾。岸边亮起一盏灯，为后来的人照着归路。",
+                VoyageEnding::Faraway => {
+                    "你把信送往远方。一叶带着光的纸船离岸，湖那边也许会有人回信。"
+                }
+            }
+            .into();
         }
     }
     save(&store.conn, id, &hunt)
@@ -263,6 +508,115 @@ fn observed_color(before: &[Vec<u8>], after: &[Vec<u8>], p: &Prediction) -> u8 {
 }
 
 pub(super) fn settle(
+    conn: &Connection,
+    run: &Run,
+    action: Option<&Action>,
+) -> Result<(), ApiError> {
+    settle_prediction(conn, run, action)?;
+    let Some(id) = run.journey_id.as_deref() else {
+        return Ok(());
+    };
+    let mut hunt = load(conn, id)?;
+    if hunt.voyage.status != VoyageStatus::Sailing
+        || hunt.voyage.run_id.as_deref() != Some(run.id.as_str())
+    {
+        return Ok(());
+    }
+    settle_voyage(conn, run, action, &mut hunt)?;
+    save(conn, id, &hunt)
+}
+
+fn fail_voyage(hunt: &mut Hunt, message: &str) {
+    hunt.voyage.status = VoyageStatus::Failed;
+    hunt.voyage.last_message = message.into();
+    hunt.voyage_evidence = None;
+}
+
+fn settle_voyage(
+    conn: &Connection,
+    run: &Run,
+    action: Option<&Action>,
+    hunt: &mut Hunt,
+) -> Result<(), ApiError> {
+    if action.is_none_or(|a| a.name == "RESET") {
+        fail_voyage(hunt, "这次航行中断了。回声还在，可以重新出发。");
+        return Ok(());
+    }
+    let Some(evidence) = hunt.voyage_evidence.as_ref() else {
+        fail_voyage(hunt, "出发时的回声已经散去，请重新选择航线。");
+        return Ok(());
+    };
+    let before = native_run(conn, &run.id)?;
+    if evidence.observation_seq.checked_add(1) != Some(run.seq)
+        || before.seq != evidence.observation_seq
+        || before.journey_id != run.journey_id
+        || native_finished(&before)
+        || evidence.initial_crop.len() != 64
+        || hunt.voyage.step > 1
+    {
+        fail_voyage(hunt, "两步回声没有连起来，请在当前画面重新出发。");
+        return Ok(());
+    }
+    if !before.observation.valid() || !run.observation.valid() {
+        return Err(ApiError(500, "原生画面记录不完整，来信尚未结算".into()));
+    }
+    let first = before.observation.frame.last().unwrap();
+    let last = run.observation.frame.last().unwrap();
+    let old_crop = crop(first, hunt.voyage.x, hunt.voyage.y);
+    let new_crop = crop(last, hunt.voyage.x, hunt.voyage.y);
+    let changed = old_crop != new_crop;
+    let matched = match (hunt.voyage.route, hunt.voyage.step) {
+        (Some(VoyageRoute::Steady), 0) => !changed,
+        (Some(VoyageRoute::Steady), 1) | (Some(VoyageRoute::Return), 0) => changed,
+        (Some(VoyageRoute::Return), 1) => new_crop == evidence.initial_crop,
+        _ => false,
+    };
+    if !matched {
+        let message = match (hunt.voyage.route, hunt.voyage.step) {
+            (Some(VoyageRoute::Steady), 0) => {
+                "这一格提前改变了。第一步需要保持原样，可以换个动作再试。"
+            }
+            (Some(VoyageRoute::Steady), _) => "第二步还没有带来变化。试试另一种动作，再次出发。",
+            (Some(VoyageRoute::Return), 0) => {
+                "第一步还没有带来变化。选一处会响应的地方，再次出发。"
+            }
+            _ => "第二步还没回到出发时的模样。记住这次变化，再试一条归路。",
+        };
+        fail_voyage(hunt, message);
+        return Ok(());
+    }
+    let p = Prediction {
+        run_id: run.id.clone(),
+        observation_seq: before.seq,
+        x: hunt.voyage.x,
+        y: hunt.voyage.y,
+        expectation: Expectation::Change,
+    };
+    hunt.voyage.color = observed_color(first, last, &p);
+    hunt.voyage.step += 1;
+    // A successful final action remains a success even if ARC ends on that action.
+    if hunt.voyage.step == 2 {
+        hunt.voyage.status = VoyageStatus::Ready;
+        hunt.voyage.last_message =
+            "两步回声连成了来信。回到第一座岛的岸边，选择把光留下，还是送往远方。".into();
+        hunt.voyage_evidence = None;
+    } else if native_finished(run) {
+        fail_voyage(
+            hunt,
+            "这一轮探索结束了，来信还差一步。开启新一轮后，可以重新出发。",
+        );
+    } else {
+        hunt.voyage.last_message = match hunt.voyage.route {
+            Some(VoyageRoute::Steady) => "第一步稳住了。现在让同一格发生变化，完成来信。",
+            _ => "第一步改变了。现在让同一格回到出发时的模样，完成来信。",
+        }
+        .into();
+        hunt.voyage_evidence.as_mut().unwrap().observation_seq = run.seq;
+    }
+    Ok(())
+}
+
+fn settle_prediction(
     conn: &Connection,
     run: &Run,
     action: Option<&Action>,
@@ -425,6 +779,489 @@ mod tests {
         public(&store.conn, "owner").unwrap()
     }
 
+    fn sail(store: &Store, run: &Run, route: VoyageRoute) -> Result<(), ApiError> {
+        apply(
+            store,
+            "owner",
+            Request::VoyageStart {
+                route,
+                run_id: run.id.clone(),
+                observation_seq: run.seq,
+                x: 0,
+                y: 0,
+            },
+        )
+    }
+
+    fn shore(store: &Store, x: i32, y: i32, active: Option<usize>) {
+        let mut c = serde_json::to_value(corridor::Corridor::default()).unwrap();
+        c["x"] = json!(x);
+        c["y"] = json!(y);
+        c["active"] = json!(active);
+        store.conn.execute("INSERT INTO corridors(id,state) VALUES('owner',?1) ON CONFLICT(id) DO UPDATE SET state=excluded.state", [c.to_string()]).unwrap();
+    }
+
+    #[test]
+    fn voyage_two_step_routes_use_native_frames_without_granting_catches_or_signals() {
+        for route in [VoyageRoute::Steady, VoyageRoute::Return] {
+            let mut store = store();
+            let mut run = run(0, Some("owner"));
+            store.save(&run, None, None, "").unwrap();
+            let original = run.public();
+            sail(&store, &run, route).unwrap();
+            assert_eq!(native_run(&store.conn, &run.id).unwrap().public(), original);
+            assert_eq!(state(&store)["voyage"]["status"], "sailing");
+            assert_eq!(state(&store)["voyage"]["step"], 0);
+            assert!(state(&store).get("voyage_evidence").is_none());
+            assert!(!state(&store).to_string().contains("initial_crop"));
+            assert!(state(&store)["pending"].is_null());
+
+            let first = if route == VoyageRoute::Return {
+                Some((0, 0, 9))
+            } else {
+                None
+            };
+            advance(&mut store, &mut run, first, "ACTION1");
+            assert_eq!(state(&store)["voyage"]["step"], 1);
+            assert_eq!(state(&store)["voyage"]["status"], "sailing");
+            // Persisted evidence, not client input, survives a process restart.
+            let path = std::env::temp_dir().join(format!("geb-voyage-{}.sqlite", Uuid::new_v4()));
+            store
+                .conn
+                .execute("VACUUM INTO ?1", [path.to_str().unwrap()])
+                .unwrap();
+            let reopened = Connection::open(&path).unwrap();
+            schema(&reopened).unwrap();
+            store.conn = reopened;
+            // Transient native animation frames must not replace the final frame.
+            let mut transient = run.observation.frame.last().unwrap().clone();
+            transient[0][0] = 14;
+            run.observation.frame.insert(0, transient);
+            let color = if route == VoyageRoute::Return { 0 } else { 9 };
+            advance(&mut store, &mut run, Some((0, 0, color)), "ACTION1");
+            let ready = state(&store);
+            assert_eq!(ready["voyage"]["status"], "ready");
+            assert_eq!(ready["voyage"]["step"], 2);
+            assert_eq!(ready["voyage"]["attempts"], 1);
+            assert_eq!(ready["catches"], json!([]));
+            assert_eq!(ready["streak"], 0);
+            assert_eq!(snapshot(&store, "owner", true, true).unwrap()["signals"], 0);
+            assert_eq!(run.actions.len(), 2);
+            assert!(!run.signal_recovered);
+            assert!(load(&store.conn, "owner")
+                .unwrap()
+                .voyage_evidence
+                .is_none());
+            // A completed experiment remains ready when the native session ends.
+            run.status = "STOPPED".into();
+            run.seq += 1;
+            store.save(&run, None, None, "").unwrap();
+            assert_eq!(state(&store), ready);
+            drop(store);
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+
+    #[test]
+    fn voyage_failures_keep_keepsakes_and_allow_a_fresh_departure() {
+        let mut store = store();
+        let mut run = run(0, Some("owner"));
+        store.save(&run, None, None, "").unwrap();
+        predict(&store, &run, 16, 16, Expectation::Still).unwrap();
+        advance(&mut store, &mut run, None, "ACTION1");
+        let keepsakes = state(&store);
+        let scenarios = [
+            (VoyageRoute::Steady, Some((0, 0, 9)), None),
+            (VoyageRoute::Return, None, None),
+            (VoyageRoute::Steady, None, Some(None)),
+            (
+                VoyageRoute::Return,
+                Some((0, 0, 12)),
+                Some(Some((0, 0, 14))),
+            ),
+        ];
+        for (attempt, (route, first, second)) in scenarios.into_iter().enumerate() {
+            sail(&store, &run, route).unwrap();
+            advance(&mut store, &mut run, first, "ACTION1");
+            if let Some(patch) = second {
+                assert_eq!(state(&store)["voyage"]["status"], "sailing");
+                advance(&mut store, &mut run, patch, "ACTION1");
+            }
+            let failed = state(&store);
+            assert_eq!(failed["voyage"]["status"], "failed");
+            assert_eq!(failed["voyage"]["attempts"], attempt + 1);
+            assert!(failed["voyage"]["ending"].is_null());
+            assert_eq!(failed["catches"], keepsakes["catches"]);
+            assert_eq!(failed["streak"], keepsakes["streak"]);
+            assert_eq!(failed["last_result"], keepsakes["last_result"]);
+        }
+    }
+
+    #[test]
+    fn voyage_reset_finish_cancel_and_sequence_gaps_cannot_complete_an_experiment() {
+        for first_step in [false, true] {
+            for stop in ["RESET", "finish", "gap"] {
+                let mut store = store();
+                let mut run = run(0, Some("owner"));
+                store.save(&run, None, None, "").unwrap();
+                sail(&store, &run, VoyageRoute::Steady).unwrap();
+                if first_step {
+                    advance(&mut store, &mut run, None, "ACTION1");
+                }
+                if stop == "finish" {
+                    run.status = "STOPPED".into();
+                    run.seq += 1;
+                    store.save(&run, None, None, "").unwrap();
+                } else {
+                    if stop == "gap" {
+                        run.seq += 1;
+                    }
+                    advance(
+                        &mut store,
+                        &mut run,
+                        Some((0, 0, 9)),
+                        if stop == "RESET" { "RESET" } else { "ACTION1" },
+                    );
+                }
+                assert_eq!(state(&store)["voyage"]["status"], "failed");
+                assert_eq!(state(&store)["catches"], json!([]));
+                assert!(load(&store.conn, "owner")
+                    .unwrap()
+                    .voyage_evidence
+                    .is_none());
+            }
+        }
+        let mut store = store();
+        let mut run = run(0, Some("owner"));
+        store.save(&run, None, None, "").unwrap();
+        sail(&store, &run, VoyageRoute::Return).unwrap();
+        advance(&mut store, &mut run, Some((0, 0, 9)), "ACTION1");
+        store.busy.insert(run.id.clone());
+        let locked = state(&store);
+        assert_eq!(
+            apply(&store, "owner", Request::VoyageCancel { attempts: 1 })
+                .unwrap_err()
+                .0,
+            409
+        );
+        assert_eq!(state(&store), locked);
+        store.busy.remove(&run.id);
+        apply(&store, "owner", Request::VoyageCancel { attempts: 1 }).unwrap();
+        assert_eq!(state(&store)["voyage"]["status"], "idle");
+        assert_eq!(state(&store)["voyage"]["attempts"], 1);
+        advance(&mut store, &mut run, Some((0, 0, 0)), "ACTION1");
+        assert_eq!(state(&store)["voyage"]["status"], "idle");
+        sail(&store, &run, VoyageRoute::Return).unwrap();
+        assert_eq!(state(&store)["voyage"]["attempts"], 2);
+    }
+
+    #[test]
+    fn voyage_final_match_precedes_native_terminal_but_an_unfinished_route_fails() {
+        for ending in ["WIN", "GAME_OVER", "BUDGET_EXHAUSTED"] {
+            for first_step in [false, true] {
+                let mut store = store();
+                let mut run = run(0, Some("owner"));
+                store.save(&run, None, None, "").unwrap();
+                sail(&store, &run, VoyageRoute::Steady).unwrap();
+                if first_step {
+                    advance(&mut store, &mut run, None, "ACTION1");
+                }
+                if ending == "BUDGET_EXHAUSTED" {
+                    run.status = ending.into();
+                    run.max_actions = run.actions.len() + 1;
+                } else {
+                    run.observation.state = ending.into();
+                }
+                let patch = if first_step { Some((0, 0, 9)) } else { None };
+                advance(&mut store, &mut run, patch, "ACTION1");
+                assert_eq!(
+                    state(&store)["voyage"]["status"],
+                    if first_step { "ready" } else { "failed" }
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn stale_voyage_cancel_cannot_erase_a_new_attempt_but_current_cancel_works_after_step_one() {
+        let mut store = store();
+        let mut run = run(0, Some("owner"));
+        store.save(&run, None, None, "").unwrap();
+        predict(&store, &run, 8, 8, Expectation::Still).unwrap();
+        advance(&mut store, &mut run, None, "ACTION1");
+        let keepsakes = state(&store)["catches"].clone();
+
+        // Both tabs saw attempt one. The first tab pauses it and starts again.
+        sail(&store, &run, VoyageRoute::Return).unwrap();
+        apply(&store, "owner", Request::VoyageCancel { attempts: 1 }).unwrap();
+        sail(&store, &run, VoyageRoute::Steady).unwrap();
+        advance(&mut store, &mut run, None, "ACTION1");
+        let second = state(&store);
+        assert_eq!(second["voyage"]["attempts"], 2);
+        assert_eq!(second["voyage"]["step"], 1);
+        let native = native_run(&store.conn, &run.id).unwrap().public();
+
+        // The other tab's old pause must not erase the new first beat or its evidence.
+        assert_eq!(
+            apply(&store, "owner", Request::VoyageCancel { attempts: 1 })
+                .unwrap_err()
+                .0,
+            409
+        );
+        assert_eq!(state(&store), second);
+        assert!(load(&store.conn, "owner")
+            .unwrap()
+            .voyage_evidence
+            .is_some());
+        apply(&store, "owner", Request::VoyageCancel { attempts: 2 }).unwrap();
+        let paused = state(&store);
+        assert_eq!(paused["voyage"]["status"], "idle");
+        assert_eq!(paused["voyage"]["attempts"], 2);
+        assert_eq!(paused["catches"], keepsakes);
+        assert!(load(&store.conn, "owner")
+            .unwrap()
+            .voyage_evidence
+            .is_none());
+        assert_eq!(native_run(&store.conn, &run.id).unwrap().public(), native);
+
+        // Retrying the same pause is harmless until another attempt starts.
+        apply(&store, "owner", Request::VoyageCancel { attempts: 2 }).unwrap();
+        assert_eq!(state(&store), paused);
+        sail(&store, &run, VoyageRoute::Return).unwrap();
+        let third = state(&store);
+        assert_eq!(
+            apply(&store, "owner", Request::VoyageCancel { attempts: 2 })
+                .unwrap_err()
+                .0,
+            409
+        );
+        assert_eq!(state(&store), third);
+        assert!(serde_json::from_value::<Request>(json!({"type":"voyage_cancel"})).is_err());
+    }
+
+    #[test]
+    fn voyage_start_rejects_forged_stale_foreign_and_competing_work() {
+        let mut store = store();
+        let native = run(0, Some("owner"));
+        store.save(&native, None, None, "").unwrap();
+        for observation_seq in [1, u64::MAX] {
+            assert_eq!(
+                apply(
+                    &store,
+                    "owner",
+                    Request::VoyageStart {
+                        route: VoyageRoute::Return,
+                        run_id: native.id.clone(),
+                        observation_seq,
+                        x: 0,
+                        y: 0,
+                    }
+                )
+                .unwrap_err()
+                .0,
+                409
+            );
+        }
+        for (x, y) in [(1, 0), (0, 7), (64, 0), (56, 57)] {
+            assert_eq!(
+                apply(
+                    &store,
+                    "owner",
+                    Request::VoyageStart {
+                        route: VoyageRoute::Return,
+                        run_id: native.id.clone(),
+                        observation_seq: 0,
+                        x,
+                        y,
+                    }
+                )
+                .unwrap_err()
+                .0,
+                422
+            );
+        }
+        for other in [
+            run(0, None),
+            run(0, Some("other")),
+            run(1, Some("owner")),
+            run(2, Some("owner")),
+        ] {
+            store.save(&other, None, None, "").unwrap();
+            let expected = if other.journey_id.as_deref() == Some("owner") {
+                422
+            } else {
+                403
+            };
+            assert_eq!(
+                sail(&store, &other, VoyageRoute::Steady).unwrap_err().0,
+                expected
+            );
+        }
+        store.busy.insert(native.id.clone());
+        assert_eq!(
+            sail(&store, &native, VoyageRoute::Steady).unwrap_err().0,
+            409
+        );
+        store.busy.clear();
+        predict(&store, &native, 0, 0, Expectation::Change).unwrap();
+        assert_eq!(
+            sail(&store, &native, VoyageRoute::Steady).unwrap_err().0,
+            409
+        );
+        apply(&store, "owner", Request::Cancel {}).unwrap();
+        sail(&store, &native, VoyageRoute::Steady).unwrap();
+        assert_eq!(
+            sail(&store, &native, VoyageRoute::Return).unwrap_err().0,
+            409
+        );
+        assert_eq!(
+            predict(&store, &native, 0, 0, Expectation::Still)
+                .unwrap_err()
+                .0,
+            409
+        );
+        for kind in ["voyage_start", "voyage_cancel", "voyage_end"] {
+            let mut raw = match kind {
+                "voyage_start" => {
+                    json!({"type":kind,"route":"steady","run_id":native.id,"observation_seq":0,"x":0,"y":0})
+                }
+                "voyage_end" => json!({"type":kind,"ending":"harbor"}),
+                _ => json!({"type":kind,"attempts":1}),
+            };
+            assert!(serde_json::from_value::<Request>(raw.clone()).is_ok());
+            raw["initial_crop"] = json!([]);
+            assert!(serde_json::from_value::<Request>(raw).is_err());
+        }
+        apply(&store, "owner", Request::VoyageCancel { attempts: 1 }).unwrap();
+        let mut stopped = native.clone();
+        stopped.status = "STOPPED".into();
+        stopped.seq += 1;
+        store.save(&stopped, None, None, "").unwrap();
+        assert_eq!(
+            sail(&store, &native, VoyageRoute::Steady).unwrap_err().0,
+            409
+        );
+        assert_eq!(
+            sail(&store, &stopped, VoyageRoute::Steady).unwrap_err().0,
+            422
+        );
+    }
+
+    #[test]
+    fn voyage_endings_require_the_shore_and_remain_durable_and_idempotent() {
+        for ending in [VoyageEnding::Harbor, VoyageEnding::Faraway] {
+            let mut store = store();
+            let mut run = run(0, Some("owner"));
+            store.save(&run, None, None, "").unwrap();
+            assert_eq!(
+                apply(&store, "owner", Request::VoyageEnd { ending })
+                    .unwrap_err()
+                    .0,
+                422
+            );
+            sail(&store, &run, VoyageRoute::Steady).unwrap();
+            advance(&mut store, &mut run, None, "ACTION1");
+            advance(&mut store, &mut run, Some((0, 0, 9)), "ACTION1");
+            let ready = state(&store);
+            assert_eq!(sail(&store, &run, VoyageRoute::Return).unwrap_err().0, 422);
+            assert_eq!(state(&store), ready);
+            assert_eq!(
+                apply(&store, "owner", Request::VoyageEnd { ending })
+                    .unwrap_err()
+                    .0,
+                422
+            );
+            for (x, y, active) in [(2, 9, None), (5, 8, None), (4, 9, Some(0))] {
+                shore(&store, x, y, active);
+                assert_eq!(
+                    apply(&store, "owner", Request::VoyageEnd { ending })
+                        .unwrap_err()
+                        .0,
+                    422
+                );
+                assert_eq!(state(&store)["voyage"]["status"], "ready");
+            }
+            shore(&store, 4, 8, None);
+            apply(&store, "owner", Request::VoyageEnd { ending }).unwrap();
+            let finished = state(&store);
+            assert_eq!(finished["voyage"]["status"], "complete");
+            assert_eq!(
+                finished["voyage"]["ending"],
+                serde_json::to_value(ending).unwrap()
+            );
+            assert_eq!(finished["voyage"]["color"], 9);
+            assert_eq!(finished["catches"], json!([]));
+            // A retried delivery acknowledges the same ending, even after walking away.
+            shore(&store, 2, 9, None);
+            apply(&store, "owner", Request::VoyageEnd { ending }).unwrap();
+            let other = if ending == VoyageEnding::Harbor {
+                VoyageEnding::Faraway
+            } else {
+                VoyageEnding::Harbor
+            };
+            assert_eq!(
+                apply(&store, "owner", Request::VoyageEnd { ending: other })
+                    .unwrap_err()
+                    .0,
+                422
+            );
+            assert_eq!(sail(&store, &run, VoyageRoute::Return).unwrap_err().0, 422);
+            apply(&store, "owner", Request::VoyageCancel { attempts: 1 }).unwrap();
+            assert_eq!(state(&store), finished);
+            assert_eq!(snapshot(&store, "owner", true, true).unwrap()["signals"], 0);
+        }
+    }
+
+    #[test]
+    fn old_hunt_saves_default_to_idle_and_voyage_settlement_rolls_back_atomically() {
+        let mut store = store();
+        let mut run = run(0, Some("owner"));
+        store.save(&run, None, None, "").unwrap();
+        let old = json!({"pending":null,"last_result":null,"catches":[],"streak":4,"best_streak":7,"name":"阿圆"});
+        store
+            .conn
+            .execute(
+                "INSERT INTO journey_echo_hunts(id,state) VALUES('owner',?1)",
+                [old.to_string()],
+            )
+            .unwrap();
+        assert_eq!(state(&store)["voyage"]["status"], "idle");
+        assert_eq!(state(&store)["name"], "阿圆");
+        sail(&store, &run, VoyageRoute::Steady).unwrap();
+        let locked = state(&store);
+        let action = Action {
+            name: "ACTION1".into(),
+            x: None,
+            y: None,
+        };
+        run.seq += 1;
+        run.actions.push(action.clone());
+        store.conn.execute_batch("CREATE TRIGGER reject_native_write BEFORE UPDATE ON arc_runs BEGIN SELECT RAISE(ABORT,'fixture write failure'); END;").unwrap();
+        assert!(store
+            .save(&run, Some(&action), Some("voyage-once"), "fixture")
+            .is_err());
+        assert_eq!(state(&store), locked);
+        store
+            .conn
+            .execute_batch("DROP TRIGGER reject_native_write;")
+            .unwrap();
+        store
+            .save(&run, Some(&action), Some("voyage-once"), "fixture")
+            .unwrap();
+        let progressed = state(&store);
+        assert_eq!(progressed["voyage"]["step"], 1);
+        assert!(store
+            .cached(&run.id, "voyage-once", "fixture")
+            .unwrap()
+            .is_some());
+        assert!(store
+            .save(&run, Some(&action), Some("voyage-once"), "fixture")
+            .is_err());
+        assert_eq!(state(&store), progressed);
+        assert_eq!(progressed["streak"], 4);
+        assert_eq!(progressed["best_streak"], 7);
+    }
+
     #[test]
     fn native_transitions_fill_three_distinct_catches_in_any_order_and_keep_misses_safe() {
         let mut store = store();
@@ -564,7 +1401,10 @@ mod tests {
                 .0,
             409
         );
-        assert_eq!(apply(&store, "owner", Request::Cancel).unwrap_err().0, 409);
+        assert_eq!(
+            apply(&store, "owner", Request::Cancel {}).unwrap_err().0,
+            409
+        );
         assert_eq!(state(&store), locked);
         store.busy.remove(&first.id);
         // A wrong/failed native operation calls no save and leaves the prediction intact.

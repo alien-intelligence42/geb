@@ -1,4 +1,5 @@
 import { drawPastoral } from './pastoral';
+import { voyageBoatPosition } from './lake-voyage';
 import type { Entity, WorldScene, Position } from './types';
 
 const T = 32, W = 512, H = 384;
@@ -31,16 +32,25 @@ export class WorldRenderer {
  onEntity: (id: string) => void = () => {};
  onTile: (p: Position) => void = () => {};
  onCompanion:()=>void=()=>{};
+ onVoyage:()=>void=()=>{};
  constructor(private canvas: HTMLCanvasElement) {
   canvas.width = W * 2; canvas.height = H * 2;
   this.ctx = canvas.getContext('2d')!;
   this.scene.width = W; this.scene.height = H; this.sc = this.scene.getContext('2d')!;
-  canvas.addEventListener('pointermove', e => { const p = this.point(e); this.hovered = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y)?.id ?? null; canvas.style.cursor = this.hovered||this.friendHit(e) ? 'pointer' : 'crosshair'; });
+  canvas.addEventListener('pointermove', e => { const p = this.point(e); this.hovered = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y)?.id ?? null; canvas.style.cursor = this.hovered||this.friendHit(e)||this.voyageHit(e) ? 'pointer' : 'crosshair'; });
   canvas.addEventListener('pointerleave', () => this.hovered = null);
-  canvas.addEventListener('click', e => { if(this.friendHit(e)){this.onCompanion();return;}const p = this.point(e); const n = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y); if (n) this.onEntity(n.id); else this.onTile(p); });
+  canvas.addEventListener('click', e => { if(this.friendHit(e)){this.onCompanion();return;}if(this.voyageHit(e)){this.onVoyage();return;}const p = this.point(e); const n = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y); if (n) this.onEntity(n.id); else this.onTile(p); });
   requestAnimationFrame(t => this.draw(t));
  }
  private point(e: PointerEvent | MouseEvent): Position { const r = this.canvas.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / r.width * 16), y: Math.floor((e.clientY - r.top) / r.height * 12) }; }
+ private voyageHit(e:PointerEvent|MouseEvent){
+  const voyage=this.o?.world_view.voyage;if(!voyage)return false;
+  const r=this.canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+  const boat=voyageBoatPosition(voyage,performance.now(),this.reduced);
+  return x>=128&&x<=177&&y>=332&&y<=379
+   ||Math.abs(x-boat.x)<=24&&y>=boat.y-31&&y<=boat.y+13
+   ||voyage.status==='complete'&&(voyage.ending==='harbor'?x>=122&&x<=141&&y>=307&&y<=346:x>=143&&x<=166&&y>=313&&y<=344);
+ }
  private friendHit(e:PointerEvent|MouseEvent){
   if(!this.companionAt||!this.o?.world_view.companion)return false;
   const r=this.canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
