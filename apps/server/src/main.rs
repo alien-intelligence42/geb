@@ -23,6 +23,7 @@ use tower_http::{
 };
 use uuid::Uuid;
 mod arc3;
+mod tasks;
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -88,6 +89,7 @@ struct App {
     data: Arc<Mutex<Data>>,
     model: Option<Arc<ModelConnector>>,
     catalog: Arc<geb_runner::Catalog>,
+    source_report: Arc<Vec<Value>>,
     worker: geb_runner::WorkerClient,
     arcade: arc3::Arcade,
 }
@@ -154,12 +156,22 @@ async fn worlds() -> Json<Value> {
     Json(json!(worlds))
 }
 async fn benchmarks(State(app): State<App>) -> Json<Value> {
-    Json(json!(geb_challenge::packs().into_iter().map(|p|{let count=app.catalog.tasks.values().filter(|t|t.pack==p.id).count();json!({"id":p.id,"name":p.name,"zone":p.zone,"subtitle":p.subtitle,"color":p.color,"pack_version":p.version,"upstream_url":p.upstream_url,"runner_status":if count>0&&app.worker.ready(){"STATIC_READY"}else{p.runner_status.as_str()},"interactive_ready":p.id=="arc3"&&app.arcade.ready(),"imported_tasks":count,"official_verified":false,"requirement":p.requirement,"native_ready":true,"evaluation_label":"GEB_NATIVE","challenge_title":p.challenge.title})}).collect::<Vec<_>>()))
-}
-async fn tasks(State(app): State<App>) -> Json<Value> {
-    Json(
-        json!({"tasks":app.catalog.tasks.values().map(geb_runner::Task::summary).collect::<Vec<_>>(),"worker_ready":app.worker.ready(),"import_errors":app.catalog.errors.len()}),
-    )
+    Json(json!(geb_challenge::packs().into_iter().map(|p| {
+        let tasks: Vec<_> = app.catalog.tasks.values().filter(|t| t.pack == p.id).collect();
+        let count = tasks.len();
+        let playable = tasks.iter().filter(|t| t.is_playable()).count();
+        let source = app.source_report.iter().find(|source| source["pack"] == p.id);
+        json!({"id":p.id,"name":p.name,"zone":p.zone,"subtitle":p.subtitle,"color":p.color,
+            "pack_version":p.version,"upstream_url":p.upstream_url,
+            "runner_status":if playable>0 && app.worker.ready(){"STATIC_READY"}else{p.runner_status.as_str()},
+            "interactive_ready":p.id=="arc3"&&app.arcade.ready(),"imported_tasks":count,
+            "interactive_tasks":if p.id=="arc3" {app.arcade.environment_count()} else {0},
+            "playable_tasks":playable,"catalog_only_tasks":count-playable,
+            "source_status":source.and_then(|s|s["status"].as_str()),
+            "source_reason":source.and_then(|s|s["reason"].as_str()),
+            "official_verified":false,"requirement":p.requirement,"native_ready":true,
+            "evaluation_label":"GEB_NATIVE","challenge_title":p.challenge.title})
+    }).collect::<Vec<_>>()))
 }
 async fn create(State(app): State<App>, Json(config): Json<SessionConfig>) -> ApiResult {
     if config.model != "builtin" && (config.model != "configured" || app.model.is_none()) {
@@ -179,6 +191,12 @@ async fn create(State(app): State<App>, Json(config): Json<SessionConfig>) -> Ap
         })
         .transpose()?;
     if let Some(t) = &task {
+        if !t.is_playable() {
+            return Err(ApiError(
+                422,
+                "此题已收录；需要对应的原生环境或验证器才能开始挑战".into(),
+            ));
+        }
         if config.world != t.pack || config.mode != "challenge" {
             return Err(ApiError(
                 422,
@@ -577,6 +595,7 @@ async fn main() {
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|| data_dir.join("tasks")),
         )),
+        source_report: Arc::new(tasks::load_source_report(&data_dir)),
         worker: geb_runner::WorkerClient::discover(),
         arcade: arc3::Arcade::new(&root, &data_dir),
     };
@@ -604,7 +623,7 @@ async fn main() {
             }
         }
     });
-    let router=Router::new().route("/api/v1/health",get(health)).route("/api/v1/worlds",get(worlds)).route("/api/v1/benchmarks",get(benchmarks)).route("/api/v1/tasks",get(tasks)).route("/api/v1/sessions",post(create)).route("/api/v1/runs",get(runs)).route("/api/v1/sessions/{id}/observation",get(observation)).route("/api/v1/sessions/{id}/actions",post(actions)).route("/api/v1/sessions/{id}/agent-step",post(agent_step)).route("/api/v1/sessions/{id}/results",get(results)).route("/api/v1/sessions/{id}/replay",get(replay)).route("/api/v1/sessions/{id}/stream",get(stream)).route("/api/v1/sessions/{id}/{op}",post(control))
+    let router=Router::new().route("/api/v1/health",get(health)).route("/api/v1/worlds",get(worlds)).route("/api/v1/benchmarks",get(benchmarks)).route("/api/v1/tasks",get(tasks::list)).route("/api/v1/tasks/{id}",get(tasks::detail)).route("/api/v1/sessions",post(create)).route("/api/v1/runs",get(runs)).route("/api/v1/sessions/{id}/observation",get(observation)).route("/api/v1/sessions/{id}/actions",post(actions)).route("/api/v1/sessions/{id}/agent-step",post(agent_step)).route("/api/v1/sessions/{id}/results",get(results)).route("/api/v1/sessions/{id}/replay",get(replay)).route("/api/v1/sessions/{id}/stream",get(stream)).route("/api/v1/sessions/{id}/{op}",post(control))
         .merge(arc3::routes())
         .fallback_service(ServeDir::new(root.join("apps/web/dist")))
         .layer(RequestBodyLimitLayer::new(64*1024))

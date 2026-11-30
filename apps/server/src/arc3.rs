@@ -202,6 +202,10 @@ pub struct Arcade {
     process: Arc<AsyncMutex<Option<Process>>>,
 }
 impl Arcade {
+    pub fn environment_count(&self) -> usize {
+        self.manifest.games.len()
+    }
+
     pub fn new(root: &FsPath, data: &FsPath) -> Self {
         let runtime = std::env::var_os("GEB_ARC3_DIR")
             .map(PathBuf::from)

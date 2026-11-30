@@ -130,3 +130,141 @@ fn catalog_import_is_repeatable_and_refuses_mutated_task_ids() {
     assert_eq!(c.errors.len(), 1);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn catalog_only_tasks_preserve_source_questions_without_claiming_evaluation() {
+    for pack in [
+        "gsm8k",
+        "math",
+        "arc12",
+        "arc3",
+        "bfcl",
+        "gaia",
+        "swebench",
+        "osworld",
+        "webarena",
+        "livecodebench",
+    ] {
+        let mut task = gsm();
+        task.pack = pack.into();
+        task.kind = "catalog".into();
+        task.expected = serde_json::Value::Null;
+        task.public_data = json!({"context":"Public environment description", "requirements":"Native environment required"});
+        task.validate().unwrap();
+        assert!(!task.is_playable());
+        assert_eq!(task.summary()["playable"], false);
+        assert_eq!(task.summary()["availability"], "CATALOG_ONLY");
+        assert_eq!(
+            task.summary()["availability_reason"],
+            "Native environment required"
+        );
+        assert_eq!(
+            task.public_definition().data["evaluator"],
+            serde_json::Value::Null
+        );
+        assert!(evaluate(WorkerRequest {
+            protocol_version: "1".into(),
+            task: task.clone(),
+            answer: json!("anything")
+        })
+        .is_err());
+        task.expected = json!("private expected answer");
+        assert!(task.validate().is_err());
+        task.expected = serde_json::Value::Null;
+        task.public_data["patch"] = json!("private reference patch");
+        assert!(task.validate().is_err());
+    }
+}
+
+#[test]
+fn math_import_extracts_final_nested_box_and_uses_only_literal_comparison() {
+    let task = import_math(
+        br#"{"problem":"Synthetic fraction problem", "solution":"Private reasoning. First \\boxed{4}, finally \\boxed{\\frac{1}{2}}."}"#,
+        "algebra-1", source(),
+    ).unwrap();
+    assert_eq!(task.expected, json!("\\frac{1}{2}"));
+    assert!(grade(task.clone(), json!("  \\frac{1}{2}  ")).success);
+    assert!(grade(task.clone(), json!("\\boxed{\\frac{1}{2}}")).success);
+    assert!(!grade(task.clone(), json!("0.5")).success);
+    assert!(!grade(task.clone(), json!("\\frac{2}{4}")).success);
+    assert!(!grade(task.clone(), json!(null)).success);
+    assert_eq!(task.public_definition().kind, "text");
+    assert!(!serde_json::to_string(&task.public_definition())
+        .unwrap()
+        .contains("Private reasoning"));
+    assert!(task.public_definition().data["evaluator_note"].is_string());
+    assert_eq!(
+        extract_math_answer(r"\boxed{\left\{1,2\right.}"),
+        Some(r"\left\{1,2\right.")
+    );
+    assert_eq!(extract_math_answer(r"\boxed{incomplete"), None);
+    assert!(import_math(
+        br#"{"problem":"bad", "solution":"No final answer"}"#,
+        "bad",
+        source()
+    )
+    .is_err());
+}
+
+#[test]
+fn full_catalog_and_jsonl_import_do_not_stop_at_ten_thousand() {
+    let dir = std::env::temp_dir().join(format!("geb-full-catalog-{}", std::process::id()));
+    let tasks_dir = dir.join("tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let mut lines = String::new();
+    for index in 0..10001 {
+        let mut task = gsm();
+        task.id = format!("full-{index:05}");
+        let encoded = serde_json::to_string(&task).unwrap();
+        std::fs::write(tasks_dir.join(format!("{}.json", task.id)), &encoded).unwrap();
+        lines.push_str(&encoded);
+        lines.push('\n');
+    }
+    let jsonl = dir.join("bundle.jsonl");
+    std::fs::write(&jsonl, lines).unwrap();
+    let catalog = Catalog::load(&tasks_dir);
+    assert!(catalog.errors.is_empty());
+    assert_eq!(catalog.tasks.len(), 10001);
+    assert!(catalog.tasks.contains_key("full-10000"));
+    let imported = import_bundle(&jsonl, usize::MAX).unwrap();
+    assert_eq!(imported.len(), 10001);
+    assert_eq!(imported.last().unwrap().id, "full-10000");
+    assert_eq!(import_bundle(&tasks_dir, 2).unwrap().len(), 2);
+    assert_eq!(import_bundle(&jsonl, 2).unwrap().len(), 2);
+    assert!(import_bundle(&jsonl, 0).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn nested_source_directories_are_imported_and_malformed_records_fail() {
+    let dir = std::env::temp_dir().join(format!("geb-nested-import-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("algebra")).unwrap();
+    std::fs::create_dir_all(dir.join("geometry")).unwrap();
+    let first = gsm();
+    let mut second = first.clone();
+    second.id = "another-task".into();
+    std::fs::write(
+        dir.join("algebra/1.json"),
+        serde_json::to_vec(&first).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("geometry/1.jsonl"),
+        serde_json::to_vec(&second).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(dir.join("README.txt"), "not a task").unwrap();
+    let tasks = import_bundle(&dir, usize::MAX).unwrap();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(tasks[0].id, first.id);
+    assert_eq!(tasks[1].id, second.id);
+    std::fs::write(dir.join("geometry/2.jsonl"), "{bad JSON}\n").unwrap();
+    assert!(import_bundle(&dir, usize::MAX).is_err());
+    std::fs::remove_file(dir.join("geometry/2.jsonl")).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&dir, dir.join("loop")).unwrap();
+        assert!(import_bundle(&dir, usize::MAX).is_err());
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

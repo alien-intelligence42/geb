@@ -2,7 +2,7 @@
 
 根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.4 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 像素 RPG、Human / Agent / Replay，十张区域地图、三十处原创试炼，以及真实 ARC-AGI-3 本地交互环境。
 
-当前可以完成首章与十个原创区域，并导入真实 GSM8K / ARC 源任务，通过独立 Rust Worker 验证。原创任务标记 `GEB_NATIVE`，导入任务标记 `UNVERIFIED`。**这不是已完成官方 Benchmark 集成的 v1.0**：桌面/代码/浏览器隔离环境与完整官方协议仍未接入。
+当前可以完成首章与十个原创区域，并批量收录各 Benchmark 的公开源题。GSM8K、MATH 与 ARC 网格任务支持独立 Rust Worker 本地验证，其余需要专用环境的任务提供真实题干和来源。原创任务标记 `GEB_NATIVE`，本地验证标记 `UNVERIFIED`。**这不是已完成官方 Benchmark 集成的 v1.0**：桌面/代码/浏览器隔离环境与完整官方协议仍未接入。
 
 ## 启动
 
@@ -72,7 +72,7 @@ npm run dev:web
 
 静态网格承担“从已有示例复原记录”，交互环境承担“在未知世界用行动检验规律”。主线目标与原生全关卡通关分开显示。原生动作、画面、判定和预算保持一致；达到首次关卡检查点的证据随 ARC 运行事务保存，RESET、结束探索和刷新不会撤销已恢复信标。主线状态由服务端存储派生，浏览器只保存访问凭据与当前主线指针。回放不发放进度，自由练习和其他公会存档也不会计入当前航路。
 
-「远征地图 → Unknown Labyrinth → 公会演练 · 自由探索」保留三个环境的自由入口。未配置 ARC 时，公会和遗迹仍可进行，回廊可走动与解读石碑，主线会明确停在进入原生环境之前。已有公会存档可通过「继续上次远征」加入主线；以前的自由 ARC 运行仍可回放，但不追溯兑换信标。当前接入三个官方公开环境：`ls20-9607627b`、`ft09-0d8bbf25`、`vc33-5430563c`。游戏画面、允许动作、关卡完成与失败状态均由官方 SDK / 引擎返回。方向键对应 ACTION1–4，空格对应 ACTION5，点击对应 ACTION6，Z 对应 ACTION7；界面只显示当前环境允许的操作。
+「远征地图 → Unknown Labyrinth → 公会演练 · 自由探索」展示已安装的全部公开环境，数量显示在区域入口。未配置 ARC 时，公会和遗迹仍可进行，回廊可走动与解读石碑，主线会明确停在进入原生环境之前。已有公会存档可通过「继续上次远征」加入主线；以前的自由 ARC 运行仍可回放，但不追溯兑换信标。主线保留三个固定环境：`ls20-9607627b`、`ft09-0d8bbf25`、`vc33-5430563c`，更多环境可以自由探索。游戏画面、允许动作、关卡完成与失败状态均由官方 SDK / 引擎返回。方向键对应 ACTION1–4，空格对应 ACTION5，点击对应 ACTION6，Z 对应 ACTION7；界面只显示当前环境允许的操作。
 
 首次安装（macOS / Linux，需要联网）：
 
@@ -82,7 +82,7 @@ npm run build
 npm run dev
 ```
 
-安装脚本在 `data/arc3/` 内创建独立 Python 3.12、SDK 和依赖，不修改系统 Python。SDK 固定为 `arc-agi==0.9.10`，引擎固定为 `arcengine==0.9.3`，全部 Python 依赖见 `scripts/arc3/requirements.txt`。脚本下载三个指定版本的公开环境，保存文件 SHA-256 和初始画面，并实际验证离线加载。重新执行会检查已有文件，不静默替换版本；首次下载需要官方服务可访问。
+安装脚本在 `data/arc3/` 内创建独立 Python 3.12、SDK 和依赖，不修改系统 Python。SDK 固定为 `arc-agi==0.9.10`，引擎固定为 `arcengine==0.9.3`，全部 Python 依赖见 `scripts/arc3/requirements.txt`。脚本发现官方公开目录中的环境，保存文件 SHA-256 和初始画面，并逐一验证离线加载。重新执行会检查已有文件并追加新发现的版本，不静默替换已锁定环境；下载需要官方服务可访问。目录获取或环境安装失败会明确报告，保留已有可用环境。
 
 安装后游戏使用 `OFFLINE` 模式，无需 ARC API 密钥或模型密钥。支持键盘、鼠标、触屏、原生 RESET、刷新继续、逐步回放、JSON 导出。每次运行默认最多 500 个动作（包括重置）；API 可设置 10–1000。原生 WIN 结束运行，GAME_OVER 允许使用原生 RESET 重试；重置不会清除累计行动数。
 
@@ -121,20 +121,22 @@ data/arc3/venv/bin/python scripts/arc3/test_worker.py
 npm run test:e2e -- tests/end-to-end/arcade.spec.js tests/end-to-end/journey.spec.js tests/end-to-end/corridor.spec.js tests/end-to-end/fieldwork.spec.js tests/end-to-end/echo-hunt.spec.js tests/end-to-end/voyage.spec.js
 ```
 
-原生 ARC 浏览器测试仅在安装了官方环境时运行，未安装时会明确标记 skip。主线前置、凭据校验和界面测试不依赖安装；解锁、重置后保留检查点、存档兼容和奖励状态另有 Rust 测试。测试覆盖动作与状态集成，不宣称已解出三个游戏的全部关卡。
+原生 ARC 浏览器测试仅在安装了官方环境时运行，未安装时会明确标记 skip。主线前置、凭据校验和界面测试不依赖安装；解锁、重置后保留检查点、存档兼容和奖励状态另有 Rust 测试。测试覆盖全部已安装环境的初始加载与动作，以及主线流程，不宣称已解出所有游戏关卡。
 
 上游：[官方 Toolkit](https://github.com/arcprize/ARC-AGI)、[ARC-AGI-3](https://arcprize.org/arc-agi/3)。原始环境保存在用户本地；仓库不重新分发环境源码。
 
 ## 真实源任务
 
-已实现 GSM8K JSONL 与 ARC JSON 原始格式导入。下载固定版本的 5 个公开训练样例，并验证独立 Worker 的成功/失败路径：
+全量准备项目中各 Benchmark 可公开获取的题目，保留来源版本、切分和校验记录：
 
 ```sh
-python3 scripts/fetch-sample-data.py --verify
+npm run setup:benchmarks
 npm run dev
 ```
 
-在「远征地图 → 源任务目录」中开始真人或模型挑战。数据放在本地 `data/`，不会提交到 Git；导入后重启服务加载。完整格式、协议差异、证据字段见 [静态任务说明](docs/STATIC_TASKS.md)。
+在「远征地图 → 全部源任务」或各区域的「源任务目录」中，按 Benchmark、切分和题干搜索，每页显示 24 题，可以翻页访问完整目录。支持本地验证的题目可开始真人或模型挑战；需要隔离环境的题目可阅读题干与公开上下文。MATH 使用保守的最终答案文本匹配，不声称数学等价验证。
+
+数据保存在本地 `data/`，不会提交到 Git；导入后重启服务加载。下载脚本会报告每个来源的实际导入数、不可访问的数据及原因，记录在 `data/benchmark-import-report.json`；GAIA 等受限数据需使用已有访问权限另行导入。题目加载与 CLI 导入不再有 10,000 题的隐含截断。原来的 `fetch-sample-data.py --verify` 仍可用于五道小样本的快速工程检查。完整格式、协议差异、来源和命令见 [静态任务说明](docs/STATIC_TASKS.md)。
 
 ## 怎么玩
 
@@ -263,7 +265,7 @@ cargo run -p geb-cli -- bfcl
 | M1 · Playable Core | 首章可通关，碰撞/交互/奖励由 Rust 判定；已有地图、NPC 对话、挑战、背包和结果 |
 | M2 · Agent Runtime | 规则基线可通关；模型连接、预算和错误计费有模拟服务测试；真实模型通关尚未验证 |
 | 十个主题区域 | 十张独立地形、三十处原创试炼、顺序解锁与任务导航；真人/规则 Agent 通关与移动端验证 |
-| M3 · Static / Grid | GSM8K / ARC 原始数据导入、独立 Worker、真实上游训练样例、地图挑战与证据已接通；MATH/BFCL/GAIA 有受限的规范化静态任务接口，均为 UNVERIFIED |
+| M3 · Static / Grid | 全量公开题库下载与分页目录；GSM8K / MATH / ARC 本地验证、地图挑战与证据已接通；需专用环境的真实源题可阅读，受限来源报告缺口；本地验证均为 UNVERIFIED |
 | M4 · 外部环境 | ARC-AGI-3 已接官方 SDK 与三个真实离线环境；桌面、代码和浏览器隔离 Runner 尚未接入，AC-05 / AC-06 尚未达标 |
 | M5 · Release Hardening | 已有本地鉴权、持久化、回放和移动端测试；云端多租户、资源队列、沙箱执行、运营治理尚未实现 |
 | 可扩展性 | 现有验证类型可增加数据定义；全新任务语义仍需新增 Rust 验证器与对应 UI |

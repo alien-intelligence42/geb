@@ -16,6 +16,9 @@ export interface Action { type: string; params: Record<string, unknown> }
 export type WorldScene = Pick<Observation,'run_id'|'actor'|'world_view'> & {progress:Pick<Observation['progress'],'inventory'|'completed'|'quest_started'|'portal_open'>};
 export interface GameEvent { kind: string; message: string; data: any }
 export interface Frame { seq: number; timestamp_ms: number; action: Action | null; events: GameEvent[]; observation: Observation }
-export interface Pack { interactive_ready?: boolean; id: string; name: string; zone: string; subtitle: string; color: string; pack_version: string; runner_status: string; imported_tasks: number; requirement: string; native_ready: boolean; challenge_title: string; upstream_url: string }
+export interface Pack { interactive_ready?: boolean; interactive_tasks?: number; id: string; name: string; zone: string; subtitle: string; color: string; pack_version: string; runner_status: string; imported_tasks: number; playable_tasks?: number; catalog_only_tasks?: number; requirement: string; native_ready: boolean; challenge_title: string; upstream_url: string }
 
-export interface ImportedTask { id: string; pack: string; title: string; kind: string; upstream_task_id: string; evaluation_label: string; task_sha256: string; provenance: { source_url: string; upstream_version: string; license: string; split: string; origin: string } }
+export interface ImportedTask { id: string; pack: string; title: string; kind: string; upstream_task_id: string; evaluation_label: string; task_sha256: string; playable?: boolean; availability?: string; availability_reason?: string | null; provenance: { source_url: string; upstream_version: string; license: string; split: string; origin: string } }
+export interface TaskSource { pack: string; status: 'complete' | 'native' | 'blocked' | 'failed' | 'partial'; imported: number; playable: number; reason?: string; source_url: string }
+export interface TaskPage { tasks: ImportedTask[]; total: number; catalog_total: number; offset: number; limit: number; worker_ready: boolean; import_errors: number; splits: {split:string; count:number}[]; sources?: TaskSource[] }
+export interface TaskDetail { task: ImportedTask; prompt: string; public_data: unknown }

@@ -48,7 +48,7 @@ fn import_tasks() -> Result<(), Box<dyn std::error::Error>> {
     use std::path::Path;
     let args: Vec<String> = std::env::args().skip(2).collect();
     if args.len() < 2 {
-        return Err("Usage: geb-cli import gsm8k|arc12|bundle INPUT --output DIRECTORY [--provenance FILE] [--limit 5]".into());
+        return Err("Usage: geb-cli import gsm8k|arc12|math|bundle INPUT --output DIRECTORY [--provenance FILE] [--limit COUNT] (default: all tasks; bundle accepts JSON, JSONL or a directory)".into());
     }
     let flag = |key: &str| {
         args.iter()
@@ -58,41 +58,43 @@ fn import_tasks() -> Result<(), Box<dyn std::error::Error>> {
     };
     let output = flag("--output").ok_or("--output is required")?;
     let input = Path::new(&args[1]);
-    let limit: usize = flag("--limit").unwrap_or("10000".into()).parse()?;
-    if !(1..=10000).contains(&limit) {
-        return Err("limit must be 1..10000".into());
+    let limit: usize = flag("--limit")
+        .map(|value| value.parse())
+        .transpose()?
+        .unwrap_or(usize::MAX);
+    if limit == 0 {
+        return Err("limit must be greater than zero".into());
     }
     let tasks = if args[0] == "bundle" {
-        let bytes = read_bounded(input, MAX_PAYLOAD)?;
-        let task: Task = serde_json::from_slice(&bytes)?;
-        task.validate()?;
-        vec![task]
+        import_bundle(input, limit)?
     } else {
         let meta = flag("--provenance").ok_or("--provenance is required")?;
         let provenance: Provenance =
             serde_json::from_slice(&read_bounded(Path::new(&meta), 16384)?)?;
         match args[0].as_str() {
             "gsm8k" => import_gsm8k(&read_bounded(input, 64 * 1024 * 1024)?, provenance, limit)?,
-            "arc12" => {
-                let mut paths = if input.is_dir() {
-                    std::fs::read_dir(input)?
-                        .filter_map(|f| f.ok().map(|f| f.path()))
-                        .filter(|p| p.extension().is_some_and(|e| e == "json"))
-                        .collect::<Vec<_>>()
-                } else {
-                    vec![input.to_owned()]
-                };
-                paths.sort();
+            "arc12" | "math" => {
                 let mut tasks = vec![];
-                for path in paths.into_iter().take(limit) {
+                for path in task_files(input, &["json"])?.into_iter().take(limit) {
                     let bytes = read_bounded(&path, MAX_PAYLOAD)?;
-                    tasks.push(import_arc(
-                        &bytes,
-                        path.file_stem()
-                            .and_then(|s| s.to_str())
-                            .ok_or("invalid ARC filename")?,
-                        provenance.clone(),
-                    )?);
+                    let source_path = if input.is_dir() {
+                        path.strip_prefix(input)?
+                    } else {
+                        path.file_name()
+                            .map(Path::new)
+                            .ok_or("invalid task filename")?
+                    };
+                    let source_id = source_path
+                        .with_extension("")
+                        .components()
+                        .map(|part| part.as_os_str().to_str().ok_or("invalid task filename"))
+                        .collect::<std::result::Result<Vec<_>, _>>()?
+                        .join("-");
+                    tasks.push(if args[0] == "math" {
+                        import_math(&bytes, &source_id, provenance.clone())?
+                    } else {
+                        import_arc(&bytes, &source_id, provenance.clone())?
+                    });
                 }
                 tasks
             }

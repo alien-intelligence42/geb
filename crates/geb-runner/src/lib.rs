@@ -72,10 +72,21 @@ impl Task {
         {
             return Err(failure("任务 ID 仅允许 1–128 个字母、数字、短横线或下划线"));
         }
-        if !["gsm8k", "math", "arc12", "bfcl", "gaia"].contains(&self.pack.as_str()) {
-            return Err(failure(
-                "此 Worker 只支持静态任务，不执行代码、桌面或浏览器环境",
-            ));
+        if ![
+            "gsm8k",
+            "math",
+            "arc12",
+            "arc3",
+            "bfcl",
+            "gaia",
+            "swebench",
+            "osworld",
+            "webarena",
+            "livecodebench",
+        ]
+        .contains(&self.pack.as_str())
+        {
+            return Err(failure("未知 Benchmark Pack"));
         }
         if self.title.is_empty()
             || self.title.len() > 300
@@ -116,6 +127,23 @@ impl Task {
                     return Err(failure("数值答案格式不受支持"));
                 }
                 &[]
+            }
+            "math" if self.pack == "math" => {
+                if !self.expected.as_str().is_some_and(|s| !s.trim().is_empty()) {
+                    return Err(failure("MATH 需要非空的最终答案字符串"));
+                }
+                &[]
+            }
+            "catalog" => {
+                if !self.expected.is_null() {
+                    return Err(failure("仅供浏览的源任务不得包含可评测答案"));
+                }
+                for key in ["context", "requirements"] {
+                    if self.public_data.get(key).is_some_and(|v| !v.is_string()) {
+                        return Err(failure("源任务 context / requirements 必须为字符串"));
+                    }
+                }
+                &["context", "requirements"]
             }
             "arc" if self.pack == "arc12" => {
                 let train = self.public_data["examples"]
@@ -195,11 +223,26 @@ impl Task {
     pub fn sha256(&self) -> String {
         digest(serde_json::to_vec(self).expect("serializable task"))
     }
+    pub fn is_playable(&self) -> bool {
+        self.kind != "catalog"
+    }
+    pub fn availability_reason(&self) -> Option<&str> {
+        (!self.is_playable()).then(|| {
+            self.public_data["requirements"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or("已收录公开题目；原生执行环境或官方验证器尚未接入。")
+        })
+    }
     pub fn public_definition(&self) -> Definition {
         let mut data = self.public_data.clone();
         data["provenance"] = json!(self.provenance);
         data["task_sha256"] = json!(self.sha256());
-        data["evaluator"] = json!(EVALUATOR_VERSION);
+        data["evaluator"] = if self.is_playable() {
+            json!(EVALUATOR_VERSION)
+        } else {
+            Value::Null
+        };
         let kind = match self.kind.as_str() {
             "arc" => "arc",
             "tool" => {
@@ -207,6 +250,11 @@ impl Task {
                 "tool"
             }
             "text" => "text",
+            "math" => {
+                data["evaluator_note"] = json!("本地练习仅比较最终答案的字面形式（可填写 \\boxed{...}）；不判断数学等价，不产生官方 MATH 成绩。");
+                "text"
+            }
+            "catalog" => "catalog",
             _ => "number",
         };
         Definition {
@@ -222,7 +270,7 @@ impl Task {
         }
     }
     pub fn summary(&self) -> Value {
-        json!({"id":self.id,"pack":self.pack,"title":self.title,"kind":self.kind,"upstream_task_id":self.upstream_task_id,"provenance":self.provenance,"task_sha256":self.sha256(),"evaluation_label":"UNVERIFIED"})
+        json!({"id":self.id,"pack":self.pack,"title":self.title,"kind":self.kind,"upstream_task_id":self.upstream_task_id,"provenance":self.provenance,"task_sha256":self.sha256(),"evaluation_label":if self.is_playable() { "UNVERIFIED" } else { "NOT_CONFIGURED" },"playable":self.is_playable(),"availability":if self.is_playable() { "LOCAL_PRACTICE" } else { "CATALOG_ONLY" },"availability_reason":self.availability_reason()})
     }
 }
 #[derive(Debug, Clone, Default)]
@@ -248,7 +296,7 @@ impl Catalog {
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
             .collect();
         paths.sort();
-        for path in paths.into_iter().take(10000) {
+        for path in paths {
             let parsed = (|| {
                 if std::fs::symlink_metadata(&path)
                     .map_err(|_| failure("无法读取任务元数据"))?
@@ -354,12 +402,53 @@ fn normalize_number(value: &Value) -> Option<String> {
         }
     ))
 }
+/// Read the final boxed answer without flattening nested LaTeX braces.
+/// Escaped braces are literal characters, not grouping delimiters.
+pub fn extract_math_answer(text: &str) -> Option<&str> {
+    let (start, marker) = ["\\boxed{", "\\fbox{"]
+        .into_iter()
+        .filter_map(|marker| text.rfind(marker).map(|start| (start, marker)))
+        .max_by_key(|(start, _)| *start)?;
+    let start = start + marker.len();
+    let mut depth = 1;
+    let mut escaped = false;
+    for (offset, c) in text[start..].char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        match c {
+            '\\' => escaped = true,
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(text[start..start + offset].trim()).filter(|s| !s.is_empty());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+fn math_literal(value: &Value) -> Option<&str> {
+    let text = value.as_str()?.trim();
+    let answer = if text.contains("\\boxed{") || text.contains("\\fbox{") {
+        extract_math_answer(text)?
+    } else {
+        text
+    };
+    (!answer.is_empty()).then_some(answer)
+}
 pub fn evaluate(req: WorkerRequest) -> Result<Evaluation> {
     if req.protocol_version != "1" {
         return Err(failure("Worker 协议版本不匹配"));
     }
     req.task.validate()?;
     let task = &req.task;
+    if !task.is_playable() {
+        return Err(failure("源任务已收录，但原生执行环境或官方验证器尚未接入"));
+    }
     let answer = &req.answer;
     let (passed, total) = match task.kind.as_str() {
         "gsm8k" => {
@@ -407,6 +496,13 @@ pub fn evaluate(req: WorkerRequest) -> Result<Evaluation> {
             let candidate = normalize_number(answer);
             (
                 (candidate.is_some() && candidate == normalize_number(&task.expected)) as usize,
+                1,
+            )
+        }
+        "math" => {
+            let candidate = math_literal(answer);
+            (
+                (candidate.is_some() && candidate == math_literal(&task.expected)) as usize,
                 1,
             )
         }

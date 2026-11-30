@@ -67,7 +67,13 @@ def main():
         verified = 0
         for path in sorted(output.glob("*.json")):
             task = json.loads(path.read_text())
-            if task["provenance"]["origin"] != "upstream":
+            sample_ids = {"gsm8k": {"training:0", "training:1", "training:2"},
+                          "arc12": {"007bbfb7", "1cf80156"}}
+            revisions = {source["pack"]: source["revision"] for source in SOURCES}
+            if (task["provenance"]["origin"] != "upstream"
+                    or task["provenance"]["split"] != "training"
+                    or task["upstream_task_id"] not in sample_ids.get(task["pack"], set())
+                    or task["provenance"]["upstream_version"] != revisions.get(task["pack"])):
                 continue
             for answer, success in [(task["expected"], True), ("deliberately incorrect", False)]:
                 request = {"protocol_version": "1", "task": task, "answer": answer}

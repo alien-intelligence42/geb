@@ -100,7 +100,7 @@ test('Refresh restores the exact session and replay can start another expedition
 
 
 async function startImported(page,pack){
- await startHuman(page);await page.getByRole('button',{name:/远征地图/}).click();await page.locator(`[data-tasks="${pack}"]`).click();await page.getByRole('button',{name:'真人挑战',exact:true}).click();
+ await startHuman(page);await page.getByRole('button',{name:/远征地图/}).click();await page.locator(`[data-tasks="${pack}"]`).click();await page.locator(`[data-import-human="${pack==='gsm8k'?'qa-gsm':'qa-arc'}"]`).click();
  await tile(page,7,5);await page.getByRole('button',{name:'接受委托',exact:true}).click();await tile(page,12,6);await expect(page.locator('#panel')).toBeVisible();
 }
 

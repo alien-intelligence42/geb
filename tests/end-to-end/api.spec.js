@@ -29,7 +29,7 @@ test('Session authorization, action validation and idempotency protect state',as
 
 test('Catalog has ten native packs and never ships hidden answer definitions',async({request})=>{
  const packs=await (await request.get('/api/v1/benchmarks')).json();expect(packs).toHaveLength(10);
- for(const pack of packs){expect(pack.native_ready).toBe(true);expect(pack.runner_status).toBe(pack.imported_tasks?'STATIC_READY':'NOT_CONFIGURED');expect(pack.evaluation_label).toBe('GEB_NATIVE');expect(pack.challenge).toBeUndefined();expect(pack.answer).toBeUndefined();}
+ for(const pack of packs){expect(pack.native_ready).toBe(true);expect(pack.runner_status).toBe(pack.playable_tasks?'STATIC_READY':'NOT_CONFIGURED');expect(pack.imported_tasks).toBe(pack.playable_tasks+pack.catalog_only_tasks);expect(pack.evaluation_label).toBe('GEB_NATIVE');expect(pack.challenge).toBeUndefined();expect(pack.answer).toBeUndefined();}
  expect((await request.post('/api/v1/sessions',{data:{mode:'verified'}})).status()).toBe(422);
  expect((await request.post('/api/v1/sessions',{data:{actor:'spectator'}})).status()).toBe(422);
  expect((await request.post('/api/v1/sessions',{data:{world:'nonexistent'}})).status()).toBe(422);
@@ -107,5 +107,23 @@ test('Configured model and real Worker complete an imported task through the sam
 
 test('Imported tasks require a matching region, strict attempts and an actual model for agents',async({request})=>{
  for(const config of [{actor:'agent',model:'builtin',world:'gsm8k',task_id:'qa-gsm',mode:'challenge'},{world:'math',task_id:'qa-gsm',mode:'challenge'},{world:'gsm8k',task_id:'qa-gsm',mode:'adventure'},{task_id:'missing'}])expect((await request.post('/api/v1/sessions',{data:config})).status()).toBe(422);
- const tasks=await (await request.get('/api/v1/tasks')).json();expect(tasks.worker_ready).toBe(true);expect(tasks.tasks).toHaveLength(2);expect(JSON.stringify(tasks)).not.toContain('PRIVATE_REFERENCE_SOLUTION');expect(tasks.tasks[0].expected).toBeUndefined();
+ const tasks=await (await request.get('/api/v1/tasks')).json();expect(tasks.worker_ready).toBe(true);expect(tasks.total).toBe(33);expect(tasks.tasks).toHaveLength(24);expect(JSON.stringify(tasks)).not.toContain('PRIVATE_REFERENCE_SOLUTION');expect(tasks.tasks[0].expected).toBeUndefined();
+});
+
+test('Source catalog pages, searches and exposes readable tasks without enabling missing runners',async({request})=>{
+ const first=await (await request.get('/api/v1/tasks?pack=gsm8k&limit=24')).json();
+ const last=await (await request.get('/api/v1/tasks?pack=gsm8k&offset=24&limit=24')).json();
+ expect(first.total).toBe(31);expect(last.tasks).toHaveLength(7);
+ expect(new Set([...first.tasks,...last.tasks].map(t=>t.id)).size).toBe(31);
+ const search=await (await request.get('/api/v1/tasks?pack=gsm8k&split=test&q=fixture%2029')).json();
+ expect(search.total).toBe(1);expect(search.tasks[0].id).toBe('qa-page-029');
+ expect(search.splits).toEqual([{split:'test',count:10},{split:'training',count:21}]);
+ expect((await request.get('/api/v1/tasks?limit=101')).status()).toBe(422);
+ const detail=await (await request.get('/api/v1/tasks/qa-catalog')).json();
+ expect(detail.task.playable).toBe(false);expect(detail.prompt).toContain('repair the failing counter');
+ expect(detail.public_data.context).toContain('fixture/example');expect(detail.expected).toBeUndefined();
+ const gsm=await (await request.get('/api/v1/tasks/qa-gsm')).json();
+ expect(gsm.task.playable).toBe(true);expect(JSON.stringify(gsm)).not.toContain('PRIVATE_REFERENCE_SOLUTION');
+ expect((await request.post('/api/v1/sessions',{data:{actor:'human',world:'swebench',mode:'challenge',task_id:'qa-catalog'}})).status()).toBe(422);
+ expect((await request.get('/api/v1/tasks/no-such-task')).status()).toBe(404);
 });

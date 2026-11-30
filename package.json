@@ -9,7 +9,8 @@
     "dev:web": "vite --host 127.0.0.1",
     "test": "cargo test --workspace",
     "test:e2e": "playwright test",
-    "setup:arc3": "python3 scripts/setup-arc3.py"
+    "setup:arc3": "python3 scripts/setup-arc3.py",
+    "setup:benchmarks": "python3 scripts/fetch-benchmark-data.py"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",

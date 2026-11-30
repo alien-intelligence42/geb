@@ -13,6 +13,11 @@ const provenance = { source_url: 'https://example.org/geb-test-fixture', upstrea
 const baseTask = { provenance, source_sha256: 'a'.repeat(64) };
 writeFileSync(join(taskDir, 'qa-gsm.json'), JSON.stringify({ ...baseTask, id: 'qa-gsm', pack: 'gsm8k', title: 'QA arithmetic fixture', upstream_task_id: 'fixture:0', kind: 'gsm8k', prompt: 'Synthetic fixture: 3 × 4 = ?', public_data: {}, expected: 'PRIVATE_REFERENCE_SOLUTION #### 12' }));
 writeFileSync(join(taskDir, 'qa-arc.json'), JSON.stringify({ ...baseTask, id: 'qa-arc', pack: 'arc12', title: 'QA multi-grid fixture', upstream_task_id: 'fixture:arc', kind: 'arc', prompt: 'Synthetic fixture: increase each color by one and duplicate the column.', public_data: { examples: [{ input: [[1]], output: [[2,2]] }], inputs: [[[3]], [[5]]] }, expected: [[[4,4]],[[6,6]]] }));
+writeFileSync(join(taskDir, 'qa-catalog.json'), JSON.stringify({ ...baseTask, id: 'qa-catalog', pack: 'swebench', title: 'QA repository issue', upstream_task_id: 'fixture:issue', kind: 'catalog', prompt: 'Synthetic fixture: repair the failing counter.', public_data: { context: 'Repository: fixture/example', requirements: '需要隔离代码环境与原生测试。' }, expected: null }));
+for (let i = 0; i < 30; i++) {
+  const id = `qa-page-${String(i).padStart(3, '0')}`;
+  writeFileSync(join(taskDir, `${id}.json`), JSON.stringify({ ...baseTask, provenance: { ...provenance, split: i < 20 ? 'training' : 'test' }, id, pack: 'gsm8k', title: `QA catalog page ${i}`, upstream_task_id: `fixture:page:${i}`, kind: 'gsm8k', prompt: `Synthetic pagination fixture ${i}: count twelve items.`, public_data: {}, expected: 'PRIVATE_REFERENCE_SOLUTION #### 12' }));
+}
 let behavior = 'valid';
 let calls = 0;
 const model = createServer(async (req, res) => {

@@ -49,6 +49,9 @@ impl WorkerClient {
     }
     pub async fn evaluate(&self, task: &Task, answer: &Value) -> Result<Evaluation> {
         task.validate()?;
+        if !task.is_playable() {
+            return Err(failure("源任务已收录，但原生执行环境或官方验证器尚未接入"));
+        }
         let payload = serde_json::to_vec(&WorkerRequest {
             protocol_version: "1".into(),
             task: task.clone(),

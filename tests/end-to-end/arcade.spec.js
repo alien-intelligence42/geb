@@ -8,9 +8,9 @@ const url=s=>`/api/v1/arc3/runs/${s.run.run_id}`;
 async function create(request,index=0,max_actions=500){const response=await request.post('/api/v1/arc3/runs',{data:{game_id:games[index].id,max_actions}});expect(response.status()).toBe(200);return response.json();}
 async function act(request,s,seq,action,key=crypto.randomUUID()){return request.post(`${url(s)}/actions`,{headers:{...headers(s),'Idempotency-Key':key},data:{observation_seq:seq,action}});}
 
-test('Official ARC catalog exposes three native previews without private environment source',async({request})=>{
- const c=await (await request.get('/api/v1/arc3/environments')).json();expect(c.ready).toBe(true);expect(c.games).toHaveLength(3);expect(c.sdk_version).toBe('0.9.10');
- for(const game of c.games){expect(game.preview).toHaveLength(64);expect(game.preview.every(row=>row.length===64&&row.every(v=>v>=0&&v<16))).toBe(true);expect(game.environment_sha256).toMatch(/^[a-f0-9]{64}$/);expect(game.source_url).toContain('https://arcprize.org/');expect(game.files).toBeUndefined();expect(game.baseline_actions).toBeUndefined();}
+test('Official ARC catalog exposes all installed native previews without private environment source',async({request})=>{
+ const c=await (await request.get('/api/v1/arc3/environments')).json();expect(c.ready).toBe(true);expect(c.games.length).toBeGreaterThanOrEqual(3);expect(c.games.slice(0,3).map(g=>g.id)).toEqual(['ls20-9607627b','ft09-0d8bbf25','vc33-5430563c']);expect(c.sdk_version).toBe('0.9.10');
+ for(const game of c.games){expect(game.preview).toHaveLength(64);expect(game.preview.every(row=>row.length===64&&row.every(v=>v>=0&&v<16))).toBe(true);expect(game.environment_sha256).toMatch(/^[a-f0-9]{64}$/);expect(game.source_url).toMatch(/^https:\/\/(three\.)?arcprize\.org\//);expect(game.files).toBeUndefined();expect(game.baseline_actions).toBeUndefined();}
 });
 
 test('ARC actions enforce authentication, actual action space, sequence and idempotency',async({request})=>{
@@ -36,7 +36,7 @@ test('Native resets consume the shared action budget and concurrent requests com
  expect((await act(request,s,current.seq,{name:'RESET'})).status()).toBe(422);
 });
 
-async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.keyboard.press('Escape');await page.getByRole('button',{name:/远征地图/}).click();await page.locator('[data-open-arc]').click();await expect(page.locator('[data-arc-game]')).toHaveCount(3);}
+async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.keyboard.press('Escape');await page.getByRole('button',{name:/远征地图/}).click();await page.locator('[data-open-arc]').click();await expect(page.locator('[data-arc-game]')).toHaveCount(games.length);}
 
 test('Real keyboard gameplay survives refresh and provides an immutable visual replay',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);await page.screenshot({path:'test-results/arc3-catalog.png',fullPage:true});

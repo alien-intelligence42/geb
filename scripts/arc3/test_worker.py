@@ -33,7 +33,10 @@ class OfficialEnvironmentTests(unittest.TestCase):
     def setUp(self):self.worker=Worker()
     def tearDown(self):self.worker.close()
 
-    def test_all_three_real_environments_return_native_frames_and_accept_actions(self):
+    def test_all_locked_environments_return_native_frames_and_accept_actions(self):
+        self.assertEqual([game['id'] for game in LOCK['games'][:3]], ['ls20-9607627b', 'ft09-0d8bbf25', 'vc33-5430563c'])
+        if LOCK.get('discovery', {}).get('status') == 'complete':
+            self.assertTrue(set(LOCK['discovery']['public_ids']).issubset({game['id'] for game in LOCK['games']}))
         for game in LOCK['games']:
             with self.subTest(game=game['id']):
                 initial=self.worker.call(game,[])['observation']
