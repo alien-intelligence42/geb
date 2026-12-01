@@ -11,3 +11,4 @@ geb-agent.workspace = true
 geb-eval.workspace = true
 serde_json.workspace = true
 geb-runner.workspace = true
+tokio.workspace = true

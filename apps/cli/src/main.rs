@@ -13,17 +13,39 @@ fn main() {
         SessionConfig {
             actor: "agent".into(),
             world,
+            max_actions: 1000,
             ..Default::default()
         },
     )
     .expect("valid world");
-    while let Some(action) = geb_agent::decide(&game.observe()) {
-        let result = game
-            .step(ActionRequest {
-                observation_seq: game.seq,
-                action,
-            })
-            .expect("valid baseline action");
+    // The demonstration baseline: rule-based walking plus each level's scripted
+    // reference solution. Levels that run code use the local sandbox.
+    let sandbox = geb_runner::Sandbox::discover();
+    let runtime = tokio::runtime::Runtime::new().expect("async runtime");
+    while let Some(action) = game
+        .reference_action()
+        .or_else(|| geb_agent::decide(&game.observe()))
+    {
+        let request = ActionRequest {
+            observation_seq: game.seq,
+            action,
+        };
+        let result = match game
+            .execution_request(&request)
+            .expect("valid baseline action")
+        {
+            Some(execution) => {
+                let report = runtime
+                    .block_on(sandbox.run(&execution))
+                    .unwrap_or_else(|e| {
+                        eprintln!("Code sandbox unavailable: {}", e.0);
+                        std::process::exit(1);
+                    });
+                game.step_executed(request, report)
+            }
+            None => game.step(request),
+        }
+        .expect("valid baseline action");
         for event in result.events {
             eprintln!("{:03} {} {}", result.seq, event.kind, event.message);
         }
@@ -32,7 +54,7 @@ fn main() {
         "{}",
         serde_json::to_string_pretty(&geb_eval::evaluate(
             &game.observe(),
-            "builtin-rule-agent-v1",
+            "reference-demonstration-v1",
             &Default::default(),
             0
         ))

@@ -310,6 +310,7 @@ dependencies = [
  "geb-protocol",
  "geb-runner",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -319,9 +320,11 @@ dependencies = [
  "geb-agent",
  "geb-challenge",
  "geb-protocol",
+ "geb-runner",
  "serde",
  "serde_json",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

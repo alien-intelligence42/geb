@@ -91,6 +91,7 @@ struct App {
     catalog: Arc<geb_runner::Catalog>,
     source_report: Arc<Vec<Value>>,
     worker: geb_runner::WorkerClient,
+    sandbox: geb_runner::Sandbox,
     arcade: arc3::Arcade,
 }
 fn authorize<'a>(d: &'a Data, id: &str, h: &HeaderMap) -> Result<&'a Session, ApiError> {
@@ -141,7 +142,7 @@ fn record(
 }
 async fn health(State(app): State<App>) -> Json<Value> {
     Json(
-        json!({"status":"ok","version":env!("CARGO_PKG_VERSION"),"protocol_version":"1","model_configured":app.model.is_some(),"model_id":app.model.as_ref().map(|m|m.model()),"official_runners":"NOT_CONFIGURED","arc3_ready":app.arcade.ready(),"static_worker_ready":app.worker.ready(),"imported_tasks":app.catalog.tasks.len()}),
+        json!({"status":"ok","version":env!("CARGO_PKG_VERSION"),"protocol_version":"1","model_configured":app.model.is_some(),"model_id":app.model.as_ref().map(|m|m.model()),"official_runners":"NOT_CONFIGURED","arc3_ready":app.arcade.ready(),"static_worker_ready":app.worker.ready(),"code_sandbox_ready":app.sandbox.ready(),"code_sandbox_isolation":app.sandbox.isolation(),"imported_tasks":app.catalog.tasks.len()}),
     )
 }
 async fn worlds() -> Json<Value> {
@@ -169,9 +170,19 @@ async fn benchmarks(State(app): State<App>) -> Json<Value> {
             "playable_tasks":playable,"catalog_only_tasks":count-playable,
             "source_status":source.and_then(|s|s["status"].as_str()),
             "source_reason":source.and_then(|s|s["reason"].as_str()),
-            "official_verified":false,"requirement":p.requirement,"native_ready":true,
-            "evaluation_label":"GEB_NATIVE","challenge_title":p.challenge.title})
+            "official_verified":false,"requirement":p.requirement,
+            "native_ready":!needs_sandbox(&p.id)||app.sandbox.ready(),
+            "evaluation_label":p.challenge.evaluation_label(),"challenge_title":p.challenge.title,
+            "protocol":p.protocol,
+            "stages":geb_challenge::quest_chain(&p.id).iter().map(|d|json!({"id":d.id,"title":d.title,
+                "tier":d.data["tier"],"origin":d.data["source"]["origin"]})).collect::<Vec<_>>()})
     }).collect::<Vec<_>>()))
+}
+/// Regions whose levels execute actor-written Python.
+fn needs_sandbox(pack: &str) -> bool {
+    geb_challenge::quest_chain(pack)
+        .iter()
+        .any(|d| ["code", "repo"].contains(&d.kind.as_str()))
 }
 async fn create(State(app): State<App>, Json(config): Json<SessionConfig>) -> ApiResult {
     if config.model != "builtin" && (config.model != "configured" || app.model.is_none()) {
@@ -222,7 +233,7 @@ async fn create(State(app): State<App>, Json(config): Json<SessionConfig>) -> Ap
     let model_id = if original_actor == "human" {
         "human".into()
     } else if game.config.model == "builtin" {
-        "builtin-rule-agent-v1".into()
+        "demonstration-baseline-v2".into()
     } else {
         app.model.as_ref().unwrap().model().into()
     };
@@ -302,7 +313,11 @@ async fn actions(
 }
 async fn perform_action(app: &App, id: &str, req: ActionRequest, key: Option<String>) -> ApiResult {
     let fingerprint = serde_json::to_string(&req).map_err(|_| internal())?;
-    let task = {
+    enum Outside {
+        Worker(Box<geb_runner::Task>),
+        Sandbox(Value),
+    }
+    let outside = {
         let mut d = app.data.lock().map_err(|_| internal())?;
         let mut s = d
             .sessions
@@ -324,7 +339,12 @@ async fn perform_action(app: &App, id: &str, req: ActionRequest, key: Option<Str
             let task = s.benchmark_task.clone().unwrap();
             d.store.checkpoint(id, &json!(s)).map_err(|_| internal())?;
             d.sessions.insert(id.into(), s);
-            task
+            Outside::Worker(Box::new(task))
+        } else if let Some(execution) = s.game.execution_request(&req)? {
+            s.in_flight = true;
+            d.store.checkpoint(id, &json!(s)).map_err(|_| internal())?;
+            d.sessions.insert(id.into(), s);
+            Outside::Sandbox(execution)
         } else {
             let result = s.game.step(req.clone())?;
             let value = json!(result);
@@ -339,6 +359,12 @@ async fn perform_action(app: &App, id: &str, req: ActionRequest, key: Option<Str
             }
             record(&mut d, s, Some(req.action), result.events)?;
             return Ok(Json(value));
+        }
+    };
+    let task = match outside {
+        Outside::Worker(task) => task,
+        Outside::Sandbox(execution) => {
+            return perform_execution(app, id, req, key, fingerprint, execution).await
         }
     };
     let Action::SubmitAnswer { ref answer } = req.action else {
@@ -388,6 +414,59 @@ async fn perform_action(app: &App, id: &str, req: ActionRequest, key: Option<Str
     record(&mut d, s, Some(req.action), result.events)?;
     Ok(Json(value))
 }
+/// Run actor-written code in the sandbox, then feed the report to the game.
+/// The game lock is not held while the code runs.
+async fn perform_execution(
+    app: &App,
+    id: &str,
+    req: ActionRequest,
+    key: Option<String>,
+    fingerprint: String,
+    execution: Value,
+) -> ApiResult {
+    let report = app.sandbox.run(&execution).await;
+    let mut d = app.data.lock().map_err(|_| internal())?;
+    let mut s = d
+        .sessions
+        .get(id)
+        .cloned()
+        .ok_or_else(|| ApiError(404, "会话不存在".into()))?;
+    s.in_flight = false;
+    let stepped = match report {
+        Err(e) => Err(ApiError(502, e.0)),
+        Ok(report) => s.game.step_executed(req.clone(), report).map_err(ApiError::from),
+    };
+    let mut result = match stepped {
+        Ok(result) => result,
+        Err(e) => {
+            // Infrastructure failures and stale results never consume an attempt.
+            let noted = s.game.note(
+                if e.0 == 502 { "runner.error" } else { "action.rejected" },
+                &e.1,
+            );
+            record(&mut d, s, None, noted.events)?;
+            return Err(e);
+        }
+    };
+    result.events.push(GameEvent {
+        kind: "runner.executed".into(),
+        message: format!("代码在本机沙箱中运行（{}）", app.sandbox.isolation()),
+        data: json!({"isolation":app.sandbox.isolation(),"mode":execution["mode"],
+            "request_sha256":geb_runner::digest(execution.to_string())}),
+    });
+    let value = json!(result);
+    if let Some(key) = key {
+        s.idempotency.insert(
+            key,
+            CachedAction {
+                fingerprint,
+                result: value.clone(),
+            },
+        );
+    }
+    record(&mut d, s, Some(req.action), result.events)?;
+    Ok(Json(value))
+}
 async fn control(
     State(app): State<App>,
     Path((id, op)): Path<(String, String)>,
@@ -407,7 +486,7 @@ async fn agent_step(
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> ApiResult {
-    let (o, reserved) = {
+    let prepared = {
         let mut d = app.data.lock().map_err(|_| internal())?;
         let mut s = authorize(&d, &id, &headers)?.clone();
         if s.game.config.actor != "agent" || s.game.status != "RUNNING" {
@@ -419,15 +498,18 @@ async fn agent_step(
         let o = s.game.observe();
         let configured = s.game.config.model == "configured";
         if !configured {
-            let action = geb_agent::decide(&o)
+            // The demonstration baseline walks the map by rule and replays each
+            // level's scripted reference solution through the public actions.
+            let action = s
+                .game
+                .reference_action()
+                .or_else(|| geb_agent::decide(&o))
                 .ok_or_else(|| ApiError(422, "基线无法为当前状态选择动作".into()))?;
-            let result = s.game.step(ActionRequest {
+            Err(ActionRequest {
                 observation_seq: o.seq,
-                action: action.clone(),
-            })?;
-            record(&mut d, s, Some(action), result.events.clone())?;
-            return Ok(Json(json!(result)));
-        }
+                action,
+            })
+        } else {
         let model = app
             .model
             .as_ref()
@@ -450,7 +532,12 @@ async fn agent_step(
         s.usage.model_calls += 1;
         d.store.checkpoint(&id, &json!(s)).map_err(|_| internal())?;
         d.sessions.insert(id.clone(), s);
-        (o, reserved)
+        Ok((o, reserved))
+        }
+    };
+    let (o, reserved) = match prepared {
+        Ok(reserved) => reserved,
+        Err(request) => return perform_action(&app, &id, request, None).await,
     };
     // Network I/O happens without holding any game or database lock.
     let decision = app.model.as_ref().unwrap().decide(&o).await;
@@ -516,6 +603,12 @@ async fn results(State(app): State<App>, Path(id): Path<String>, headers: Header
     result["provenance"]["model_configuration_hash"] = json!(s.model_fingerprint);
     result["metrics"]["cost_source"] =
         json!("provider-reported tokens × configured rates; not a billing receipt");
+    if result["evaluation_label"] == "UNVERIFIED" {
+        result["provenance"]["source"] = json!("public upstream benchmark instances scored by local ports of the published rules; no official benchmark claim");
+    } else if s.game.observe().world_view.version == "0.5.0" {
+        result["provenance"]["source"] = json!("GEB original tasks run under the benchmark's interaction protocol and scoring rule; no official benchmark claim");
+    }
+    result["provenance"]["code_sandbox"] = json!(app.sandbox.isolation());
     if let Some(task) = &s.benchmark_task {
         result["evaluation_label"] = json!("UNVERIFIED");
         result["task"] = task.summary();
@@ -597,6 +690,7 @@ async fn main() {
         )),
         source_report: Arc::new(tasks::load_source_report(&data_dir)),
         worker: geb_runner::WorkerClient::discover(),
+        sandbox: geb_runner::Sandbox::discover(),
         arcade: arc3::Arcade::new(&root, &data_dir),
     };
     for error in &app.catalog.errors {

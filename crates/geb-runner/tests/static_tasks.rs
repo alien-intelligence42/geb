@@ -177,7 +177,7 @@ fn catalog_only_tasks_preserve_source_questions_without_claiming_evaluation() {
 }
 
 #[test]
-fn math_import_extracts_final_nested_box_and_uses_only_literal_comparison() {
+fn math_import_extracts_final_nested_box_and_compares_with_the_upstream_normalisation() {
     let task = import_math(
         br#"{"problem":"Synthetic fraction problem", "solution":"Private reasoning. First \\boxed{4}, finally \\boxed{\\frac{1}{2}}."}"#,
         "algebra-1", source(),
@@ -185,14 +185,19 @@ fn math_import_extracts_final_nested_box_and_uses_only_literal_comparison() {
     assert_eq!(task.expected, json!("\\frac{1}{2}"));
     assert!(grade(task.clone(), json!("  \\frac{1}{2}  ")).success);
     assert!(grade(task.clone(), json!("\\boxed{\\frac{1}{2}}")).success);
-    assert!(!grade(task.clone(), json!("0.5")).success);
+    // hendrycks/math `is_equiv`: a string normalisation, not symbolic equality.
+    assert!(grade(task.clone(), json!("0.5")).success);
+    assert!(grade(task.clone(), json!("\\dfrac12")).success);
+    assert!(grade(task.clone(), json!("1/2")).success);
     assert!(!grade(task.clone(), json!("\\frac{2}{4}")).success);
+    assert!(!grade(task.clone(), json!("0.50")).success);
     assert!(!grade(task.clone(), json!(null)).success);
-    assert_eq!(task.public_definition().kind, "text");
+    assert_eq!(task.public_definition().kind, "math");
     assert!(!serde_json::to_string(&task.public_definition())
         .unwrap()
         .contains("Private reasoning"));
-    assert!(task.public_definition().data["evaluator_note"].is_string());
+    assert!(task.public_definition().data["scoring"].is_string());
+    assert_eq!(task.public_definition().data["source"]["task_id"], "algebra-1");
     assert_eq!(
         extract_math_answer(r"\boxed{\left\{1,2\right.}"),
         Some(r"\left\{1,2\right.")

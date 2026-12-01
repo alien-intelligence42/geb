@@ -1,11 +1,13 @@
 use geb_challenge::{packs, Challenge, NativeChallenge};
 use serde_json::json;
+/// The v0.1–v0.4 practice trials still back the guild tutorial and saved runs.
 #[test]
-fn every_native_adapter_has_success_failure_reset_and_close_paths() {
+fn every_legacy_trial_has_success_failure_reset_and_close_paths() {
     for p in packs() {
-        let mut c = NativeChallenge::new(p.challenge.clone(), 42);
+        let definition = geb_challenge::legacy_chain(&p.id).remove(0);
+        let mut c = NativeChallenge::new(definition.clone(), 42);
         assert!(!c.evaluate(&json!("wrong-answer")).unwrap(), "{}", p.id);
-        match p.challenge.kind.as_str() {
+        match definition.kind.as_str() {
             "switches" => {
                 for key in ["power", "cooling", "link"] {
                     c.step("toggle", &json!({"switch":key})).unwrap();
@@ -21,13 +23,12 @@ fn every_native_adapter_has_success_failure_reset_and_close_paths() {
             }
             _ => {}
         }
-        assert!(c.evaluate(&p.challenge.answer).unwrap(), "{}", p.id);
+        assert!(c.evaluate(&definition.answer).unwrap(), "{}", p.id);
         c.close();
-        assert!(c.evaluate(&p.challenge.answer).is_err());
+        assert!(c.evaluate(&definition.answer).is_err());
         let fresh = c.reset(42).unwrap();
         assert_eq!(fresh.attempts, 0);
         assert_eq!(fresh.evaluation_label, "GEB_NATIVE");
-        assert_eq!(p.runner_status, "NOT_CONFIGURED");
     }
 }
 #[test]

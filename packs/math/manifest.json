@@ -1,6 +1,6 @@
 {
   "id": "org.geb.math",
-  "pack_version": "0.3.0",
+  "pack_version": "0.5.0",
   "protocol_version": "1",
   "benchmark": {
     "name": "MATH / MATH-500",
@@ -9,15 +9,19 @@
     "authorization": "not_configured"
   },
   "runtime": {
-    "native": "geb-native-v1",
+    "native": "geb-level-v2",
     "official": "not_configured"
   },
   "evaluation": {
-    "native_label": "GEB_NATIVE",
+    "native_label": "UNVERIFIED",
     "verified_requires": "授权题库与数学等价性验证器"
   },
   "security": {
     "network": "deny",
     "code_execution": false
+  },
+  "level": {
+    "reproduces": "MATH 公开题原文与 LaTeX；按 hendrycks/math 的 is_equiv 做字符串归一化后比较。",
+    "differs": "归一化不是符号等价：未约分的分数会被判错，这与上游一致。"
   }
 }

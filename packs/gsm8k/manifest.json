@@ -1,6 +1,6 @@
 {
   "id": "org.geb.gsm8k",
-  "pack_version": "0.3.0",
+  "pack_version": "0.5.0",
   "protocol_version": "1",
   "benchmark": {
     "name": "GSM8K",
@@ -9,15 +9,19 @@
     "authorization": "not_configured"
   },
   "runtime": {
-    "native": "geb-native-v1",
+    "native": "geb-level-v2",
     "official": "not_configured"
   },
   "evaluation": {
-    "native_label": "GEB_NATIVE",
+    "native_label": "UNVERIFIED",
     "verified_requires": "授权题库与固定版本验证协议"
   },
   "security": {
     "network": "deny",
     "code_execution": false
+  },
+  "level": {
+    "reproduces": "GSM8K 公开题原文；按上游 dataset.py 抽取 #### 后的数字并逐字符比较。",
+    "differs": "上游评测的是模型一次生成的整段解答；这里由操作者在账台上分步计算后提交最终数字。"
   }
 }

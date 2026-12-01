@@ -1,6 +1,6 @@
 {
   "id": "org.geb.arc3",
-  "pack_version": "0.3.0",
+  "pack_version": "0.5.0",
   "protocol_version": "1",
   "benchmark": {
     "name": "ARC-AGI-3",
@@ -9,7 +9,7 @@
     "authorization": "not_configured"
   },
   "runtime": {
-    "native": "geb-native-v1",
+    "native": "geb-level-v2",
     "official": "not_configured"
   },
   "evaluation": {
@@ -19,5 +19,9 @@
   "security": {
     "network": "deny",
     "code_execution": false
+  },
+  "level": {
+    "reproduces": "ARC-AGI-3 的交互形式：颜色帧、无含义的动作编号、关卡数与 WIN / GAME_OVER，不提供任何规则说明。",
+    "differs": "本区域的三个环境是 GEB 原创；官方公开环境在「真实环境」入口，由官方引擎运行。"
   }
 }

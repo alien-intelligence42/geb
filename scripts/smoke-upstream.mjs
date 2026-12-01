@@ -57,7 +57,7 @@ try{
    }
   }
   await page.screenshot({path:join(root,`test-results/upstream-${task.pack}.png`),fullPage:true});
-  await page.getByRole('button',{name:'验证答案',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('1 / 1');await tile(7,2);await expect(page.locator('#panel')).toContainText('传送门，再次点亮。');
+  await page.locator('#challenge-form button[type=submit]').click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('1 / 1');await tile(7,2);await expect(page.locator('#panel')).toContainText('传送门，再次点亮。');
   const result=await page.evaluate(async()=>{const id=localStorage.getItem('geb.lastRun'),token=JSON.parse(localStorage.getItem('geb.credentials'))[id];return(await fetch(`/api/v1/sessions/${id}/results`,{headers:{Authorization:`Bearer ${token}`}})).json();});
   if(!result.metrics.benchmark_success||result.evaluation_label!=='UNVERIFIED'||result.task.provenance.upstream_version!==task.provenance.upstream_version)throw new Error('Incorrect upstream provenance or verdict');
   console.log(`${task.pack}: real upstream task ${task.upstream_task_id} completed through browser and Worker`);

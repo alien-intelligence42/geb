@@ -1,6 +1,6 @@
 {
   "id": "org.geb.gaia",
-  "pack_version": "0.3.0",
+  "pack_version": "0.5.0",
   "protocol_version": "1",
   "benchmark": {
     "name": "GAIA",
@@ -9,7 +9,7 @@
     "authorization": "not_configured"
   },
   "runtime": {
-    "native": "geb-native-v1",
+    "native": "geb-level-v2",
     "official": "not_configured"
   },
   "evaluation": {
@@ -19,5 +19,9 @@
   "security": {
     "network": "deny",
     "code_execution": false
+  },
+  "level": {
+    "reproduces": "GAIA 的任务形式：需要多步检索、阅读附件和计算的问题，只提交一个简短最终答案；按官方 question_scorer 归一化比较。",
+    "differs": "题目与资料库是 GEB 原创的离线存档，不是 GAIA 受限数据集，也不访问真实互联网。"
   }
 }

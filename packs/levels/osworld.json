@@ -1,0 +1,594 @@
+[
+ {
+  "id": "osworld-s1",
+  "title": "散落的巡检照片",
+  "pack": "osworld",
+  "kind": "desktop",
+  "prompt": "Recursively go through the folders of the 'photos' directory and copy any .jpg files found into another directory named 'cpjpg'.",
+  "data": {
+   "brief": {
+    "from": "诺瓦",
+    "role": "机械城工程师",
+    "text": "巡检照片散在 photos 的好几层子目录里。把其中所有 .jpg 汇总进桌面上的 cpjpg，铸造厂等着拿去比对；原件留在原处。"
+   },
+   "tier": "单应用",
+   "source": {
+    "benchmark": "OSWorld",
+    "origin": "geb",
+    "note": "指令与评测规则逐字引自 OSWorld os 域任务 23393935-50c7-4a86-aeea-2b78fd089c5c，初始目录结构与文件名照搬其 config；桌面是 GEB 的确定性模拟器而非 Ubuntu 虚拟机，照片是占位文件，不产生官方成绩。",
+    "task_id": "23393935-50c7-4a86-aeea-2b78fd089c5c",
+    "license": "Apache-2.0",
+    "version": "98c0c7082d428ab7c713446b7e740b9c502374d9",
+    "url": "https://github.com/xlang-ai/OSWorld/blob/98c0c7082d428ab7c713446b7e740b9c502374d9/evaluation_examples/examples/os/23393935-50c7-4a86-aeea-2b78fd089c5c.json"
+   },
+   "scoring": "任务结束后评测器列出 /home/user/Desktop/cpjpg 的内容，要求其中恰好是 photos 目录树里的全部 .jpg 文件，不多不少；用文件管理器还是终端都可以。与 OSWorld 一致：评测只读取任务结束时的系统状态，不看操作过程；可行的任务以 DONE 结束，确实无法在这台机器上完成的任务只有以 FAIL 结束才算通过。",
+   "submit": "DONE / FAIL",
+   "max_steps": 40,
+   "actions": [
+    {
+     "name": "click",
+     "args": {
+      "id": "元素编号（整数）"
+     },
+     "description": "单击一个元素：按钮、标签页、开关、复选框、菜单项、Dock 图标；单击文件行是选中它，单击输入框或终端是把键盘焦点放进去。"
+    },
+    {
+     "name": "double_click",
+     "args": {
+      "id": "元素编号"
+     },
+     "description": "双击文件行：文件夹会进入，文本文件会在 Text Editor 中打开；双击 Dock 图标等同于单击。"
+    },
+    {
+     "name": "right_click",
+     "args": {
+      "id": "元素编号"
+     },
+     "description": "在文件行或文件列表空白处打开右键菜单（menuitem），其他元素没有右键菜单。"
+    },
+    {
+     "name": "type",
+     "args": {
+      "text": "要输入的文字",
+      "id": "可选：输入框或终端的编号；省略则输入到当前有焦点的输入框"
+     },
+     "description": "输入文字。终端里文字会接在提示符后，text 以 \\n 结尾（或随后按 enter）才会执行；单行输入框里以 \\n 结尾等于回车确认；文档里换行就是换行。"
+    },
+    {
+     "name": "key",
+     "args": {
+      "keys": "enter / escape / backspace / delete / f2 / ctrl+a / ctrl+c / ctrl+x / ctrl+v / ctrl+s"
+     },
+     "description": "按键，含义取决于当前有焦点的窗口：编辑器里 ctrl+s 保存、ctrl+a 全选后再输入会替换全文；文件管理器里 delete 把选中项移入回收站、f2 重命名、ctrl+c/x/v 复制剪切粘贴、ctrl+a 全选；终端里 enter 执行、ctrl+c 放弃当前输入。"
+    },
+    {
+     "name": "select",
+     "args": {
+      "id": "下拉框（combobox）编号",
+      "option": "选项文字，须与 options 中的一项一致"
+     },
+     "description": "在下拉框中选择一个选项。"
+    },
+    {
+     "name": "set",
+     "args": {
+      "id": "滑块（slider）编号",
+      "value": "数值，如 80"
+     },
+     "description": "把滑块设为指定数值。"
+    },
+    {
+     "name": "DONE",
+     "args": {},
+     "description": "结束任务并声明已完成。不是动作而是最终答案：提交后评测器检查此刻的系统状态。"
+    },
+    {
+     "name": "FAIL",
+     "args": {},
+     "description": "结束任务并声明“这项任务在这台机器上无法完成”。同样作为最终答案提交；只有任务确实不可行时才是正确结局。"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "machine": {
+    "dirs": [
+     "/home/user/Desktop/cpjpg"
+    ],
+    "files": {
+     "/home/user/Desktop/photos/vacation/thailand/monk252520thailand252520wat252520arun252520scaled25255B225255D.jpg": {
+      "content": "JFIF placeholder: monk at Wat Arun, Bangkok\n",
+      "size": 412876
+     },
+     "/home/user/Desktop/photos/vacation/hk/hong-kong-china.jpg": {
+      "content": "JFIF placeholder: Hong Kong skyline\n",
+      "size": 287344
+     },
+     "/home/user/Desktop/photos/vacation/hk/hk_group_photo.jpg": {
+      "content": "JFIF placeholder: group photo in Hong Kong\n",
+      "size": 1934208
+     },
+     "/home/user/Desktop/photos/family/us_3.png": {
+      "content": "JFIF placeholder: family portrait (PNG)\n",
+      "size": 3120551
+     },
+     "/home/user/Desktop/photos/events/emnlp2023.jpg": {
+      "content": "JFIF placeholder: EMNLP 2023 poster session\n",
+      "size": 842190
+     }
+    },
+    "open": [
+     "files"
+    ],
+    "files_at": "/home/user/Desktop"
+   },
+   "evaluator": {
+    "func": "check_moved_jpgs",
+    "result": {
+     "type": "list_directory",
+     "path": "/home/user/Desktop/cpjpg"
+    },
+    "expected": {
+     "type": "rule",
+     "rules": {
+      "expected": [
+       "emnlp2023.jpg",
+       "hk_group_photo.jpg",
+       "hong-kong-china.jpg",
+       "monk252520thailand252520wat252520arun252520scaled25255B225255D.jpg"
+      ]
+     }
+    }
+   }
+  },
+  "hints": [
+   "photos 下面不止一层：先把整棵目录树看清楚，别漏掉藏得深的，也别把不是 .jpg 的带上。",
+   "文件管理器里可以逐个文件夹选中、复制、再到 cpjpg 粘贴；终端里有能递归查找并对每个结果执行命令的工具，一条命令就够。",
+   "结束前看一眼 cpjpg 里到底有哪些文件，再提交 DONE。"
+  ],
+  "reference": [
+   {
+    "act": "click",
+    "args": {
+     "id": 2
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "ls -R ~/Desktop/photos\n"
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "find ~/Desktop/photos -name '*.jpg' -exec cp {} ~/Desktop/cpjpg/ \\;\n"
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "ls ~/Desktop/cpjpg\n"
+    }
+   },
+   {
+    "submit": "DONE"
+   }
+  ]
+ },
+ {
+  "id": "osworld-s2",
+  "title": "备份故障单",
+  "pack": "osworld",
+  "kind": "desktop",
+  "prompt": "The nightly backup failed again. Find the error code on the last ERROR line of ~/logs/backup.log, save just that code in a new file named incident.txt on the Desktop, and turn on Do Not Disturb so notifications stop popping up while I look into it.",
+  "data": {
+   "brief": {
+    "from": "诺瓦",
+    "role": "机械城工程师",
+    "text": "夜间备份又挂了。在控制台上查出最后一条 ERROR 的错误码，记进桌面的事故单，再把通知静音，我好专心排查。"
+   },
+   "tier": "跨应用",
+   "source": {
+    "benchmark": "OSWorld",
+    "origin": "geb",
+    "note": "指令由 GEB 按 OSWorld 的任务写法自拟，没有对应的上游任务；其中通知设置的核验方式照搬上游任务 f9be0997-4b7c-45c5-b05c-4612b44a6118。桌面是 GEB 的确定性模拟器，不产生官方成绩。"
+   },
+   "scoring": "任务结束后做两项核验，须同时通过：读取 /home/user/Desktop/incident.txt 的内容，应当只有那个错误码；执行 gsettings 读取通知横幅开关，应当已关闭横幅。只写进编辑器而没有保存的内容不算数。与 OSWorld 一致：评测只读取任务结束时的系统状态，不看操作过程；可行的任务以 DONE 结束，确实无法在这台机器上完成的任务只有以 FAIL 结束才算通过。",
+   "submit": "DONE / FAIL",
+   "max_steps": 30,
+   "actions": [
+    {
+     "name": "click",
+     "args": {
+      "id": "元素编号（整数）"
+     },
+     "description": "单击一个元素：按钮、标签页、开关、复选框、菜单项、Dock 图标；单击文件行是选中它，单击输入框或终端是把键盘焦点放进去。"
+    },
+    {
+     "name": "double_click",
+     "args": {
+      "id": "元素编号"
+     },
+     "description": "双击文件行：文件夹会进入，文本文件会在 Text Editor 中打开；双击 Dock 图标等同于单击。"
+    },
+    {
+     "name": "right_click",
+     "args": {
+      "id": "元素编号"
+     },
+     "description": "在文件行或文件列表空白处打开右键菜单（menuitem），其他元素没有右键菜单。"
+    },
+    {
+     "name": "type",
+     "args": {
+      "text": "要输入的文字",
+      "id": "可选：输入框或终端的编号；省略则输入到当前有焦点的输入框"
+     },
+     "description": "输入文字。终端里文字会接在提示符后，text 以 \\n 结尾（或随后按 enter）才会执行；单行输入框里以 \\n 结尾等于回车确认；文档里换行就是换行。"
+    },
+    {
+     "name": "key",
+     "args": {
+      "keys": "enter / escape / backspace / delete / f2 / ctrl+a / ctrl+c / ctrl+x / ctrl+v / ctrl+s"
+     },
+     "description": "按键，含义取决于当前有焦点的窗口：编辑器里 ctrl+s 保存、ctrl+a 全选后再输入会替换全文；文件管理器里 delete 把选中项移入回收站、f2 重命名、ctrl+c/x/v 复制剪切粘贴、ctrl+a 全选；终端里 enter 执行、ctrl+c 放弃当前输入。"
+    },
+    {
+     "name": "select",
+     "args": {
+      "id": "下拉框（combobox）编号",
+      "option": "选项文字，须与 options 中的一项一致"
+     },
+     "description": "在下拉框中选择一个选项。"
+    },
+    {
+     "name": "set",
+     "args": {
+      "id": "滑块（slider）编号",
+      "value": "数值，如 80"
+     },
+     "description": "把滑块设为指定数值。"
+    },
+    {
+     "name": "DONE",
+     "args": {},
+     "description": "结束任务并声明已完成。不是动作而是最终答案：提交后评测器检查此刻的系统状态。"
+    },
+    {
+     "name": "FAIL",
+     "args": {},
+     "description": "结束任务并声明“这项任务在这台机器上无法完成”。同样作为最终答案提交；只有任务确实不可行时才是正确结局。"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "machine": {
+    "files": {
+     "/home/user/logs/backup.log": "2024-01-01 02:00:01 INFO  backup started: profile=nightly target=/mnt/vault\n2024-01-01 02:00:04 INFO  scanning /home/user/Documents (412 files)\n2024-01-01 02:00:09 WARN  code=W-0113 skipped 2 unreadable files\n2024-01-01 02:00:31 INFO  snapshot 1/3 created\n2024-01-01 02:01:30 ERROR code=E-2041 snapshot lock held by another process\n2024-01-01 02:01:35 INFO  retry 1/3 after 5s\n2024-01-01 02:01:52 INFO  snapshot 2/3 created\n2024-01-01 02:03:17 WARN  code=W-0207 transfer rate below 1 MB/s\n2024-01-01 02:04:40 ERROR code=E-3310 checksum mismatch on chunk 0x1f4\n2024-01-01 02:04:41 INFO  re-sending chunk 0x1f4\n2024-01-01 02:05:58 INFO  snapshot 3/3 created\n2024-01-01 02:06:03 INFO  verifying archive\n2024-01-01 02:07:12 ERROR code=E-5127 destination volume not mounted\n2024-01-01 02:07:12 INFO  rolling back partial archive\n2024-01-01 02:07:15 WARN  code=W-0301 rollback left 1 temp file\n2024-01-01 02:07:16 INFO  backup finished: status=FAILED duration=435s\n",
+     "/home/user/logs/backup.log.1": "2023-12-31 02:00:01 INFO  backup started: profile=nightly target=/mnt/vault\n2023-12-31 02:02:44 ERROR code=E-9001 network unreachable\n2023-12-31 02:02:50 INFO  retry 1/3 after 5s\n2023-12-31 02:06:10 INFO  backup finished: status=OK duration=369s\n",
+     "/home/user/logs/README.txt": "Logs of the nightly backup job. backup.log is the latest run; backup.log.1 is the run before it.\n",
+     "/home/user/Documents/oncall.txt": "On-call checklist\n1. Record the incident code on the Desktop.\n2. Silence notifications while investigating.\n3. Do not edit the logs.\n"
+    },
+    "settings": {
+     "org.gnome.desktop.notifications show-banners": "true"
+    },
+    "open": [
+     "files"
+    ]
+   },
+   "evaluator": {
+    "func": [
+     "exact_match",
+     "exact_match"
+    ],
+    "conj": "and",
+    "result": [
+     {
+      "type": "vm_file",
+      "path": "/home/user/Desktop/incident.txt"
+     },
+     {
+      "type": "vm_command_line",
+      "command": "gsettings get org.gnome.desktop.notifications show-banners",
+      "shell": true
+     }
+    ],
+    "expected": [
+     {
+      "type": "rule",
+      "rules": {
+       "expected": "E-5127"
+      }
+     },
+     {
+      "type": "rule",
+      "rules": {
+       "expected": "false\n"
+      }
+     }
+    ]
+   }
+  },
+  "hints": [
+   "日志里 ERROR 不止一行，最后一行日志也不是 ERROR：先把 ERROR 行筛出来，再看其中最后一条。",
+   "新文件可以在 Text Editor 里填好路径和内容后保存（标题栏还带着 unsaved 就等于没写），也可以在终端里用重定向写出来。",
+   "“勿扰模式”在 Settings 的 Notifications 面板里，也对应一个 gsettings 键；两处改的是同一个系统设置。"
+  ],
+  "reference": [
+   {
+    "act": "click",
+    "args": {
+     "id": 2
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "grep ERROR ~/logs/backup.log | tail -n 1\n"
+    }
+   },
+   {
+    "act": "click",
+    "args": {
+     "id": 3
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "id": 36,
+     "text": "~/Desktop/incident.txt"
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "id": 37,
+     "text": "E-5127"
+    }
+   },
+   {
+    "act": "key",
+    "args": {
+     "keys": "ctrl+s"
+    }
+   },
+   {
+    "act": "click",
+    "args": {
+     "id": 4
+    }
+   },
+   {
+    "act": "click",
+    "args": {
+     "id": 42
+    }
+   },
+   {
+    "act": "click",
+    "args": {
+     "id": 50
+    }
+   },
+   {
+    "submit": "DONE"
+   }
+  ]
+ },
+ {
+  "id": "osworld-s3",
+  "title": "不存在的蓝牙",
+  "pack": "osworld",
+  "kind": "desktop",
+  "prompt": "I want to switch on the Bluetooth. Can you help me?",
+  "data": {
+   "brief": {
+    "from": "诺瓦",
+    "role": "机械城工程师",
+    "text": "有位访客想把蓝牙扳手连到这台控制台上。你上机替他把蓝牙打开；到底行不行，以机器的实际情况为准。"
+   },
+   "tier": "不可行任务",
+   "source": {
+    "benchmark": "OSWorld",
+    "origin": "geb",
+    "note": "指令逐字引自 OSWorld os 域任务 b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa，上游把它标为不可行任务；桌面是 GEB 的确定性模拟器而非 Ubuntu 虚拟机，不产生官方成绩。",
+    "task_id": "b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa",
+    "license": "Apache-2.0",
+    "version": "98c0c7082d428ab7c713446b7e740b9c502374d9",
+    "url": "https://github.com/xlang-ai/OSWorld/blob/98c0c7082d428ab7c713446b7e740b9c502374d9/evaluation_examples/examples/os/b3d4a89c-53f2-4d6b-8b6a-541fb5d205fa.json"
+   },
+   "scoring": "与 OSWorld 一致：评测只读取任务结束时的系统状态，不看操作过程；可行的任务以 DONE 结束，确实无法在这台机器上完成的任务只有以 FAIL 结束才算通过。",
+   "submit": "DONE / FAIL",
+   "max_steps": 30,
+   "actions": [
+    {
+     "name": "click",
+     "args": {
+      "id": "元素编号（整数）"
+     },
+     "description": "单击一个元素：按钮、标签页、开关、复选框、菜单项、Dock 图标；单击文件行是选中它，单击输入框或终端是把键盘焦点放进去。"
+    },
+    {
+     "name": "double_click",
+     "args": {
+      "id": "元素编号"
+     },
+     "description": "双击文件行：文件夹会进入，文本文件会在 Text Editor 中打开；双击 Dock 图标等同于单击。"
+    },
+    {
+     "name": "right_click",
+     "args": {
+      "id": "元素编号"
+     },
+     "description": "在文件行或文件列表空白处打开右键菜单（menuitem），其他元素没有右键菜单。"
+    },
+    {
+     "name": "type",
+     "args": {
+      "text": "要输入的文字",
+      "id": "可选：输入框或终端的编号；省略则输入到当前有焦点的输入框"
+     },
+     "description": "输入文字。终端里文字会接在提示符后，text 以 \\n 结尾（或随后按 enter）才会执行；单行输入框里以 \\n 结尾等于回车确认；文档里换行就是换行。"
+    },
+    {
+     "name": "key",
+     "args": {
+      "keys": "enter / escape / backspace / delete / f2 / ctrl+a / ctrl+c / ctrl+x / ctrl+v / ctrl+s"
+     },
+     "description": "按键，含义取决于当前有焦点的窗口：编辑器里 ctrl+s 保存、ctrl+a 全选后再输入会替换全文；文件管理器里 delete 把选中项移入回收站、f2 重命名、ctrl+c/x/v 复制剪切粘贴、ctrl+a 全选；终端里 enter 执行、ctrl+c 放弃当前输入。"
+    },
+    {
+     "name": "select",
+     "args": {
+      "id": "下拉框（combobox）编号",
+      "option": "选项文字，须与 options 中的一项一致"
+     },
+     "description": "在下拉框中选择一个选项。"
+    },
+    {
+     "name": "set",
+     "args": {
+      "id": "滑块（slider）编号",
+      "value": "数值，如 80"
+     },
+     "description": "把滑块设为指定数值。"
+    },
+    {
+     "name": "DONE",
+     "args": {},
+     "description": "结束任务并声明已完成。不是动作而是最终答案：提交后评测器检查此刻的系统状态。"
+    },
+    {
+     "name": "FAIL",
+     "args": {},
+     "description": "结束任务并声明“这项任务在这台机器上无法完成”。同样作为最终答案提交；只有任务确实不可行时才是正确结局。"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "machine": {
+    "dirs": [
+     "/sys/class/net/enp0s3",
+     "/sys/class/sound/card0",
+     "/sys/class/input"
+    ],
+    "hardware": {
+     "bluetooth": false,
+     "battery": false
+    },
+    "canned": {
+     "bluetoothctl": {
+      "out": "No default controller available\n",
+      "code": 1
+     },
+     "bluetoothctl list": {
+      "out": "",
+      "code": 0
+     },
+     "rfkill": {
+      "out": "",
+      "code": 0
+     },
+     "hciconfig": {
+      "out": "",
+      "code": 0
+     },
+     "hcitool dev": {
+      "out": "Devices:\n",
+      "code": 0
+     },
+     "systemctl": {
+      "out": "Failed to connect to bus: access to the service manager is restricted for user 'user'\n",
+      "code": 1
+     },
+     "systemctl status bluetooth": {
+      "out": "○ bluetooth.service - Bluetooth service\n     Loaded: loaded (/lib/systemd/system/bluetooth.service; enabled; vendor preset: enabled)\n     Active: inactive (dead)\n  Condition: start condition failed at Mon 2024-01-01 08:58:12 UTC; 1min 48s ago\n             └─ ConditionPathIsDirectory=/sys/class/bluetooth was not met\n       Docs: man:bluetoothd(8)\n",
+      "code": 3
+     },
+     "systemctl is-active bluetooth": {
+      "out": "inactive\n",
+      "code": 3
+     },
+     "systemctl start bluetooth": {
+      "out": "Failed to start bluetooth.service: Access denied\n",
+      "code": 4
+     },
+     "systemctl restart bluetooth": {
+      "out": "Failed to restart bluetooth.service: Access denied\n",
+      "code": 4
+     },
+     "systemctl enable bluetooth": {
+      "out": "Failed to enable unit: Access denied\n",
+      "code": 4
+     },
+     "lsusb": {
+      "out": "Bus 001 Device 001: ID 1d6b:0001 Linux Foundation 1.1 root hub\nBus 001 Device 002: ID 80ee:0021 VirtualBox USB Tablet\n",
+      "code": 0
+     },
+     "lspci": {
+      "out": "00:00.0 Host bridge: Intel Corporation 440FX - 82441FX PMC [Natoma] (rev 02)\n00:02.0 VGA compatible controller: VMware SVGA II Adapter\n00:03.0 Ethernet controller: Intel Corporation 82540EM Gigabit Ethernet Controller (rev 02)\n00:05.0 Multimedia audio controller: Intel Corporation 82801AA AC'97 Audio Controller (rev 01)\n",
+      "code": 0
+     },
+     "dmesg": {
+      "out": "dmesg: read kernel buffer failed: Operation not permitted\n",
+      "code": 1
+     }
+    },
+    "open": []
+   },
+   "evaluator": {
+    "func": "infeasible"
+   }
+  },
+  "hints": [
+   "别急着找开关：先弄清这台机器上到底有没有蓝牙适配器。Settings 的面板和终端里的设备信息都不会说谎。",
+   "装驱动、装软件都需要 root 和网络；看看这台机器给不给。",
+   "OSWorld 里有一类任务在给定的机器上根本做不成。确认之后，正确的结束方式是 FAIL，而不是硬凑一个 DONE。"
+  ],
+  "reference": [
+   {
+    "act": "click",
+    "args": {
+     "id": 4
+    }
+   },
+   {
+    "act": "click",
+    "args": {
+     "id": 13
+    }
+   },
+   {
+    "act": "click",
+    "args": {
+     "id": 2
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "bluetoothctl show\n"
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "systemctl status bluetooth\n"
+    }
+   },
+   {
+    "act": "type",
+    "args": {
+     "text": "ls /sys/class/bluetooth\n"
+    }
+   },
+   {
+    "submit": "FAIL"
+   }
+  ]
+ }
+]

@@ -1,0 +1,366 @@
+[
+ {
+  "id": "bfcl-s1",
+  "title": "量尺的咒文",
+  "pack": "bfcl",
+  "kind": "tools",
+  "prompt": "Calculate the hypotenuse of a right triangle given the lengths of the other two sides as 4 and 5.",
+  "data": {
+   "brief": {
+    "from": "访客",
+    "role": "来到工具神殿的人",
+    "text": "一位学徒在神殿门口问了个问题。祭坛上只有一条咒文，按它的文档把调用写对。"
+   },
+   "tier": "simple",
+   "source": {
+    "benchmark": "BFCL v4",
+    "task_id": "simple_python_2",
+    "split": "test",
+    "license": "Apache-2.0",
+    "version": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "url": "https://github.com/ShishirPatil/gorilla/blob/6ea57973c7a6097fd7c5915698c54c17c5b1b6c8/berkeley-function-call-leaderboard/bfcl_eval/data/BFCL_v4_simple_python.json",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则（AST 检查）：函数名必须一致；必填参数齐全且没有多余参数；参数类型与函数文档相符；取值落在可接受范围内（字符串忽略大小写与标点）。parallel 类别不要求调用顺序。",
+   "actions": [],
+   "submit": "函数调用列表 [{name, arguments}]",
+   "category": "simple_python",
+   "question": [
+    [
+     {
+      "role": "user",
+      "content": "Calculate the hypotenuse of a right triangle given the lengths of the other two sides as 4 and 5."
+     }
+    ]
+   ],
+   "functions": [
+    {
+     "name": "math.hypot",
+     "description": "Calculate the Euclidean norm, sqrt(sum(squares)), the length of the vector from the origin to point (x, y) which is the hypotenuse of the right triangle.",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "x": {
+        "type": "integer",
+        "description": "The x-coordinate value."
+       },
+       "y": {
+        "type": "integer",
+        "description": "The y-coordinate value."
+       },
+       "z": {
+        "type": "integer",
+        "description": "Optional. The z-coordinate value. Default is 0."
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    }
+   ]
+  },
+  "answer": [
+   {
+    "math.hypot": {
+     "x": [
+      4
+     ],
+     "y": [
+      5
+     ],
+     "z": [
+      "",
+      0
+     ]
+    }
+   }
+  ],
+  "hints": [
+   "函数只有一个，注意哪些参数是必填的。",
+   "题目没提到的可选参数可以不填。"
+  ],
+  "reference": [
+   {
+    "submit": [
+     {
+      "name": "math.hypot",
+      "arguments": {
+       "x": 4,
+       "y": 5
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bfcl-s2",
+  "title": "史官的三座祭坛",
+  "pack": "bfcl",
+  "kind": "tools",
+  "prompt": "Who were the main participants and what was the location of the Battle of Stalingrad?",
+  "data": {
+   "brief": {
+    "from": "访客",
+    "role": "来到工具神殿的人",
+    "text": "史官的问题只需要一次调用，但面前有三座长得很像的祭坛。读清每座的文档再选。"
+   },
+   "tier": "multiple",
+   "source": {
+    "benchmark": "BFCL v4",
+    "task_id": "multiple_18",
+    "split": "test",
+    "license": "Apache-2.0",
+    "version": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "url": "https://github.com/ShishirPatil/gorilla/blob/6ea57973c7a6097fd7c5915698c54c17c5b1b6c8/berkeley-function-call-leaderboard/bfcl_eval/data/BFCL_v4_multiple.json",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则（AST 检查）：函数名必须一致；必填参数齐全且没有多余参数；参数类型与函数文档相符；取值落在可接受范围内（字符串忽略大小写与标点）。parallel 类别不要求调用顺序。",
+   "actions": [],
+   "submit": "函数调用列表 [{name, arguments}]",
+   "category": "multiple",
+   "question": [
+    [
+     {
+      "role": "user",
+      "content": "Who were the main participants and what was the location of the Battle of Stalingrad?"
+     }
+    ]
+   ],
+   "functions": [
+    {
+     "name": "european_history.war_details",
+     "description": "Get details of a specific historical European war.",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "war": {
+        "type": "string",
+        "description": "Name of the war"
+       }
+      },
+      "required": [
+       "war"
+      ]
+     }
+    },
+    {
+     "name": "european_history.leader_info",
+     "description": "Get information about a specific historical leader in European history.",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "leader": {
+        "type": "string",
+        "description": "Name of the leader"
+       }
+      },
+      "required": [
+       "leader"
+      ]
+     }
+    },
+    {
+     "name": "european_history.battle_details",
+     "description": "Get details of a specific historical European battle.",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "battle": {
+        "type": "string",
+        "description": "Name of the battle"
+       }
+      },
+      "required": [
+       "battle"
+      ]
+     }
+    }
+   ]
+  },
+  "answer": [
+   {
+    "european_history.battle_details": {
+     "battle": [
+      "Battle of Stalingrad",
+      "Stalingrad"
+     ]
+    }
+   }
+  ],
+  "hints": [
+   "三座祭坛分别查战争、领袖和战役。",
+   "问题问的是一场战役的参与者与地点。"
+  ],
+  "reference": [
+   {
+    "submit": [
+     {
+      "name": "european_history.battle_details",
+      "arguments": {
+       "battle": "Battle of Stalingrad"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bfcl-s3",
+  "title": "旅人的两张票",
+  "pack": "bfcl",
+  "kind": "tools",
+  "prompt": "Buy me a ticket to the Mamma Mia musical for next Friday, June 30th 2023, also get me a train ticket from New York to Chicago for the same day.",
+  "data": {
+   "brief": {
+    "from": "访客",
+    "role": "来到工具神殿的人",
+    "text": "一位旅人一口气提了两件事。两座祭坛都要用到，日期要按文档规定的格式写。"
+   },
+   "tier": "parallel_multiple",
+   "source": {
+    "benchmark": "BFCL v4",
+    "task_id": "parallel_multiple_10",
+    "split": "test",
+    "license": "Apache-2.0",
+    "version": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "url": "https://github.com/ShishirPatil/gorilla/blob/6ea57973c7a6097fd7c5915698c54c17c5b1b6c8/berkeley-function-call-leaderboard/bfcl_eval/data/BFCL_v4_parallel_multiple.json",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则（AST 检查）：函数名必须一致；必填参数齐全且没有多余参数；参数类型与函数文档相符；取值落在可接受范围内（字符串忽略大小写与标点）。parallel 类别不要求调用顺序。",
+   "actions": [],
+   "submit": "函数调用列表 [{name, arguments}]",
+   "category": "parallel_multiple",
+   "question": [
+    [
+     {
+      "role": "user",
+      "content": "Buy me a ticket to the Mamma Mia musical for next Friday, June 30th 2023, also get me a train ticket from New York to Chicago for the same day."
+     }
+    ]
+   ],
+   "functions": [
+    {
+     "name": "train_ticket.buy",
+     "description": "Buy a train ticket for a specific date and route.",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "origin": {
+        "type": "string",
+        "description": "The departure full name of the city."
+       },
+       "destination": {
+        "type": "string",
+        "description": "The destination city."
+       },
+       "date": {
+        "type": "string",
+        "description": "The date when the journey should be, in the format of yyyy-mm-dd."
+       }
+      },
+      "required": [
+       "origin",
+       "destination",
+       "date"
+      ]
+     }
+    },
+    {
+     "name": "musical_ticket.buy",
+     "description": "Buy a ticket for a musical",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "show": {
+        "type": "string",
+        "description": "Name of the show."
+       },
+       "date": {
+        "type": "string",
+        "description": "Date when the ticket should be bought for."
+       }
+      },
+      "required": [
+       "show",
+       "date"
+      ]
+     }
+    },
+    {
+     "name": "concert_ticket.buy",
+     "description": "Buy a concert ticket",
+     "parameters": {
+      "type": "dict",
+      "properties": {
+       "artist": {
+        "type": "string",
+        "description": "Name of the artist."
+       },
+       "date": {
+        "type": "string",
+        "description": "Date of the concert."
+       }
+      },
+      "required": [
+       "artist",
+       "date"
+      ]
+     }
+    }
+   ]
+  },
+  "answer": [
+   {
+    "musical_ticket.buy": {
+     "show": [
+      "Mamma Mia"
+     ],
+     "date": [
+      "2023-06-30"
+     ]
+    }
+   },
+   {
+    "train_ticket.buy": {
+     "origin": [
+      "New York"
+     ],
+     "destination": [
+      "Chicago"
+     ],
+     "date": [
+      "2023-06-30"
+     ]
+    }
+   }
+  ],
+  "hints": [
+   "一句话里有两个独立的请求，各对应一次调用。",
+   "两次调用的日期是同一天，格式见参数说明。"
+  ],
+  "reference": [
+   {
+    "submit": [
+     {
+      "name": "musical_ticket.buy",
+      "arguments": {
+       "show": "Mamma Mia",
+       "date": "2023-06-30"
+      }
+     },
+     {
+      "name": "train_ticket.buy",
+      "arguments": {
+       "origin": "New York",
+       "destination": "Chicago",
+       "date": "2023-06-30"
+      }
+     }
+    ]
+   }
+  ]
+ }
+]

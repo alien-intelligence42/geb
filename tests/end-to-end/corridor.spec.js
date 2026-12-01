@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { expectLiveWorld, lookAtWorld } from './world-helpers.js';
 
 const auth=s=>({Authorization:`Bearer ${s.token}`});
 const base=s=>`/api/v1/arc3/journeys/${s.id}`;
@@ -49,13 +50,45 @@ test('A player walks, solves a seal, enters native ARC and returns to the same i
  await expect(page.locator('#corridor-position')).toHaveText(pos);await expect(page.locator('[data-corridor-target="gate-0"]')).toBeEnabled();
  const health=await (await request.get('/api/v1/health')).json();
  if(health.arc3_ready){
-  await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-board')).toBeVisible();await expect(page.locator('[data-arc-game]')).toHaveCount(0);
+  // Use the visible route control to approach the actual gate; the seal's
+  // nearest approach tile may change with the authoritative map layout.
+  await page.locator('[data-corridor-target="gate-0"]').click();
+  await expect(page.locator('#arc-action-count')).toHaveText('0 / 500');
+  await page.locator('#arc-close').click();await expect(page.locator('#corridor-map')).toBeVisible();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')));
+  const state=await (await request.get(base(saved),{headers:auth(saved)})).json();
+  const gate=state.corridor.entities.find(entity=>entity.id==='gate-0');
+  await lookAtWorld(page.locator('#corridor-map'),gate.position.x,gate.position.y,.6);
+  await page.locator('.corridor-shell').getByRole('button',{name:'进入第一人称',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>document.pointerLockElement?.id)).toBe('corridor-map');
+  await expect(page.locator('.corridor-shell').getByRole('button',{name:'进入第一人称',exact:true})).toHaveText('Esc 释放鼠标');
+  await page.keyboard.press('e');await expect(page.locator('#arc-board')).toBeVisible();await expect(page.locator('[data-arc-game]')).toHaveCount(0);
+  await expect(page.locator('#arc-action-count')).toHaveText('0 / 500');
+  await expect(page.locator('.corridor-map-panel')).toHaveAttribute('inert','');
+  await expect.poll(()=>page.evaluate(()=>document.pointerLockElement)).toBeNull();
+  await expect(page.getByRole('heading',{name:'PAUSED',exact:true})).toBeHidden();
   await page.locator('#arc-board').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
   await page.locator('#arc-close').click();await expect(page.locator('#corridor-map')).toBeVisible();await expect(page.locator('#corridor-score')).toContainText('0 / 3');
   await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
   await page.locator('#arc-close').click();
  }
  await page.locator('#corridor-close').click();await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
+});
+
+test('The 3D lake can reopen repeatedly without losing movement, saved position or camera controls',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')).id);
+ for(const x of [3,2]){
+  const canvas=page.locator('#corridor-map');await expectLiveWorld(canvas);
+  await expect(page.locator('.corridor-shell').getByRole('button',{name:'重置朝向',exact:true})).toHaveCount(1);
+  await canvas.focus();await page.keyboard.press(x===3?'d':'a');await expect(page.locator('#corridor-position')).toHaveText(`${x} : 9`);
+  await page.locator('#corridor-close').click();await expect(page.locator('#corridor-map')).toHaveCount(0);
+  await page.locator('[data-open-corridor]').click();
+  await expect(page.locator('#corridor-position')).toHaveText(`${x} : 9`);
+ }
+ await expectLiveWorld(page.locator('#corridor-map'));
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')).id)).toBe(saved);
+ expect(errors).toEqual([]);
 });
 
 test('390px touch play preserves the seal draft across refresh and has no horizontal overflow',async({page})=>{

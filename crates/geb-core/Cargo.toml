@@ -13,3 +13,5 @@ thiserror.workspace = true
 
 [dev-dependencies]
 geb-agent.workspace = true
+geb-runner.workspace = true
+tokio.workspace = true

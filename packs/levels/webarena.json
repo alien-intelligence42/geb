@@ -1,0 +1,638 @@
+[
+ {
+  "id": "webarena-s1",
+  "title": "年度畅销榜",
+  "pack": "webarena",
+  "kind": "web",
+  "prompt": "What is the top-1 best-selling product in 2022?",
+  "data": {
+   "brief": {
+    "from": "柯拉",
+    "role": "市集账房",
+    "text": "商会年会要给 2022 年卖得最好的那件货颁一块牌子，牌子上的名字得刻对。后台里有账，你替我查一查。"
+   },
+   "tier": "信息查询",
+   "source": {
+    "benchmark": "WebArena",
+    "origin": "geb",
+    "note": "任务格式与评测器同 WebArena；站点与数据为 GEB 原创模拟"
+   },
+   "scoring": "string_match（exact_match）：最终答案去掉首尾空白和引号、忽略大小写后，必须与参考商品名完全一致。只提交商品名，不要附带解释。",
+   "submit": "stop [answer]",
+   "sites": [
+    "shopping_admin"
+   ],
+   "start_url": "http://bazaar.geb/admin/dashboard",
+   "max_steps": 30,
+   "actions": [
+    {
+     "name": "click",
+     "args": {
+      "id": "元素编号（方括号里的数字）"
+     },
+     "description": "点击元素：链接会跳转，按钮提交表单或执行操作，复选框切换勾选，可排序的表头切换排序"
+    },
+    {
+     "name": "type",
+     "args": {
+      "id": "文本框编号",
+      "text": "要输入的文本",
+      "press_enter": "可选，true 表示输入后按回车提交所在表单"
+     },
+     "description": "把文本框的内容替换为给定文本；改动在提交或保存前只是草稿"
+    },
+    {
+     "name": "select",
+     "args": {
+      "id": "下拉框编号",
+      "option": "选项文字"
+     },
+     "description": "在下拉框（combobox）里选定一个选项"
+    },
+    {
+     "name": "goto",
+     "args": {
+      "url": "http://bazaar.geb/admin/…"
+     },
+     "description": "直接打开一个站内地址；站外网址不可达"
+    },
+    {
+     "name": "go_back",
+     "args": {},
+     "description": "后退到上一个页面"
+    },
+    {
+     "name": "go_forward",
+     "args": {},
+     "description": "前进到后退之前的页面"
+    },
+    {
+     "name": "stop",
+     "args": {
+      "answer": "最终答案文本"
+     },
+     "description": "结束任务并提交最终答案；不需要文字答案的任务提交空字符串，认为任务无法完成时提交 N/A"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "site": {
+    "products": [
+     {"id":1,"name":"Ridgeline 2P Tent","sku":"TNT-RDG-2P","price":289.0,"qty":18,"status":"enabled"},
+     {"id":2,"name":"Summit Down Sleeping Bag","sku":"SLP-SMT-DN","price":219.0,"qty":25,"status":"enabled"},
+     {"id":3,"name":"Kestrel Camp Stove","sku":"STV-KST-01","price":64.5,"qty":40,"status":"enabled"},
+     {"id":4,"name":"Trailhead 45L Backpack","sku":"PCK-TRL-45","price":149.0,"qty":31,"status":"enabled"},
+     {"id":5,"name":"Aurora LED Headlamp","sku":"LMP-AUR-01","price":34.95,"qty":120,"status":"enabled"},
+     {"id":6,"name":"Glacier Insulated Bottle 1L","sku":"BTL-GLC-1L","price":27.0,"qty":200,"status":"enabled"},
+     {"id":7,"name":"Cairn Trekking Poles","sku":"POL-CRN-PR","price":79.0,"qty":46,"status":"enabled"},
+     {"id":8,"name":"Basecamp Water Filter","sku":"FLT-BSC-01","price":45.0,"qty":58,"status":"enabled"},
+     {"id":9,"name":"Switchback Rain Jacket","sku":"JKT-SWB-RN","price":129.0,"qty":22,"status":"enabled"},
+     {"id":10,"name":"Ember Fire Starter Kit","sku":"KIT-EMB-FS","price":14.5,"qty":310,"status":"enabled"},
+     {"id":11,"name":"Drift Inflatable Sleeping Pad","sku":"PAD-DRF-IN","price":89.0,"qty":0,"status":"disabled"},
+     {"id":12,"name":"Polaris Field Compass","sku":"CMP-PLR-01","price":22.0,"qty":75,"status":"enabled"},
+     {"id":13,"name":"Trailhead 65L Backpack","sku":"PCK-TRL-65","price":199.0,"qty":14,"status":"enabled"}
+    ],
+    "customers": [
+     {"id":1,"name":"Mara Okafor","email":"mara.okafor@example.com","phone":"(415) 555-0142","group":"General","since":"2021-03-12","city":"Oakland, CA"},
+     {"id":2,"name":"Jonas Lindqvist","email":"jonas.lindqvist@example.org","phone":"(206) 555-0117","group":"General","since":"2021-05-02","city":"Seattle, WA"},
+     {"id":3,"name":"Priya Raman","email":"priya.raman@example.com","phone":"(512) 555-0163","group":"Wholesale","since":"2021-06-19","city":"Austin, TX"},
+     {"id":4,"name":"Tobias Achterberg","email":"t.achterberg@example.net","phone":"(303) 555-0189","group":"General","since":"2021-08-07","city":"Boulder, CO"},
+     {"id":5,"name":"Elena Vasquez","email":"elena.vasquez@example.com","phone":"(602) 555-0124","group":"Retailer","since":"2021-09-23","city":"Flagstaff, AZ"},
+     {"id":6,"name":"Samir Haddad","email":"samir.haddad@example.org","phone":"(718) 555-0176","group":"General","since":"2021-10-30","city":"Brooklyn, NY"},
+     {"id":7,"name":"Ingrid Solheim","email":"ingrid.solheim@example.net","phone":"(907) 555-0105","group":"VIP","since":"2021-11-14","city":"Anchorage, AK"},
+     {"id":8,"name":"Kwame Mensah","email":"kwame.mensah@example.com","phone":"(404) 555-0158","group":"General","since":"2021-12-01","city":"Atlanta, GA"},
+     {"id":9,"name":"Lucia Ferreira","email":"lucia.ferreira@example.org","phone":"(305) 555-0131","group":"Wholesale","since":"2022-01-05","city":"Miami, FL"},
+     {"id":10,"name":"Hiroshi Tanaka","email":"hiroshi.tanaka@example.net","phone":"(808) 555-0194","group":"General","since":"2022-02-11","city":"Hilo, HI"}
+    ],
+    "orders": [
+     {"id":"000000101","customer":1,"date":"2022-01-08","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":119.0},
+     {"id":"000000102","customer":3,"date":"2022-01-21","status":"complete","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"SLP-SMT-DN","qty":1,"price":219.0}],"total":508.0},
+     {"id":"000000103","customer":5,"date":"2022-02-02","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":123.9},
+     {"id":"000000104","customer":2,"date":"2022-02-19","status":"canceled","items":[{"sku":"KIT-EMB-FS","qty":6,"price":14.5},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":118.0},
+     {"id":"000000105","customer":7,"date":"2022-03-05","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":4,"price":27.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":187.0},
+     {"id":"000000106","customer":4,"date":"2022-03-22","status":"complete","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"KIT-EMB-FS","qty":3,"price":14.5}],"total":192.5},
+     {"id":"000000107","customer":9,"date":"2022-04-09","status":"complete","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":169.35},
+     {"id":"000000108","customer":6,"date":"2022-04-27","status":"complete","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"BTL-GLC-1L","qty":2,"price":27.0}],"total":183.0},
+     {"id":"000000109","customer":8,"date":"2022-05-14","status":"canceled","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0}],"total":219.0},
+     {"id":"000000110","customer":10,"date":"2022-05-30","status":"complete","items":[{"sku":"KIT-EMB-FS","qty":4,"price":14.5},{"sku":"CMP-PLR-01","qty":2,"price":22.0}],"total":111.0},
+     {"id":"000000111","customer":1,"date":"2022-06-11","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"FLT-BSC-01","qty":2,"price":45.0}],"total":171.0},
+     {"id":"000000112","customer":3,"date":"2022-06-28","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"PCK-TRL-65","qty":1,"price":199.0}],"total":268.9},
+     {"id":"000000113","customer":5,"date":"2022-07-16","status":"complete","items":[{"sku":"POL-CRN-PR","qty":2,"price":79.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":222.5},
+     {"id":"000000114","customer":2,"date":"2022-08-03","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":2,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":92.0},
+     {"id":"000000115","customer":7,"date":"2022-08-20","status":"canceled","items":[{"sku":"LMP-AUR-01","qty":8,"price":34.95}],"total":279.6},
+     {"id":"000000116","customer":4,"date":"2022-09-07","status":"complete","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"LMP-AUR-01","qty":2,"price":34.95}],"total":358.9},
+     {"id":"000000117","customer":9,"date":"2022-09-25","status":"complete","items":[{"sku":"FLT-BSC-01","qty":2,"price":45.0},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":121.0},
+     {"id":"000000118","customer":6,"date":"2022-10-13","status":"complete","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"JKT-SWB-RN","qty":1,"price":129.0}],"total":348.0},
+     {"id":"000000119","customer":8,"date":"2022-11-01","status":"complete","items":[{"sku":"STV-KST-01","qty":2,"price":64.5},{"sku":"PCK-TRL-45","qty":1,"price":149.0}],"total":278.0},
+     {"id":"000000120","customer":10,"date":"2022-11-24","status":"canceled","items":[{"sku":"KIT-EMB-FS","qty":5,"price":14.5}],"total":81.5},
+     {"id":"000000121","customer":1,"date":"2022-12-15","status":"complete","items":[{"sku":"PCK-TRL-65","qty":1,"price":199.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":278.0},
+     {"id":"000000122","customer":3,"date":"2023-01-10","status":"complete","items":[{"sku":"LMP-AUR-01","qty":4,"price":34.95},{"sku":"BTL-GLC-1L","qty":1,"price":27.0}],"total":166.8},
+     {"id":"000000123","customer":5,"date":"2023-01-29","status":"complete","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":248.0},
+     {"id":"000000124","customer":2,"date":"2023-02-17","status":"complete","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":183.85},
+     {"id":"000000125","customer":7,"date":"2023-03-08","status":"complete","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"CMP-PLR-01","qty":2,"price":22.0}],"total":193.0},
+     {"id":"000000126","customer":9,"date":"2023-03-27","status":"canceled","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":353.5},
+     {"id":"000000127","customer":4,"date":"2023-04-15","status":"complete","items":[{"sku":"LMP-AUR-01","qty":5,"price":34.95},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":219.75},
+     {"id":"000000128","customer":6,"date":"2023-05-04","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":2,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":92.0},
+     {"id":"000000129","customer":8,"date":"2023-05-23","status":"complete","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"LMP-AUR-01","qty":2,"price":34.95}],"total":198.9},
+     {"id":"000000130","customer":10,"date":"2023-06-11","status":"complete","items":[{"sku":"PCK-TRL-65","qty":1,"price":199.0},{"sku":"BTL-GLC-1L","qty":2,"price":27.0}],"total":253.0},
+     {"id":"000000131","customer":1,"date":"2023-07-02","status":"complete","items":[{"sku":"STV-KST-01","qty":1,"price":64.5},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":102.5},
+     {"id":"000000132","customer":3,"date":"2023-07-21","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"TNT-RDG-2P","qty":1,"price":289.0}],"total":358.9},
+     {"id":"000000133","customer":6,"date":"2023-08-09","status":"canceled","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"LMP-AUR-01","qty":1,"price":34.95}],"total":183.95},
+     {"id":"000000134","customer":5,"date":"2023-08-28","status":"complete","items":[{"sku":"POL-CRN-PR","qty":2,"price":79.0},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":203.0},
+     {"id":"000000135","customer":2,"date":"2023-09-16","status":"processing","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"BTL-GLC-1L","qty":1,"price":27.0}],"total":246.0},
+     {"id":"000000136","customer":7,"date":"2023-10-05","status":"processing","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95}],"total":113.85},
+     {"id":"000000137","customer":9,"date":"2023-10-19","status":"pending","items":[{"sku":"KIT-EMB-FS","qty":4,"price":14.5},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":89.0},
+     {"id":"000000138","customer":4,"date":"2023-11-02","status":"processing","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":193.5},
+     {"id":"000000139","customer":8,"date":"2023-11-13","status":"pending","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"PCK-TRL-45","qty":1,"price":149.0}],"total":230.0},
+     {"id":"000000140","customer":10,"date":"2023-11-20","status":"pending","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":368.0}
+    ],
+    "reviews": [
+     {"id":1,"product":1,"nickname":"trailmix_tom","rating":5,"title":"Bombproof in a storm","text":"Held through a night of 40 mph gusts above treeline. Seams stayed dry.","status":"approved","date":"2022-02-14"},
+     {"id":2,"product":6,"nickname":"Mara O.","rating":5,"title":"Ice for two days","text":"Still had ice left after a two-day desert loop.","status":"approved","date":"2022-03-30"},
+     {"id":3,"product":5,"nickname":"nightowl","rating":4,"title":"Bright, but eats batteries","text":"Great beam. The high setting drains the cells in about four hours.","status":"approved","date":"2022-04-18"},
+     {"id":4,"product":3,"nickname":"Jonas","rating":2,"title":"Igniter died after a month","text":"The igniter stopped sparking on the fourth trip. Still works with a lighter.","status":"approved","date":"2022-06-02"},
+     {"id":5,"product":10,"nickname":"campfire_kate","rating":5,"title":"Lights wet wood","text":"Got a fire going after a full day of rain. Worth carrying.","status":"approved","date":"2022-07-09"},
+     {"id":6,"product":4,"nickname":"ridge_runner","rating":4,"title":"Comfortable under load","text":"Carried 30 lb for three days without sore shoulders.","status":"approved","date":"2022-08-25"},
+     {"id":7,"product":9,"nickname":"Priya","rating":3,"title":"Runs small","text":"Order a size up if you plan to layer underneath.","status":"approved","date":"2022-10-20"},
+     {"id":8,"product":2,"nickname":"frostbite_fred","rating":1,"title":"Not a zero-degree bag","text":"Shivered all night at 15F. The temperature rating is optimistic.","status":"not approved","date":"2022-11-11"},
+     {"id":9,"product":8,"nickname":"Elena V.","rating":5,"title":"Fast flow","text":"Filters a liter in under a minute, even from silty creeks.","status":"approved","date":"2023-01-22"},
+     {"id":10,"product":7,"nickname":"polecat","rating":4,"title":"Solid locks","text":"No slipping on a long scree descent.","status":"approved","date":"2023-05-06"},
+     {"id":11,"product":12,"nickname":"Hiroshi","rating":3,"title":"Needle sticks sometimes","text":"Needs a tap to settle. Fine as a backup.","status":"not approved","date":"2023-06-17"},
+     {"id":12,"product":3,"nickname":"summit_sam","rating":1,"title":"Fuel line leaks","text":"Smelled gas at the valve on first use. Sent it back.","status":"pending","date":"2023-08-30"},
+     {"id":13,"product":5,"nickname":"Kwame","rating":5,"title":"Best headlamp I have owned","text":"Light, bright, and the red mode is perfect in camp.","status":"pending","date":"2023-09-12"},
+     {"id":14,"product":3,"nickname":"Ingrid S.","rating":2,"title":"Wobbly pot supports","text":"A full pot tips easily on uneven ground.","status":"pending","date":"2023-10-03"},
+     {"id":15,"product":13,"nickname":"longhaul_lucia","rating":5,"title":"Swallows a week of gear","text":"Packed for seven days with room to spare.","status":"pending","date":"2023-10-21"}
+    ],
+    "search_terms": [
+     {"query":"headlamp","results":1,"hits":64},
+     {"query":"tent","results":1,"hits":57},
+     {"query":"sleeping bag","results":1,"hits":41},
+     {"query":"backpack","results":2,"hits":38},
+     {"query":"stove","results":1,"hits":29},
+     {"query":"water filter","results":1,"hits":22},
+     {"query":"bear canister","results":0,"hits":17},
+     {"query":"rain jacket","results":1,"hits":15},
+     {"query":"gps","results":0,"hits":9}
+    ]
+   },
+   "eval": {
+    "eval_types": [
+     "string_match"
+    ],
+    "reference_answers": {
+     "exact_match": "Glacier Insulated Bottle 1L"
+    }
+   }
+  },
+  "hints": [
+   "首页那张畅销榜是开张以来的总榜，不是年度榜；去 Reports 里找能按日期筛选的报表。",
+   "打开 Bestsellers 报表，在 From 和 To 里填上 2022 年的第一天和最后一天（格式 YYYY-MM-DD），再点 Show Report。",
+   "报表按订购数量从高到低排列，第一行就是 top-1；答案只写商品全名。"
+  ],
+  "reference": [
+   {"act": "click", "args": {"id": 11}},
+   {"act": "click", "args": {"id": 16}},
+   {"act": "type", "args": {"id": 16, "text": "2022-01-01"}},
+   {"act": "type", "args": {"id": 17, "text": "2022-12-31"}},
+   {"act": "click", "args": {"id": 19}},
+   {
+    "submit": "Glacier Insulated Bottle 1L"
+   }
+  ]
+ },
+ {
+  "id": "webarena-s2",
+  "title": "退单的客人",
+  "pack": "webarena",
+  "kind": "web",
+  "prompt": "Tell me the full name, email address and phone number of the customer who placed the most recent canceled order.",
+  "data": {
+   "brief": {
+    "from": "莫里",
+    "role": "市集客服执事",
+    "text": "最近一笔被取消的订单，客人来信说退款还没到。把这位客人的姓名、邮箱和电话找给我，我好回话。"
+   },
+   "tier": "站内导航",
+   "source": {
+    "benchmark": "WebArena",
+    "origin": "geb",
+    "note": "任务格式与评测器同 WebArena；站点与数据为 GEB 原创模拟"
+   },
+   "scoring": "string_match（must_include）：最终答案必须同时包含参考的姓名、邮箱和电话三项（忽略大小写），写法与页面上一致。",
+   "submit": "stop [answer]",
+   "sites": [
+    "shopping_admin"
+   ],
+   "start_url": "http://bazaar.geb/admin/dashboard",
+   "max_steps": 30,
+   "actions": [
+    {
+     "name": "click",
+     "args": {
+      "id": "元素编号（方括号里的数字）"
+     },
+     "description": "点击元素：链接会跳转，按钮提交表单或执行操作，复选框切换勾选，可排序的表头切换排序"
+    },
+    {
+     "name": "type",
+     "args": {
+      "id": "文本框编号",
+      "text": "要输入的文本",
+      "press_enter": "可选，true 表示输入后按回车提交所在表单"
+     },
+     "description": "把文本框的内容替换为给定文本；改动在提交或保存前只是草稿"
+    },
+    {
+     "name": "select",
+     "args": {
+      "id": "下拉框编号",
+      "option": "选项文字"
+     },
+     "description": "在下拉框（combobox）里选定一个选项"
+    },
+    {
+     "name": "goto",
+     "args": {
+      "url": "http://bazaar.geb/admin/…"
+     },
+     "description": "直接打开一个站内地址；站外网址不可达"
+    },
+    {
+     "name": "go_back",
+     "args": {},
+     "description": "后退到上一个页面"
+    },
+    {
+     "name": "go_forward",
+     "args": {},
+     "description": "前进到后退之前的页面"
+    },
+    {
+     "name": "stop",
+     "args": {
+      "answer": "最终答案文本"
+     },
+     "description": "结束任务并提交最终答案；不需要文字答案的任务提交空字符串，认为任务无法完成时提交 N/A"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "site": {
+    "products": [
+     {"id":1,"name":"Ridgeline 2P Tent","sku":"TNT-RDG-2P","price":289.0,"qty":18,"status":"enabled"},
+     {"id":2,"name":"Summit Down Sleeping Bag","sku":"SLP-SMT-DN","price":219.0,"qty":25,"status":"enabled"},
+     {"id":3,"name":"Kestrel Camp Stove","sku":"STV-KST-01","price":64.5,"qty":40,"status":"enabled"},
+     {"id":4,"name":"Trailhead 45L Backpack","sku":"PCK-TRL-45","price":149.0,"qty":31,"status":"enabled"},
+     {"id":5,"name":"Aurora LED Headlamp","sku":"LMP-AUR-01","price":34.95,"qty":120,"status":"enabled"},
+     {"id":6,"name":"Glacier Insulated Bottle 1L","sku":"BTL-GLC-1L","price":27.0,"qty":200,"status":"enabled"},
+     {"id":7,"name":"Cairn Trekking Poles","sku":"POL-CRN-PR","price":79.0,"qty":46,"status":"enabled"},
+     {"id":8,"name":"Basecamp Water Filter","sku":"FLT-BSC-01","price":45.0,"qty":58,"status":"enabled"},
+     {"id":9,"name":"Switchback Rain Jacket","sku":"JKT-SWB-RN","price":129.0,"qty":22,"status":"enabled"},
+     {"id":10,"name":"Ember Fire Starter Kit","sku":"KIT-EMB-FS","price":14.5,"qty":310,"status":"enabled"},
+     {"id":11,"name":"Drift Inflatable Sleeping Pad","sku":"PAD-DRF-IN","price":89.0,"qty":0,"status":"disabled"},
+     {"id":12,"name":"Polaris Field Compass","sku":"CMP-PLR-01","price":22.0,"qty":75,"status":"enabled"},
+     {"id":13,"name":"Trailhead 65L Backpack","sku":"PCK-TRL-65","price":199.0,"qty":14,"status":"enabled"}
+    ],
+    "customers": [
+     {"id":1,"name":"Mara Okafor","email":"mara.okafor@example.com","phone":"(415) 555-0142","group":"General","since":"2021-03-12","city":"Oakland, CA"},
+     {"id":2,"name":"Jonas Lindqvist","email":"jonas.lindqvist@example.org","phone":"(206) 555-0117","group":"General","since":"2021-05-02","city":"Seattle, WA"},
+     {"id":3,"name":"Priya Raman","email":"priya.raman@example.com","phone":"(512) 555-0163","group":"Wholesale","since":"2021-06-19","city":"Austin, TX"},
+     {"id":4,"name":"Tobias Achterberg","email":"t.achterberg@example.net","phone":"(303) 555-0189","group":"General","since":"2021-08-07","city":"Boulder, CO"},
+     {"id":5,"name":"Elena Vasquez","email":"elena.vasquez@example.com","phone":"(602) 555-0124","group":"Retailer","since":"2021-09-23","city":"Flagstaff, AZ"},
+     {"id":6,"name":"Samir Haddad","email":"samir.haddad@example.org","phone":"(718) 555-0176","group":"General","since":"2021-10-30","city":"Brooklyn, NY"},
+     {"id":7,"name":"Ingrid Solheim","email":"ingrid.solheim@example.net","phone":"(907) 555-0105","group":"VIP","since":"2021-11-14","city":"Anchorage, AK"},
+     {"id":8,"name":"Kwame Mensah","email":"kwame.mensah@example.com","phone":"(404) 555-0158","group":"General","since":"2021-12-01","city":"Atlanta, GA"},
+     {"id":9,"name":"Lucia Ferreira","email":"lucia.ferreira@example.org","phone":"(305) 555-0131","group":"Wholesale","since":"2022-01-05","city":"Miami, FL"},
+     {"id":10,"name":"Hiroshi Tanaka","email":"hiroshi.tanaka@example.net","phone":"(808) 555-0194","group":"General","since":"2022-02-11","city":"Hilo, HI"}
+    ],
+    "orders": [
+     {"id":"000000101","customer":1,"date":"2022-01-08","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":119.0},
+     {"id":"000000102","customer":3,"date":"2022-01-21","status":"complete","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"SLP-SMT-DN","qty":1,"price":219.0}],"total":508.0},
+     {"id":"000000103","customer":5,"date":"2022-02-02","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":123.9},
+     {"id":"000000104","customer":2,"date":"2022-02-19","status":"canceled","items":[{"sku":"KIT-EMB-FS","qty":6,"price":14.5},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":118.0},
+     {"id":"000000105","customer":7,"date":"2022-03-05","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":4,"price":27.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":187.0},
+     {"id":"000000106","customer":4,"date":"2022-03-22","status":"complete","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"KIT-EMB-FS","qty":3,"price":14.5}],"total":192.5},
+     {"id":"000000107","customer":9,"date":"2022-04-09","status":"complete","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":169.35},
+     {"id":"000000108","customer":6,"date":"2022-04-27","status":"complete","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"BTL-GLC-1L","qty":2,"price":27.0}],"total":183.0},
+     {"id":"000000109","customer":8,"date":"2022-05-14","status":"canceled","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0}],"total":219.0},
+     {"id":"000000110","customer":10,"date":"2022-05-30","status":"complete","items":[{"sku":"KIT-EMB-FS","qty":4,"price":14.5},{"sku":"CMP-PLR-01","qty":2,"price":22.0}],"total":111.0},
+     {"id":"000000111","customer":1,"date":"2022-06-11","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"FLT-BSC-01","qty":2,"price":45.0}],"total":171.0},
+     {"id":"000000112","customer":3,"date":"2022-06-28","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"PCK-TRL-65","qty":1,"price":199.0}],"total":268.9},
+     {"id":"000000113","customer":5,"date":"2022-07-16","status":"complete","items":[{"sku":"POL-CRN-PR","qty":2,"price":79.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":222.5},
+     {"id":"000000114","customer":2,"date":"2022-08-03","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":2,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":92.0},
+     {"id":"000000115","customer":7,"date":"2022-08-20","status":"canceled","items":[{"sku":"LMP-AUR-01","qty":8,"price":34.95}],"total":279.6},
+     {"id":"000000116","customer":4,"date":"2022-09-07","status":"complete","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"LMP-AUR-01","qty":2,"price":34.95}],"total":358.9},
+     {"id":"000000117","customer":9,"date":"2022-09-25","status":"complete","items":[{"sku":"FLT-BSC-01","qty":2,"price":45.0},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":121.0},
+     {"id":"000000118","customer":6,"date":"2022-10-13","status":"complete","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"JKT-SWB-RN","qty":1,"price":129.0}],"total":348.0},
+     {"id":"000000119","customer":8,"date":"2022-11-01","status":"complete","items":[{"sku":"STV-KST-01","qty":2,"price":64.5},{"sku":"PCK-TRL-45","qty":1,"price":149.0}],"total":278.0},
+     {"id":"000000120","customer":10,"date":"2022-11-24","status":"canceled","items":[{"sku":"KIT-EMB-FS","qty":5,"price":14.5}],"total":81.5},
+     {"id":"000000121","customer":1,"date":"2022-12-15","status":"complete","items":[{"sku":"PCK-TRL-65","qty":1,"price":199.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":278.0},
+     {"id":"000000122","customer":3,"date":"2023-01-10","status":"complete","items":[{"sku":"LMP-AUR-01","qty":4,"price":34.95},{"sku":"BTL-GLC-1L","qty":1,"price":27.0}],"total":166.8},
+     {"id":"000000123","customer":5,"date":"2023-01-29","status":"complete","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":248.0},
+     {"id":"000000124","customer":2,"date":"2023-02-17","status":"complete","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":183.85},
+     {"id":"000000125","customer":7,"date":"2023-03-08","status":"complete","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"CMP-PLR-01","qty":2,"price":22.0}],"total":193.0},
+     {"id":"000000126","customer":9,"date":"2023-03-27","status":"canceled","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":353.5},
+     {"id":"000000127","customer":4,"date":"2023-04-15","status":"complete","items":[{"sku":"LMP-AUR-01","qty":5,"price":34.95},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":219.75},
+     {"id":"000000128","customer":6,"date":"2023-05-04","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":2,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":92.0},
+     {"id":"000000129","customer":8,"date":"2023-05-23","status":"complete","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"LMP-AUR-01","qty":2,"price":34.95}],"total":198.9},
+     {"id":"000000130","customer":10,"date":"2023-06-11","status":"complete","items":[{"sku":"PCK-TRL-65","qty":1,"price":199.0},{"sku":"BTL-GLC-1L","qty":2,"price":27.0}],"total":253.0},
+     {"id":"000000131","customer":1,"date":"2023-07-02","status":"complete","items":[{"sku":"STV-KST-01","qty":1,"price":64.5},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":102.5},
+     {"id":"000000132","customer":3,"date":"2023-07-21","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"TNT-RDG-2P","qty":1,"price":289.0}],"total":358.9},
+     {"id":"000000133","customer":6,"date":"2023-08-09","status":"canceled","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"LMP-AUR-01","qty":1,"price":34.95}],"total":183.95},
+     {"id":"000000134","customer":5,"date":"2023-08-28","status":"complete","items":[{"sku":"POL-CRN-PR","qty":2,"price":79.0},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":203.0},
+     {"id":"000000135","customer":2,"date":"2023-09-16","status":"processing","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"BTL-GLC-1L","qty":1,"price":27.0}],"total":246.0},
+     {"id":"000000136","customer":7,"date":"2023-10-05","status":"processing","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95}],"total":113.85},
+     {"id":"000000137","customer":9,"date":"2023-10-19","status":"pending","items":[{"sku":"KIT-EMB-FS","qty":4,"price":14.5},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":89.0},
+     {"id":"000000138","customer":4,"date":"2023-11-02","status":"processing","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":193.5},
+     {"id":"000000139","customer":8,"date":"2023-11-13","status":"pending","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"PCK-TRL-45","qty":1,"price":149.0}],"total":230.0},
+     {"id":"000000140","customer":10,"date":"2023-11-20","status":"pending","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":368.0}
+    ],
+    "reviews": [
+     {"id":1,"product":1,"nickname":"trailmix_tom","rating":5,"title":"Bombproof in a storm","text":"Held through a night of 40 mph gusts above treeline. Seams stayed dry.","status":"approved","date":"2022-02-14"},
+     {"id":2,"product":6,"nickname":"Mara O.","rating":5,"title":"Ice for two days","text":"Still had ice left after a two-day desert loop.","status":"approved","date":"2022-03-30"},
+     {"id":3,"product":5,"nickname":"nightowl","rating":4,"title":"Bright, but eats batteries","text":"Great beam. The high setting drains the cells in about four hours.","status":"approved","date":"2022-04-18"},
+     {"id":4,"product":3,"nickname":"Jonas","rating":2,"title":"Igniter died after a month","text":"The igniter stopped sparking on the fourth trip. Still works with a lighter.","status":"approved","date":"2022-06-02"},
+     {"id":5,"product":10,"nickname":"campfire_kate","rating":5,"title":"Lights wet wood","text":"Got a fire going after a full day of rain. Worth carrying.","status":"approved","date":"2022-07-09"},
+     {"id":6,"product":4,"nickname":"ridge_runner","rating":4,"title":"Comfortable under load","text":"Carried 30 lb for three days without sore shoulders.","status":"approved","date":"2022-08-25"},
+     {"id":7,"product":9,"nickname":"Priya","rating":3,"title":"Runs small","text":"Order a size up if you plan to layer underneath.","status":"approved","date":"2022-10-20"},
+     {"id":8,"product":2,"nickname":"frostbite_fred","rating":1,"title":"Not a zero-degree bag","text":"Shivered all night at 15F. The temperature rating is optimistic.","status":"not approved","date":"2022-11-11"},
+     {"id":9,"product":8,"nickname":"Elena V.","rating":5,"title":"Fast flow","text":"Filters a liter in under a minute, even from silty creeks.","status":"approved","date":"2023-01-22"},
+     {"id":10,"product":7,"nickname":"polecat","rating":4,"title":"Solid locks","text":"No slipping on a long scree descent.","status":"approved","date":"2023-05-06"},
+     {"id":11,"product":12,"nickname":"Hiroshi","rating":3,"title":"Needle sticks sometimes","text":"Needs a tap to settle. Fine as a backup.","status":"not approved","date":"2023-06-17"},
+     {"id":12,"product":3,"nickname":"summit_sam","rating":1,"title":"Fuel line leaks","text":"Smelled gas at the valve on first use. Sent it back.","status":"pending","date":"2023-08-30"},
+     {"id":13,"product":5,"nickname":"Kwame","rating":5,"title":"Best headlamp I have owned","text":"Light, bright, and the red mode is perfect in camp.","status":"pending","date":"2023-09-12"},
+     {"id":14,"product":3,"nickname":"Ingrid S.","rating":2,"title":"Wobbly pot supports","text":"A full pot tips easily on uneven ground.","status":"pending","date":"2023-10-03"},
+     {"id":15,"product":13,"nickname":"longhaul_lucia","rating":5,"title":"Swallows a week of gear","text":"Packed for seven days with room to spare.","status":"pending","date":"2023-10-21"}
+    ],
+    "search_terms": [
+     {"query":"headlamp","results":1,"hits":64},
+     {"query":"tent","results":1,"hits":57},
+     {"query":"sleeping bag","results":1,"hits":41},
+     {"query":"backpack","results":2,"hits":38},
+     {"query":"stove","results":1,"hits":29},
+     {"query":"water filter","results":1,"hits":22},
+     {"query":"bear canister","results":0,"hits":17},
+     {"query":"rain jacket","results":1,"hits":15},
+     {"query":"gps","results":0,"hits":9}
+    ]
+   },
+   "eval": {
+    "eval_types": [
+     "string_match"
+    ],
+    "reference_answers": {
+     "must_include": [
+      "Samir Haddad",
+      "samir.haddad@example.org",
+      "(718) 555-0176"
+     ]
+    }
+   }
+  },
+  "hints": [
+   "Sales 里的订单表可以按 Status 筛选，也可以点表头排序；默认按订单号从旧到新排列。",
+   "订单详情页写着下单客户的邮箱，客户姓名本身是一个链接。",
+   "电话只出现在客户详情页里；三项都要写进答案。"
+  ],
+  "reference": [
+   {"act": "click", "args": {"id": 7}},
+   {"act": "select", "args": {"id": 16, "option": "Canceled"}},
+   {"act": "click", "args": {"id": 17}},
+   {"act": "click", "args": {"id": 23}},
+   {"act": "click", "args": {"id": 23}},
+   {"act": "click", "args": {"id": 29}},
+   {"act": "click", "args": {"id": 22}},
+   {
+    "submit": "Samir Haddad, samir.haddad@example.org, (718) 555-0176"
+   }
+  ]
+ },
+ {
+  "id": "webarena-s3",
+  "title": "召回与清仓",
+  "pack": "webarena",
+  "kind": "web",
+  "prompt": "Reduce the price of Trailhead 45L Backpack by 15% and disable Kestrel Camp Stove, which is being recalled.",
+  "data": {
+   "brief": {
+    "from": "贝尔",
+    "role": "市集库管",
+    "text": "炉具厂来信要召回 Kestrel 炉子，先把它停售；45 升的背包压了货，掌柜说降价一成半清仓。改完记得存。"
+   },
+   "tier": "内容修改",
+   "source": {
+    "benchmark": "WebArena",
+    "origin": "geb",
+    "note": "任务格式与评测器同 WebArena；站点与数据为 GEB 原创模拟"
+   },
+   "scoring": "program_html：提交后评测器重新打开这两件商品的编辑页，检查 Price 输入框和 Status 下拉框里已保存的值；最终答案文本不计分，过程也不计分。",
+   "submit": "stop [answer]",
+   "sites": [
+    "shopping_admin"
+   ],
+   "start_url": "http://bazaar.geb/admin/dashboard",
+   "max_steps": 30,
+   "actions": [
+    {
+     "name": "click",
+     "args": {
+      "id": "元素编号（方括号里的数字）"
+     },
+     "description": "点击元素：链接会跳转，按钮提交表单或执行操作，复选框切换勾选，可排序的表头切换排序"
+    },
+    {
+     "name": "type",
+     "args": {
+      "id": "文本框编号",
+      "text": "要输入的文本",
+      "press_enter": "可选，true 表示输入后按回车提交所在表单"
+     },
+     "description": "把文本框的内容替换为给定文本；改动在提交或保存前只是草稿"
+    },
+    {
+     "name": "select",
+     "args": {
+      "id": "下拉框编号",
+      "option": "选项文字"
+     },
+     "description": "在下拉框（combobox）里选定一个选项"
+    },
+    {
+     "name": "goto",
+     "args": {
+      "url": "http://bazaar.geb/admin/…"
+     },
+     "description": "直接打开一个站内地址；站外网址不可达"
+    },
+    {
+     "name": "go_back",
+     "args": {},
+     "description": "后退到上一个页面"
+    },
+    {
+     "name": "go_forward",
+     "args": {},
+     "description": "前进到后退之前的页面"
+    },
+    {
+     "name": "stop",
+     "args": {
+      "answer": "最终答案文本"
+     },
+     "description": "结束任务并提交最终答案；不需要文字答案的任务提交空字符串，认为任务无法完成时提交 N/A"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "site": {
+    "products": [
+     {"id":1,"name":"Ridgeline 2P Tent","sku":"TNT-RDG-2P","price":289.0,"qty":18,"status":"enabled"},
+     {"id":2,"name":"Summit Down Sleeping Bag","sku":"SLP-SMT-DN","price":219.0,"qty":25,"status":"enabled"},
+     {"id":3,"name":"Kestrel Camp Stove","sku":"STV-KST-01","price":64.5,"qty":40,"status":"enabled"},
+     {"id":4,"name":"Trailhead 45L Backpack","sku":"PCK-TRL-45","price":149.0,"qty":31,"status":"enabled"},
+     {"id":5,"name":"Aurora LED Headlamp","sku":"LMP-AUR-01","price":34.95,"qty":120,"status":"enabled"},
+     {"id":6,"name":"Glacier Insulated Bottle 1L","sku":"BTL-GLC-1L","price":27.0,"qty":200,"status":"enabled"},
+     {"id":7,"name":"Cairn Trekking Poles","sku":"POL-CRN-PR","price":79.0,"qty":46,"status":"enabled"},
+     {"id":8,"name":"Basecamp Water Filter","sku":"FLT-BSC-01","price":45.0,"qty":58,"status":"enabled"},
+     {"id":9,"name":"Switchback Rain Jacket","sku":"JKT-SWB-RN","price":129.0,"qty":22,"status":"enabled"},
+     {"id":10,"name":"Ember Fire Starter Kit","sku":"KIT-EMB-FS","price":14.5,"qty":310,"status":"enabled"},
+     {"id":11,"name":"Drift Inflatable Sleeping Pad","sku":"PAD-DRF-IN","price":89.0,"qty":0,"status":"disabled"},
+     {"id":12,"name":"Polaris Field Compass","sku":"CMP-PLR-01","price":22.0,"qty":75,"status":"enabled"},
+     {"id":13,"name":"Trailhead 65L Backpack","sku":"PCK-TRL-65","price":199.0,"qty":14,"status":"enabled"}
+    ],
+    "customers": [
+     {"id":1,"name":"Mara Okafor","email":"mara.okafor@example.com","phone":"(415) 555-0142","group":"General","since":"2021-03-12","city":"Oakland, CA"},
+     {"id":2,"name":"Jonas Lindqvist","email":"jonas.lindqvist@example.org","phone":"(206) 555-0117","group":"General","since":"2021-05-02","city":"Seattle, WA"},
+     {"id":3,"name":"Priya Raman","email":"priya.raman@example.com","phone":"(512) 555-0163","group":"Wholesale","since":"2021-06-19","city":"Austin, TX"},
+     {"id":4,"name":"Tobias Achterberg","email":"t.achterberg@example.net","phone":"(303) 555-0189","group":"General","since":"2021-08-07","city":"Boulder, CO"},
+     {"id":5,"name":"Elena Vasquez","email":"elena.vasquez@example.com","phone":"(602) 555-0124","group":"Retailer","since":"2021-09-23","city":"Flagstaff, AZ"},
+     {"id":6,"name":"Samir Haddad","email":"samir.haddad@example.org","phone":"(718) 555-0176","group":"General","since":"2021-10-30","city":"Brooklyn, NY"},
+     {"id":7,"name":"Ingrid Solheim","email":"ingrid.solheim@example.net","phone":"(907) 555-0105","group":"VIP","since":"2021-11-14","city":"Anchorage, AK"},
+     {"id":8,"name":"Kwame Mensah","email":"kwame.mensah@example.com","phone":"(404) 555-0158","group":"General","since":"2021-12-01","city":"Atlanta, GA"},
+     {"id":9,"name":"Lucia Ferreira","email":"lucia.ferreira@example.org","phone":"(305) 555-0131","group":"Wholesale","since":"2022-01-05","city":"Miami, FL"},
+     {"id":10,"name":"Hiroshi Tanaka","email":"hiroshi.tanaka@example.net","phone":"(808) 555-0194","group":"General","since":"2022-02-11","city":"Hilo, HI"}
+    ],
+    "orders": [
+     {"id":"000000101","customer":1,"date":"2022-01-08","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":119.0},
+     {"id":"000000102","customer":3,"date":"2022-01-21","status":"complete","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"SLP-SMT-DN","qty":1,"price":219.0}],"total":508.0},
+     {"id":"000000103","customer":5,"date":"2022-02-02","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":123.9},
+     {"id":"000000104","customer":2,"date":"2022-02-19","status":"canceled","items":[{"sku":"KIT-EMB-FS","qty":6,"price":14.5},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":118.0},
+     {"id":"000000105","customer":7,"date":"2022-03-05","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":4,"price":27.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":187.0},
+     {"id":"000000106","customer":4,"date":"2022-03-22","status":"complete","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"KIT-EMB-FS","qty":3,"price":14.5}],"total":192.5},
+     {"id":"000000107","customer":9,"date":"2022-04-09","status":"complete","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":169.35},
+     {"id":"000000108","customer":6,"date":"2022-04-27","status":"complete","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"BTL-GLC-1L","qty":2,"price":27.0}],"total":183.0},
+     {"id":"000000109","customer":8,"date":"2022-05-14","status":"canceled","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0}],"total":219.0},
+     {"id":"000000110","customer":10,"date":"2022-05-30","status":"complete","items":[{"sku":"KIT-EMB-FS","qty":4,"price":14.5},{"sku":"CMP-PLR-01","qty":2,"price":22.0}],"total":111.0},
+     {"id":"000000111","customer":1,"date":"2022-06-11","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"FLT-BSC-01","qty":2,"price":45.0}],"total":171.0},
+     {"id":"000000112","customer":3,"date":"2022-06-28","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"PCK-TRL-65","qty":1,"price":199.0}],"total":268.9},
+     {"id":"000000113","customer":5,"date":"2022-07-16","status":"complete","items":[{"sku":"POL-CRN-PR","qty":2,"price":79.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":222.5},
+     {"id":"000000114","customer":2,"date":"2022-08-03","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":2,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":92.0},
+     {"id":"000000115","customer":7,"date":"2022-08-20","status":"canceled","items":[{"sku":"LMP-AUR-01","qty":8,"price":34.95}],"total":279.6},
+     {"id":"000000116","customer":4,"date":"2022-09-07","status":"complete","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"LMP-AUR-01","qty":2,"price":34.95}],"total":358.9},
+     {"id":"000000117","customer":9,"date":"2022-09-25","status":"complete","items":[{"sku":"FLT-BSC-01","qty":2,"price":45.0},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":121.0},
+     {"id":"000000118","customer":6,"date":"2022-10-13","status":"complete","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"JKT-SWB-RN","qty":1,"price":129.0}],"total":348.0},
+     {"id":"000000119","customer":8,"date":"2022-11-01","status":"complete","items":[{"sku":"STV-KST-01","qty":2,"price":64.5},{"sku":"PCK-TRL-45","qty":1,"price":149.0}],"total":278.0},
+     {"id":"000000120","customer":10,"date":"2022-11-24","status":"canceled","items":[{"sku":"KIT-EMB-FS","qty":5,"price":14.5}],"total":81.5},
+     {"id":"000000121","customer":1,"date":"2022-12-15","status":"complete","items":[{"sku":"PCK-TRL-65","qty":1,"price":199.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":278.0},
+     {"id":"000000122","customer":3,"date":"2023-01-10","status":"complete","items":[{"sku":"LMP-AUR-01","qty":4,"price":34.95},{"sku":"BTL-GLC-1L","qty":1,"price":27.0}],"total":166.8},
+     {"id":"000000123","customer":5,"date":"2023-01-29","status":"complete","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":248.0},
+     {"id":"000000124","customer":2,"date":"2023-02-17","status":"complete","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":183.85},
+     {"id":"000000125","customer":7,"date":"2023-03-08","status":"complete","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"CMP-PLR-01","qty":2,"price":22.0}],"total":193.0},
+     {"id":"000000126","customer":9,"date":"2023-03-27","status":"canceled","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":353.5},
+     {"id":"000000127","customer":4,"date":"2023-04-15","status":"complete","items":[{"sku":"LMP-AUR-01","qty":5,"price":34.95},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":219.75},
+     {"id":"000000128","customer":6,"date":"2023-05-04","status":"complete","items":[{"sku":"BTL-GLC-1L","qty":2,"price":27.0},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":92.0},
+     {"id":"000000129","customer":8,"date":"2023-05-23","status":"complete","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"LMP-AUR-01","qty":2,"price":34.95}],"total":198.9},
+     {"id":"000000130","customer":10,"date":"2023-06-11","status":"complete","items":[{"sku":"PCK-TRL-65","qty":1,"price":199.0},{"sku":"BTL-GLC-1L","qty":2,"price":27.0}],"total":253.0},
+     {"id":"000000131","customer":1,"date":"2023-07-02","status":"complete","items":[{"sku":"STV-KST-01","qty":1,"price":64.5},{"sku":"KIT-EMB-FS","qty":2,"price":14.5}],"total":102.5},
+     {"id":"000000132","customer":3,"date":"2023-07-21","status":"complete","items":[{"sku":"LMP-AUR-01","qty":2,"price":34.95},{"sku":"TNT-RDG-2P","qty":1,"price":289.0}],"total":358.9},
+     {"id":"000000133","customer":6,"date":"2023-08-09","status":"canceled","items":[{"sku":"PCK-TRL-45","qty":1,"price":149.0},{"sku":"LMP-AUR-01","qty":1,"price":34.95}],"total":183.95},
+     {"id":"000000134","customer":5,"date":"2023-08-28","status":"complete","items":[{"sku":"POL-CRN-PR","qty":2,"price":79.0},{"sku":"FLT-BSC-01","qty":1,"price":45.0}],"total":203.0},
+     {"id":"000000135","customer":2,"date":"2023-09-16","status":"processing","items":[{"sku":"SLP-SMT-DN","qty":1,"price":219.0},{"sku":"BTL-GLC-1L","qty":1,"price":27.0}],"total":246.0},
+     {"id":"000000136","customer":7,"date":"2023-10-05","status":"processing","items":[{"sku":"LMP-AUR-01","qty":3,"price":34.95}],"total":113.85},
+     {"id":"000000137","customer":9,"date":"2023-10-19","status":"pending","items":[{"sku":"KIT-EMB-FS","qty":4,"price":14.5},{"sku":"CMP-PLR-01","qty":1,"price":22.0}],"total":89.0},
+     {"id":"000000138","customer":4,"date":"2023-11-02","status":"processing","items":[{"sku":"JKT-SWB-RN","qty":1,"price":129.0},{"sku":"STV-KST-01","qty":1,"price":64.5}],"total":193.5},
+     {"id":"000000139","customer":8,"date":"2023-11-13","status":"pending","items":[{"sku":"BTL-GLC-1L","qty":3,"price":27.0},{"sku":"PCK-TRL-45","qty":1,"price":149.0}],"total":230.0},
+     {"id":"000000140","customer":10,"date":"2023-11-20","status":"pending","items":[{"sku":"TNT-RDG-2P","qty":1,"price":289.0},{"sku":"POL-CRN-PR","qty":1,"price":79.0}],"total":368.0}
+    ],
+    "reviews": [
+     {"id":1,"product":1,"nickname":"trailmix_tom","rating":5,"title":"Bombproof in a storm","text":"Held through a night of 40 mph gusts above treeline. Seams stayed dry.","status":"approved","date":"2022-02-14"},
+     {"id":2,"product":6,"nickname":"Mara O.","rating":5,"title":"Ice for two days","text":"Still had ice left after a two-day desert loop.","status":"approved","date":"2022-03-30"},
+     {"id":3,"product":5,"nickname":"nightowl","rating":4,"title":"Bright, but eats batteries","text":"Great beam. The high setting drains the cells in about four hours.","status":"approved","date":"2022-04-18"},
+     {"id":4,"product":3,"nickname":"Jonas","rating":2,"title":"Igniter died after a month","text":"The igniter stopped sparking on the fourth trip. Still works with a lighter.","status":"approved","date":"2022-06-02"},
+     {"id":5,"product":10,"nickname":"campfire_kate","rating":5,"title":"Lights wet wood","text":"Got a fire going after a full day of rain. Worth carrying.","status":"approved","date":"2022-07-09"},
+     {"id":6,"product":4,"nickname":"ridge_runner","rating":4,"title":"Comfortable under load","text":"Carried 30 lb for three days without sore shoulders.","status":"approved","date":"2022-08-25"},
+     {"id":7,"product":9,"nickname":"Priya","rating":3,"title":"Runs small","text":"Order a size up if you plan to layer underneath.","status":"approved","date":"2022-10-20"},
+     {"id":8,"product":2,"nickname":"frostbite_fred","rating":1,"title":"Not a zero-degree bag","text":"Shivered all night at 15F. The temperature rating is optimistic.","status":"not approved","date":"2022-11-11"},
+     {"id":9,"product":8,"nickname":"Elena V.","rating":5,"title":"Fast flow","text":"Filters a liter in under a minute, even from silty creeks.","status":"approved","date":"2023-01-22"},
+     {"id":10,"product":7,"nickname":"polecat","rating":4,"title":"Solid locks","text":"No slipping on a long scree descent.","status":"approved","date":"2023-05-06"},
+     {"id":11,"product":12,"nickname":"Hiroshi","rating":3,"title":"Needle sticks sometimes","text":"Needs a tap to settle. Fine as a backup.","status":"not approved","date":"2023-06-17"},
+     {"id":12,"product":3,"nickname":"summit_sam","rating":1,"title":"Fuel line leaks","text":"Smelled gas at the valve on first use. Sent it back.","status":"pending","date":"2023-08-30"},
+     {"id":13,"product":5,"nickname":"Kwame","rating":5,"title":"Best headlamp I have owned","text":"Light, bright, and the red mode is perfect in camp.","status":"pending","date":"2023-09-12"},
+     {"id":14,"product":3,"nickname":"Ingrid S.","rating":2,"title":"Wobbly pot supports","text":"A full pot tips easily on uneven ground.","status":"pending","date":"2023-10-03"},
+     {"id":15,"product":13,"nickname":"longhaul_lucia","rating":5,"title":"Swallows a week of gear","text":"Packed for seven days with room to spare.","status":"pending","date":"2023-10-21"}
+    ],
+    "search_terms": [
+     {"query":"headlamp","results":1,"hits":64},
+     {"query":"tent","results":1,"hits":57},
+     {"query":"sleeping bag","results":1,"hits":41},
+     {"query":"backpack","results":2,"hits":38},
+     {"query":"stove","results":1,"hits":29},
+     {"query":"water filter","results":1,"hits":22},
+     {"query":"bear canister","results":0,"hits":17},
+     {"query":"rain jacket","results":1,"hits":15},
+     {"query":"gps","results":0,"hits":9}
+    ]
+   },
+   "eval": {
+    "eval_types": [
+     "program_html"
+    ],
+    "reference_answers": null,
+    "reference_url": "",
+    "program_html": [
+     {
+      "url": "http://bazaar.geb/admin/catalog/products/4",
+      "locator": {
+       "role": "textbox",
+       "name": "Price"
+      },
+      "required_contents": {
+       "exact_match": "126.65"
+      }
+     },
+     {
+      "url": "http://bazaar.geb/admin/catalog/products/3",
+      "locator": {
+       "role": "combobox",
+       "name": "Status"
+      },
+      "required_contents": {
+       "exact_match": "Disabled"
+      }
+     }
+    ]
+   }
+  },
+  "hints": [
+   "商品都在 Catalog 里，点商品名进入编辑页。留意有两款名字相近的背包。",
+   "先读出当前价格，自己算出降 15% 之后的数，填进 Price 再点 Save。",
+   "把 Status 下拉框选成 Disabled 之后同样要点 Save；没有保存的修改不算数。"
+  ],
+  "reference": [
+   {"act": "click", "args": {"id": 8}},
+   {"act": "click", "args": {"id": 54}},
+   {"act": "type", "args": {"id": 18, "text": "126.65"}},
+   {"act": "click", "args": {"id": 21}},
+   {"act": "click", "args": {"id": 8}},
+   {"act": "click", "args": {"id": 46}},
+   {"act": "select", "args": {"id": 20, "option": "Disabled"}},
+   {"act": "click", "args": {"id": 21}},
+   {
+    "submit": ""
+   }
+  ]
+ }
+]

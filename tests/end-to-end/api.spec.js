@@ -29,7 +29,9 @@ test('Session authorization, action validation and idempotency protect state',as
 
 test('Catalog has ten native packs and never ships hidden answer definitions',async({request})=>{
  const packs=await (await request.get('/api/v1/benchmarks')).json();expect(packs).toHaveLength(10);
- for(const pack of packs){expect(pack.native_ready).toBe(true);expect(pack.runner_status).toBe(pack.playable_tasks?'STATIC_READY':'NOT_CONFIGURED');expect(pack.imported_tasks).toBe(pack.playable_tasks+pack.catalog_only_tasks);expect(pack.evaluation_label).toBe('GEB_NATIVE');expect(pack.challenge).toBeUndefined();expect(pack.answer).toBeUndefined();}
+ const health=await (await request.get('/api/v1/health')).json();const real=['gsm8k','math','arc12','bfcl'];
+ for(const pack of packs){expect(pack.native_ready).toBe(!['swebench','livecodebench'].includes(pack.id)||health.code_sandbox_ready);expect(pack.runner_status).toBe(pack.playable_tasks?'STATIC_READY':'NOT_CONFIGURED');expect(pack.imported_tasks).toBe(pack.playable_tasks+pack.catalog_only_tasks);expect(pack.evaluation_label).toBe(real.includes(pack.id)?'UNVERIFIED':'GEB_NATIVE');expect(pack.stages).toHaveLength(3);expect(pack.stages.every(s=>s.origin===(real.includes(pack.id)?'upstream':'geb'))).toBe(true);expect(pack.protocol.real).toBeTruthy();expect(pack.protocol.differs).toBeTruthy();expect(pack.challenge).toBeUndefined();expect(pack.answer).toBeUndefined();}
+ for(const secret of ['"private"','"reference"','"hints"','"answer"','test_patch','ground_truth'])expect(JSON.stringify(packs)).not.toContain(secret);
  expect((await request.post('/api/v1/sessions',{data:{mode:'verified'}})).status()).toBe(422);
  expect((await request.post('/api/v1/sessions',{data:{actor:'spectator'}})).status()).toBe(422);
  expect((await request.post('/api/v1/sessions',{data:{world:'nonexistent'}})).status()).toBe(422);
@@ -100,7 +102,7 @@ test('Configured model and real Worker complete an imported task through the sam
  let state=s.observation;
  for(let i=0;i<80&&state.status==='RUNNING';i++){const response=await request.post(path(s,'agent-step'),{headers:auth(s),data:{}});expect(response.status()).toBe(200);state=(await response.json()).observation;}
  expect(state.status).toBe('FINISHED');
- const result=await (await request.get(path(s,'results'),{headers:auth(s)})).json();expect(result.evaluation_label).toBe('UNVERIFIED');expect(result.verified).toBe(false);expect(result.metrics.benchmark_success).toBe(true);expect(result.task.id).toBe('qa-gsm');expect(result.evidence.evaluations).toHaveLength(1);expect(result.evidence.evaluations[0].evaluator_version).toBe('geb-static-v1');
+ const result=await (await request.get(path(s,'results'),{headers:auth(s)})).json();expect(result.evaluation_label).toBe('UNVERIFIED');expect(result.verified).toBe(false);expect(result.metrics.benchmark_success).toBe(true);expect(result.task.id).toBe('qa-gsm');expect(result.evidence.evaluations).toHaveLength(1);expect(result.evidence.evaluations[0].evaluator_version).toBe('geb-static-v2');
  const replay=await (await request.get(path(s,'replay'),{headers:auth(s)})).json();expect(JSON.stringify(replay)).not.toContain('PRIVATE_REFERENCE_SOLUTION');expect(replay.frames.some(f=>f.events.some(e=>e.kind==='runner.evaluated'))).toBe(true);
  await configureMock(request,'valid');
 });

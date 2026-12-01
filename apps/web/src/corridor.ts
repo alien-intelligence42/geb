@@ -43,9 +43,9 @@ export class CorridorView {
  constructor(private hooks:{chamber:(context:JourneyContext,game:string,host:HTMLElement)=>Promise<void>;close:(story:boolean)=>void}){
   window.addEventListener('keydown',e=>{
    const interactive=e.target instanceof Element&&e.target.closest('input,textarea,select,button,summary,a[href],[contenteditable]:not([contenteditable="false"]),[role="button"],[role="slider"],[role="textbox"]');
-   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||interactive||!this.root||this.root.hidden||this.surveying||this.busy||this.puzzle?.open||this.book?.open||this.film?.open)return;
+   if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||interactive||!this.root||this.root.hidden||this.renderer?.isPaused||this.surveying||this.busy||this.puzzle?.open||this.book?.open||this.film?.open)return;
    const moves:Record<string,[number,number]>={w:[0,-1],ArrowUp:[0,-1],s:[0,1],ArrowDown:[0,1],a:[-1,0],ArrowLeft:[-1,0],d:[1,0],ArrowRight:[1,0]};
-   if(moves[e.key]){e.preventDefault();this.ticket++;const [dx,dy]=moves[e.key];void this.send({type:'move',dx,dy});}
+   if(moves[e.key]){e.preventDefault();this.ticket++;const [dx,dy]=moves[e.key];void this.send({type:'move',...(this.renderer?.movement(dx,dy)??{dx,dy})});}
    else if(['e','E',' '].includes(e.key)){e.preventDefault();void this.interactNearby();}
    else if(e.key==='Escape'){e.preventDefault();this.close();}
   });
@@ -87,7 +87,7 @@ export class CorridorView {
   this.root=document.createElement('section');this.root.className='corridor-shell';this.root.setAttribute('aria-label','异律回廊');
   this.root.innerHTML=`<header class="corridor-header"><div class="corridor-brand">GEB<span> ECHO LAKE</span></div><button class="button compact" id="corridor-close">保存并离开</button></header>
    <div class="corridor-title"><div><div class="eyebrow">回声湖畔 · 雾湖来信</div><h1>异律回廊</h1><p>雾里漂来一只纸船，它在等岸上的人回信。</p></div><div id="corridor-score" class="corridor-score"></div></div>
-   <div class="corridor-layout"><section class="corridor-map-panel"><div class="corridor-map-bar"><span id="camp-calendar"></span><span id="corridor-position"></span></div><canvas id="corridor-map" tabindex="0" style="visibility:hidden" aria-label="异律回廊地图，方向键或 WASD 移动，E 交互，也可点击地图和机关"></canvas><nav class="camp-toolbelt" aria-label="营地去处"><button data-camp-target="garden">${campIcon('seed')}<span>去花圃</span></button><button data-camp-target="campfire">${campIcon('fire')}<span>去营火</span></button><button data-camp-target="guide">${campIcon('heart')}<span>找艾琳</span></button><button id="camp-book-open">${campIcon('book')}<span>营地手账</span></button></nav><div class="camp-actions" id="camp-actions" aria-label="身边的营地互动"></div><div class="corridor-controls"><span>WASD / 方向键移动 · E 交互 · 点击机关自动走近</span><button class="button compact" id="corridor-interact">交互 E</button></div><div class="corridor-touch"><button data-corridor-move="0,-1" aria-label="回廊向上">↑</button><button data-corridor-move="-1,0" aria-label="回廊向左">←</button><button data-corridor-move="0,1" aria-label="回廊向下">↓</button><button data-corridor-move="1,0" aria-label="回廊向右">→</button></div><p id="corridor-notice" class="corridor-notice" role="status"></p></section>
+   <div class="corridor-layout"><section class="corridor-map-panel"><div class="corridor-map-bar"><span id="camp-calendar"></span><span id="corridor-position"></span></div><canvas id="corridor-map" tabindex="0" style="visibility:hidden" aria-label="异律回廊第一人称 3D 场景。使用进入视角按钮锁定鼠标，鼠标观察，WASD 按视角方向移动，E 交互，Esc 释放鼠标；也可右键拖动观察。"></canvas><nav class="camp-toolbelt" aria-label="营地去处"><button data-camp-target="garden">${campIcon('seed')}<span>去花圃</span></button><button data-camp-target="campfire">${campIcon('fire')}<span>去营火</span></button><button data-camp-target="guide">${campIcon('heart')}<span>找艾琳</span></button><button id="camp-book-open">${campIcon('book')}<span>营地手账</span></button></nav><div class="camp-actions" id="camp-actions" aria-label="身边的营地互动"></div><div class="corridor-controls"><span>WASD 移动 · 鼠标观察 · E 交互 · Esc 释放</span><button class="button compact" id="corridor-interact">交互 E</button></div><div class="corridor-touch"><button data-corridor-move="0,-1" aria-label="回廊向上">↑</button><button data-corridor-move="-1,0" aria-label="回廊向左">←</button><button data-corridor-move="0,1" aria-label="回廊向下">↓</button><button data-corridor-move="1,0" aria-label="回廊向右">→</button></div><p id="corridor-notice" class="corridor-notice" role="status"></p></section>
    <aside class="corridor-sidebar"><section class="camp-life" id="camp-life"></section><section class="corridor-objective"><div class="eyebrow">下一步</div><h2 id="corridor-objective-title">进入回廊</h2><p id="corridor-objective"></p><div id="corridor-nearby"></div></section><section class="corridor-route"><div class="eyebrow">闯关路线</div><div id="corridor-stages"></div></section><details class="corridor-journal"><summary>远征手记</summary><div id="corridor-journal"></div></details></aside></div>
    <footer class="corridor-footer">回声湖营地 · 进度自动保存 <details><summary>关卡来源</summary>石碑为 GEB 原创规律题；回声门连接 ARC-AGI-3 原生环境。本地游玩记录为 UNVERIFIED。</details></footer><dialog id="corridor-puzzle"></dialog><dialog id="camp-book" aria-labelledby="camp-book-title"></dialog>`;
   document.body.append(this.root);
@@ -102,6 +102,8 @@ export class CorridorView {
   const film=document.createElement('dialog');film.id='camp-film';film.setAttribute('aria-labelledby','camp-film-title');this.root.append(film);
   film.addEventListener('close',()=>this.book?.querySelector<HTMLButtonElement>('[data-field-note]')?.focus({preventScroll:true}));
   this.renderer=new WorldRenderer(this.root.querySelector<HTMLCanvasElement>('#corridor-map')!);
+  this.renderer.onMove=(dx,dy)=>{this.ticket++;void this.send({type:'move',...this.renderer!.movement(dx,dy)});};
+  this.renderer.onInteract=()=>void this.interactNearby();
   this.renderer.onCompanion=()=>this.petCompanion();
   this.renderer.onVoyage=()=>void this.walkToShore();
   this.renderer.onEntity=id=>{const e=this.context?.state.corridor?.entities.find(e=>e.id===id);if(e)void this.walk(e.position,e);};
@@ -111,7 +113,7 @@ export class CorridorView {
   this.book!.addEventListener('cancel',e=>{e.preventDefault();this.book!.close();this.focusMap();});
   this.root.querySelector('#corridor-close')!.addEventListener('click',()=>this.close());
   this.root.querySelector('#corridor-interact')!.addEventListener('click',()=>void this.interactNearby());
-  this.root.querySelectorAll<HTMLButtonElement>('[data-corridor-move]').forEach(b=>b.onclick=()=>{this.ticket++;const [dx,dy]=b.dataset.corridorMove!.split(',').map(Number);void this.send({type:'move',dx,dy});});
+  this.root.querySelectorAll<HTMLButtonElement>('[data-corridor-move]').forEach(b=>b.onclick=()=>{this.ticket++;const [dx,dy]=b.dataset.corridorMove!.split(',').map(Number);void this.send({type:'move',...(this.renderer?.movement(dx,dy)??{dx,dy})});});
   this.puzzle!.addEventListener('cancel',e=>{e.preventDefault();void this.send({type:'leave'});});
   this.puzzle!.addEventListener('click',()=>queueMicrotask(()=>{const c=this.context?.state.corridor?.active;if(c)localStorage.setItem(`geb.corridor.draft.${c.id}`,JSON.stringify(arcAnswer(c)));}));
  }
@@ -368,7 +370,7 @@ export class CorridorView {
  }
  private async interactNearby(){
   if(!this.context?.state.corridor)return;
-  const c=this.state,e=c.entities.find(e=>Math.abs(e.position.x-c.player.x)+Math.abs(e.position.y-c.player.y)<=1);
+  const c=this.state,nearby=c.entities.filter(e=>Math.abs(e.position.x-c.player.x)+Math.abs(e.position.y-c.player.y)<=1),e=nearby.find(e=>e.id===this.renderer?.focusedEntity)??nearby[0];
   if(e)await this.interact(e.id);else this.setNotice('走到石碑、回声门、花圃或同伴旁边，再按 E。');
  }
  private async walk(target:Position,entity?:Entity){

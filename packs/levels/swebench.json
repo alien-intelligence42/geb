@@ -1,0 +1,416 @@
+[
+ {
+  "id": "swebench-s1",
+  "title": "熔断的清单",
+  "pack": "swebench",
+  "kind": "repo",
+  "prompt": "Manifest.merge() loses quantities when both manifests list the same item\n\nWhen two teams load the same kind of supply, merging their manifests keeps only one of the two counts.\n\n```python\nfrom caravan import Manifest\n\na = Manifest()\na.add(\"potion crate\", 40, 12)\nb = Manifest()\nb.add(\"potion crate\", 100, 12)\nb.add(\"water barrel\", 60, 180)\n\nmerged = a.merge(b)\nprint(merged.count(\"potion crate\"))   # 100, expected 140\nprint(merged.total_weight())          # 12000, expected 12480\n```\n\nI would expect `merge` to behave like calling `add` for every line of both manifests: the counts of a shared item add up, and merging two manifests that disagree about an item's unit weight should raise `ValueError` the same way `add` does, instead of silently picking one. The two original manifests must stay untouched.",
+  "data": {
+   "brief": {
+    "from": "布兰",
+    "role": "代码锻炉的锻炉长",
+    "text": "两支队伍把同一种补给各装了一批，合并清单之后数量对不上。锻炉长把工单原样钉在了砧台上。"
+   },
+   "tier": "单文件修复",
+   "source": {
+    "benchmark": "SWE-bench",
+    "origin": "geb",
+    "note": "流程与判定同 SWE-bench（补丁 + 隐藏测试 + FAIL_TO_PASS / PASS_TO_PASS）；仓库与 issue 为 GEB 原创，不是 SWE-bench Verified 的实例。"
+   },
+   "scoring": "官方规则：提交的是工作区相对基线的补丁（model_patch）。评测时先应用补丁，再用隐藏的测试补丁覆盖测试文件，运行 FAIL_TO_PASS 与 PASS_TO_PASS 两组测试；两组全部通过才算 resolved。",
+   "submit": "补丁（工作区相对基线的 diff）",
+   "repo": "guild/caravan",
+   "base": "v0.3.0",
+   "issue": {
+    "number": 41,
+    "title": "Manifest.merge() loses quantities when both manifests list the same item",
+    "body": "When two teams load the same kind of supply, merging their manifests keeps only one of the two counts.\n\n```python\nfrom caravan import Manifest\n\na = Manifest()\na.add(\"potion crate\", 40, 12)\nb = Manifest()\nb.add(\"potion crate\", 100, 12)\nb.add(\"water barrel\", 60, 180)\n\nmerged = a.merge(b)\nprint(merged.count(\"potion crate\"))   # 100, expected 140\nprint(merged.total_weight())          # 12000, expected 12480\n```\n\nI would expect `merge` to behave like calling `add` for every line of both manifests: the counts of a shared item add up, and merging two manifests that disagree about an item's unit weight should raise `ValueError` the same way `add` does, instead of silently picking one. The two original manifests must stay untouched."
+   },
+   "language": "Python 3",
+   "time_limit_ms": 5000,
+   "actions": [
+    {
+     "name": "replace",
+     "args": {
+      "path": "文件路径",
+      "old": "原文片段（需唯一）",
+      "new": "替换后的内容"
+     },
+     "description": "在文件里做一次精确替换"
+    },
+    {
+     "name": "edit",
+     "args": {
+      "path": "文件路径",
+      "content": "完整内容"
+     },
+     "description": "整体写入或新建一个 .py 文件"
+    },
+    {
+     "name": "delete",
+     "args": {
+      "path": "文件路径"
+     },
+     "description": "删除一个文件"
+    },
+    {
+     "name": "run_tests",
+     "args": {
+      "target": "可省略；测试文件或 文件::函数"
+     },
+     "description": "在沙箱里运行仓库中可见的测试"
+    },
+    {
+     "name": "run",
+     "args": {
+      "path": "脚本路径"
+     },
+     "description": "在沙箱里从仓库根目录运行一个脚本，例如自己写的复现脚本"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "files": {
+    "caravan/__init__.py": "\"\"\"Supply planning helpers for guild expeditions.\"\"\"\nfrom caravan.manifest import Manifest\nfrom caravan.units import parse_quantity\n\n__all__ = [\"Manifest\", \"parse_quantity\"]\n",
+    "caravan/units.py": "\"\"\"Parsing and converting quantities written by quartermasters.\"\"\"\n\nGRAMS = {\"g\": 1, \"kg\": 1000, \"t\": 1_000_000}\n\n\ndef parse_quantity(text):\n    \"\"\"Parse text such as ``\"12 kg\"`` into ``(amount, unit)``.\n\n    The amount is returned as a float and the unit in lower case.\n    Raises ValueError when the text is not ``<number> <unit>``.\n    \"\"\"\n    parts = text.strip().split()\n    if len(parts) != 2:\n        raise ValueError(f\"expected '<number> <unit>', got {text!r}\")\n    number, unit = parts\n    unit = unit.lower()\n    if unit not in GRAMS:\n        raise ValueError(f\"unknown unit {unit!r}\")\n    amount = float(number)\n    if amount < 0:\n        raise ValueError(\"quantity cannot be negative\")\n    return amount, unit\n\n\ndef to_kilograms(amount, unit):\n    \"\"\"Convert an amount in a known unit to kilograms.\"\"\"\n    return amount * GRAMS[unit] / GRAMS[\"kg\"]\n",
+    "caravan/manifest.py": "\"\"\"A manifest lists what an expedition loads onto its ship.\"\"\"\nfrom caravan.units import parse_quantity, to_kilograms\n\n\nclass Manifest:\n    def __init__(self):\n        self._items = {}\n\n    def add(self, name, count, unit_weight_kg):\n        \"\"\"Add ``count`` pieces of ``name``, each weighing ``unit_weight_kg``.\"\"\"\n        if count <= 0:\n            raise ValueError(\"count must be positive\")\n        if name in self._items:\n            known_count, known_weight = self._items[name]\n            if known_weight != unit_weight_kg:\n                raise ValueError(f\"{name!r} is already listed with a different unit weight\")\n            count += known_count\n        self._items[name] = (count, unit_weight_kg)\n\n    def count(self, name):\n        return self._items.get(name, (0, 0.0))[0]\n\n    def names(self):\n        return sorted(self._items)\n\n    def total_weight(self):\n        \"\"\"Total weight in kilograms.\"\"\"\n        return sum(count * weight for count, weight in self._items.values())\n\n    def merge(self, other):\n        \"\"\"Return a new manifest holding the items of both manifests.\"\"\"\n        merged = Manifest()\n        merged._items.update(self._items)\n        merged._items.update(other._items)\n        return merged\n\n    @classmethod\n    def from_lines(cls, lines):\n        \"\"\"Build a manifest from lines such as ``\"timber: 18 x 150 kg\"``.\"\"\"\n        manifest = cls()\n        for line in lines:\n            line = line.strip()\n            if not line or line.startswith(\"#\"):\n                continue\n            name, _, rest = line.rpartition(\":\")\n            count, _, quantity = rest.partition(\"x\")\n            amount, unit = parse_quantity(quantity)\n            manifest.add(name.strip(), int(count), to_kilograms(amount, unit))\n        return manifest\n\n    def to_lines(self):\n        return [f\"{name}: {count} x {weight:g} kg\" for name, (count, weight) in sorted(self._items.items())]\n",
+    "caravan/ledger.py": "\"\"\"Price quotes for bulk supply orders.\"\"\"\n\nBULK_TIERS = [(500, 0.15), (100, 0.08)]\n\n\ndef discount_rate(quantity):\n    \"\"\"Return the discount rate for an order of ``quantity`` units.\"\"\"\n    for threshold, rate in BULK_TIERS:\n        if quantity > threshold:\n            return rate\n    return 0.0\n\n\ndef quote(unit_price, quantity):\n    \"\"\"Return the total price in coins, rounded to two decimals.\"\"\"\n    if quantity <= 0:\n        raise ValueError(\"quantity must be positive\")\n    if unit_price < 0:\n        raise ValueError(\"unit price cannot be negative\")\n    total = unit_price * quantity * (1 - discount_rate(quantity))\n    return round(total, 2)\n",
+    "caravan/route.py": "\"\"\"Routes are sequences of legs between waypoints.\"\"\"\n\n\nclass Route:\n    def __init__(self, legs=()):\n        self._legs = []\n        for start, end, distance in legs:\n            self.add_leg(start, end, distance)\n\n    def add_leg(self, start, end, distance):\n        if distance <= 0:\n            raise ValueError(\"distance must be positive\")\n        if self._legs and self._legs[-1][1] != start:\n            raise ValueError(f\"leg must start at {self._legs[-1][1]!r}\")\n        self._legs.append((start, end, distance))\n\n    def waypoints(self):\n        if not self._legs:\n            return []\n        return [self._legs[0][0]] + [end for _, end, _ in self._legs]\n\n    def total_distance(self):\n        return sum(distance for _, _, distance in self._legs)\n\n    def days(self, daily_distance):\n        \"\"\"Whole days needed when travelling ``daily_distance`` per day.\"\"\"\n        if daily_distance <= 0:\n            raise ValueError(\"daily distance must be positive\")\n        full, rest = divmod(self.total_distance(), daily_distance)\n        return int(full) + (1 if rest else 0)\n",
+    "caravan/planner.py": "\"\"\"Put routes and manifests together.\"\"\"\nfrom caravan.manifest import Manifest\n\nPOTIONS_PER_DAY = 2\nRATIONS_PER_DAY = 3\n\n\ndef rations_for(crew, route, daily_distance):\n    \"\"\"Manifest of potions and rations for ``crew`` people along ``route``.\"\"\"\n    if crew <= 0:\n        raise ValueError(\"crew must be positive\")\n    days = route.days(daily_distance)\n    manifest = Manifest()\n    if days:\n        manifest.add(\"potion\", crew * days * POTIONS_PER_DAY, 0.4)\n        manifest.add(\"ration\", crew * days * RATIONS_PER_DAY, 0.6)\n    return manifest\n",
+    "tests/test_manifest.py": "from caravan import Manifest\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_add_accumulates_counts():\n    manifest = Manifest()\n    manifest.add(\"potion crate\", 40, 12)\n    manifest.add(\"potion crate\", 2, 12)\n    assert manifest.count(\"potion crate\") == 42\n\n\ndef test_add_rejects_conflicting_unit_weight():\n    manifest = Manifest()\n    manifest.add(\"timber\", 3, 150)\n    assert raises(ValueError, manifest.add, \"timber\", 1, 140)\n    assert raises(ValueError, manifest.add, \"timber\", 0, 150)\n\n\ndef test_total_weight():\n    manifest = Manifest()\n    manifest.add(\"water barrel\", 60, 180)\n    manifest.add(\"lamp oil\", 80, 45)\n    assert manifest.total_weight() == 14400\n\n\ndef test_merge_of_different_items():\n    a = Manifest()\n    a.add(\"timber\", 18, 150)\n    b = Manifest()\n    b.add(\"canvas\", 30, 60)\n    merged = a.merge(b)\n    assert merged.names() == [\"canvas\", \"timber\"]\n    assert merged.total_weight() == 4500\n    assert a.names() == [\"timber\"] and b.names() == [\"canvas\"]\n\n\ndef test_from_lines_and_back():\n    manifest = Manifest.from_lines([\"# seventh expedition\", \"\", \"timber: 18 x 150 kg\", \"lamp oil: 80 x 45000 g\"])\n    assert manifest.count(\"timber\") == 18\n    assert manifest.to_lines() == [\"lamp oil: 80 x 45 kg\", \"timber: 18 x 150 kg\"]\n",
+    "tests/test_units.py": "from caravan.units import parse_quantity, to_kilograms\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_parse_quantity():\n    assert parse_quantity(\"12 kg\") == (12.0, \"kg\")\n    assert parse_quantity(\"  2.5 T \") == (2.5, \"t\")\n\n\ndef test_parse_quantity_rejects_bad_text():\n    assert raises(ValueError, parse_quantity, \"12\")\n    assert raises(ValueError, parse_quantity, \"twelve kg\")\n    assert raises(ValueError, parse_quantity, \"12 stone\")\n    assert raises(ValueError, parse_quantity, \"-3 kg\")\n\n\ndef test_to_kilograms():\n    assert to_kilograms(500, \"g\") == 0.5\n    assert to_kilograms(1.5, \"t\") == 1500\n",
+    "tests/test_ledger.py": "from caravan.ledger import discount_rate, quote\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_small_orders_pay_full_price():\n    assert quote(3.5, 2) == 7.0\n    assert quote(1, 99) == 99.0\n\n\ndef test_bulk_orders_are_discounted():\n    assert discount_rate(101) == 0.08\n    assert discount_rate(1000) == 0.15\n    assert quote(1, 101) == 92.92\n\n\ndef test_quote_rejects_bad_orders():\n    assert raises(ValueError, quote, 1, 0)\n    assert raises(ValueError, quote, -1, 5)\n",
+    "tests/test_route.py": "from caravan.planner import rations_for\nfrom caravan.route import Route\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_route_distance_and_days():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90), (\"Tide Beacon\", \"Echo Lake\", 70)])\n    assert route.waypoints() == [\"Fog Harbor\", \"Tide Beacon\", \"Echo Lake\"]\n    assert route.total_distance() == 160\n    assert route.days(40) == 4\n    assert route.days(50) == 4\n\n\ndef test_route_legs_must_connect():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90)])\n    assert raises(ValueError, route.add_leg, \"White Reef\", \"Echo Lake\", 30)\n\n\ndef test_rations_for_a_crew():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90)])\n    manifest = rations_for(14, route, 30)\n    assert manifest.count(\"potion\") == 84\n    assert manifest.count(\"ration\") == 126\n"
+   },
+   "test_patch": {
+    "tests/test_manifest.py": "from caravan import Manifest\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_add_accumulates_counts():\n    manifest = Manifest()\n    manifest.add(\"potion crate\", 40, 12)\n    manifest.add(\"potion crate\", 2, 12)\n    assert manifest.count(\"potion crate\") == 42\n\n\ndef test_add_rejects_conflicting_unit_weight():\n    manifest = Manifest()\n    manifest.add(\"timber\", 3, 150)\n    assert raises(ValueError, manifest.add, \"timber\", 1, 140)\n    assert raises(ValueError, manifest.add, \"timber\", 0, 150)\n\n\ndef test_total_weight():\n    manifest = Manifest()\n    manifest.add(\"water barrel\", 60, 180)\n    manifest.add(\"lamp oil\", 80, 45)\n    assert manifest.total_weight() == 14400\n\n\ndef test_merge_of_different_items():\n    a = Manifest()\n    a.add(\"timber\", 18, 150)\n    b = Manifest()\n    b.add(\"canvas\", 30, 60)\n    merged = a.merge(b)\n    assert merged.names() == [\"canvas\", \"timber\"]\n    assert merged.total_weight() == 4500\n    assert a.names() == [\"timber\"] and b.names() == [\"canvas\"]\n\n\ndef test_from_lines_and_back():\n    manifest = Manifest.from_lines([\"# seventh expedition\", \"\", \"timber: 18 x 150 kg\", \"lamp oil: 80 x 45000 g\"])\n    assert manifest.count(\"timber\") == 18\n    assert manifest.to_lines() == [\"lamp oil: 80 x 45 kg\", \"timber: 18 x 150 kg\"]\n\n\ndef test_merge_adds_counts_of_shared_items():\n    a = Manifest()\n    a.add(\"potion crate\", 40, 12)\n    b = Manifest()\n    b.add(\"potion crate\", 100, 12)\n    b.add(\"water barrel\", 60, 180)\n    merged = a.merge(b)\n    assert merged.count(\"potion crate\") == 140\n    assert merged.total_weight() == 12480\n    assert b.merge(a).count(\"potion crate\") == 140\n\n\ndef test_merge_rejects_conflicting_unit_weight():\n    a = Manifest()\n    a.add(\"timber\", 3, 150)\n    b = Manifest()\n    b.add(\"timber\", 3, 140)\n    assert raises(ValueError, a.merge, b)\n\n\ndef test_merge_leaves_both_inputs_untouched():\n    a = Manifest()\n    a.add(\"potion crate\", 40, 12)\n    b = Manifest()\n    b.add(\"potion crate\", 100, 12)\n    a.merge(b)\n    assert a.count(\"potion crate\") == 40 and b.count(\"potion crate\") == 100\n"
+   },
+   "FAIL_TO_PASS": [
+    "tests/test_manifest.py::test_merge_adds_counts_of_shared_items",
+    "tests/test_manifest.py::test_merge_rejects_conflicting_unit_weight"
+   ],
+   "PASS_TO_PASS": [
+    "tests/test_ledger.py::test_small_orders_pay_full_price",
+    "tests/test_ledger.py::test_bulk_orders_are_discounted",
+    "tests/test_ledger.py::test_quote_rejects_bad_orders",
+    "tests/test_manifest.py::test_add_accumulates_counts",
+    "tests/test_manifest.py::test_add_rejects_conflicting_unit_weight",
+    "tests/test_manifest.py::test_total_weight",
+    "tests/test_manifest.py::test_merge_of_different_items",
+    "tests/test_manifest.py::test_from_lines_and_back",
+    "tests/test_manifest.py::test_merge_leaves_both_inputs_untouched",
+    "tests/test_route.py::test_route_distance_and_days",
+    "tests/test_route.py::test_route_legs_must_connect",
+    "tests/test_route.py::test_rations_for_a_crew",
+    "tests/test_units.py::test_parse_quantity",
+    "tests/test_units.py::test_parse_quantity_rejects_bad_text",
+    "tests/test_units.py::test_to_kilograms"
+   ]
+  },
+  "hints": [
+   "工单里的例子可以直接存成脚本运行，先复现再动手。",
+   "merge 用字典的 update 合并两份清单：同名的键会怎样？",
+   "add 已经会累加数量、也会拒绝单件重量不一致的条目。"
+  ],
+  "reference": [
+   {
+    "act": "replace",
+    "args": {
+     "path": "caravan/manifest.py",
+     "old": "        merged._items.update(self._items)\n        merged._items.update(other._items)\n",
+     "new": "        for source in (self, other):\n            for name, (count, weight) in source._items.items():\n                merged.add(name, count, weight)\n"
+    }
+   },
+   {
+    "act": "run_tests",
+    "args": {}
+   },
+   {
+    "submit": null
+   }
+  ]
+ },
+ {
+  "id": "swebench-s2",
+  "title": "带逗号的重量",
+  "pack": "swebench",
+  "kind": "repo",
+  "prompt": "Manifest.from_lines crashes on weights written with a thousands separator\n\nThe shipyard sends manifests where heavy items are written like `1,200 kg`. Loading them fails:\n\n```python\nfrom caravan import Manifest\n\nManifest.from_lines([\"anchor chain: 2 x 1,200 kg\"])\n```\n\n```\nTraceback (most recent call last):\n  ...\n  File \"caravan/manifest.py\", line 48, in from_lines\n    amount, unit = parse_quantity(quantity)\n  ...\nValueError: could not convert string to float: '1,200'\n```\n\nThousands separators should be accepted wherever a quantity is parsed, so `parse_quantity(\"1,200 kg\")` should return `(1200.0, \"kg\")` too.\n\nPlease be careful with item names: they can contain commas themselves (real manifests have lines such as `rope, hemp: 4 x 20 kg`) and must be kept exactly as written.",
+  "data": {
+   "brief": {
+    "from": "布兰",
+    "role": "代码锻炉的锻炉长",
+    "text": "船坞送来的清单一装载就报错。报错的地方和真正出毛病的地方，不在同一个文件里。"
+   },
+   "tier": "跨文件修复",
+   "source": {
+    "benchmark": "SWE-bench",
+    "origin": "geb",
+    "note": "流程与判定同 SWE-bench（补丁 + 隐藏测试 + FAIL_TO_PASS / PASS_TO_PASS）；仓库与 issue 为 GEB 原创，不是 SWE-bench Verified 的实例。"
+   },
+   "scoring": "官方规则：提交的是工作区相对基线的补丁（model_patch）。评测时先应用补丁，再用隐藏的测试补丁覆盖测试文件，运行 FAIL_TO_PASS 与 PASS_TO_PASS 两组测试；两组全部通过才算 resolved。",
+   "submit": "补丁（工作区相对基线的 diff）",
+   "repo": "guild/caravan",
+   "base": "v0.3.0",
+   "issue": {
+    "number": 57,
+    "title": "Manifest.from_lines crashes on weights written with a thousands separator",
+    "body": "The shipyard sends manifests where heavy items are written like `1,200 kg`. Loading them fails:\n\n```python\nfrom caravan import Manifest\n\nManifest.from_lines([\"anchor chain: 2 x 1,200 kg\"])\n```\n\n```\nTraceback (most recent call last):\n  ...\n  File \"caravan/manifest.py\", line 48, in from_lines\n    amount, unit = parse_quantity(quantity)\n  ...\nValueError: could not convert string to float: '1,200'\n```\n\nThousands separators should be accepted wherever a quantity is parsed, so `parse_quantity(\"1,200 kg\")` should return `(1200.0, \"kg\")` too.\n\nPlease be careful with item names: they can contain commas themselves (real manifests have lines such as `rope, hemp: 4 x 20 kg`) and must be kept exactly as written."
+   },
+   "language": "Python 3",
+   "time_limit_ms": 5000,
+   "actions": [
+    {
+     "name": "replace",
+     "args": {
+      "path": "文件路径",
+      "old": "原文片段（需唯一）",
+      "new": "替换后的内容"
+     },
+     "description": "在文件里做一次精确替换"
+    },
+    {
+     "name": "edit",
+     "args": {
+      "path": "文件路径",
+      "content": "完整内容"
+     },
+     "description": "整体写入或新建一个 .py 文件"
+    },
+    {
+     "name": "delete",
+     "args": {
+      "path": "文件路径"
+     },
+     "description": "删除一个文件"
+    },
+    {
+     "name": "run_tests",
+     "args": {
+      "target": "可省略；测试文件或 文件::函数"
+     },
+     "description": "在沙箱里运行仓库中可见的测试"
+    },
+    {
+     "name": "run",
+     "args": {
+      "path": "脚本路径"
+     },
+     "description": "在沙箱里从仓库根目录运行一个脚本，例如自己写的复现脚本"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "files": {
+    "caravan/__init__.py": "\"\"\"Supply planning helpers for guild expeditions.\"\"\"\nfrom caravan.manifest import Manifest\nfrom caravan.units import parse_quantity\n\n__all__ = [\"Manifest\", \"parse_quantity\"]\n",
+    "caravan/units.py": "\"\"\"Parsing and converting quantities written by quartermasters.\"\"\"\n\nGRAMS = {\"g\": 1, \"kg\": 1000, \"t\": 1_000_000}\n\n\ndef parse_quantity(text):\n    \"\"\"Parse text such as ``\"12 kg\"`` into ``(amount, unit)``.\n\n    The amount is returned as a float and the unit in lower case.\n    Raises ValueError when the text is not ``<number> <unit>``.\n    \"\"\"\n    parts = text.strip().split()\n    if len(parts) != 2:\n        raise ValueError(f\"expected '<number> <unit>', got {text!r}\")\n    number, unit = parts\n    unit = unit.lower()\n    if unit not in GRAMS:\n        raise ValueError(f\"unknown unit {unit!r}\")\n    amount = float(number)\n    if amount < 0:\n        raise ValueError(\"quantity cannot be negative\")\n    return amount, unit\n\n\ndef to_kilograms(amount, unit):\n    \"\"\"Convert an amount in a known unit to kilograms.\"\"\"\n    return amount * GRAMS[unit] / GRAMS[\"kg\"]\n",
+    "caravan/manifest.py": "\"\"\"A manifest lists what an expedition loads onto its ship.\"\"\"\nfrom caravan.units import parse_quantity, to_kilograms\n\n\nclass Manifest:\n    def __init__(self):\n        self._items = {}\n\n    def add(self, name, count, unit_weight_kg):\n        \"\"\"Add ``count`` pieces of ``name``, each weighing ``unit_weight_kg``.\"\"\"\n        if count <= 0:\n            raise ValueError(\"count must be positive\")\n        if name in self._items:\n            known_count, known_weight = self._items[name]\n            if known_weight != unit_weight_kg:\n                raise ValueError(f\"{name!r} is already listed with a different unit weight\")\n            count += known_count\n        self._items[name] = (count, unit_weight_kg)\n\n    def count(self, name):\n        return self._items.get(name, (0, 0.0))[0]\n\n    def names(self):\n        return sorted(self._items)\n\n    def total_weight(self):\n        \"\"\"Total weight in kilograms.\"\"\"\n        return sum(count * weight for count, weight in self._items.values())\n\n    def merge(self, other):\n        \"\"\"Return a new manifest holding the items of both manifests.\"\"\"\n        merged = Manifest()\n        merged._items.update(self._items)\n        merged._items.update(other._items)\n        return merged\n\n    @classmethod\n    def from_lines(cls, lines):\n        \"\"\"Build a manifest from lines such as ``\"timber: 18 x 150 kg\"``.\"\"\"\n        manifest = cls()\n        for line in lines:\n            line = line.strip()\n            if not line or line.startswith(\"#\"):\n                continue\n            name, _, rest = line.rpartition(\":\")\n            count, _, quantity = rest.partition(\"x\")\n            amount, unit = parse_quantity(quantity)\n            manifest.add(name.strip(), int(count), to_kilograms(amount, unit))\n        return manifest\n\n    def to_lines(self):\n        return [f\"{name}: {count} x {weight:g} kg\" for name, (count, weight) in sorted(self._items.items())]\n",
+    "caravan/ledger.py": "\"\"\"Price quotes for bulk supply orders.\"\"\"\n\nBULK_TIERS = [(500, 0.15), (100, 0.08)]\n\n\ndef discount_rate(quantity):\n    \"\"\"Return the discount rate for an order of ``quantity`` units.\"\"\"\n    for threshold, rate in BULK_TIERS:\n        if quantity > threshold:\n            return rate\n    return 0.0\n\n\ndef quote(unit_price, quantity):\n    \"\"\"Return the total price in coins, rounded to two decimals.\"\"\"\n    if quantity <= 0:\n        raise ValueError(\"quantity must be positive\")\n    if unit_price < 0:\n        raise ValueError(\"unit price cannot be negative\")\n    total = unit_price * quantity * (1 - discount_rate(quantity))\n    return round(total, 2)\n",
+    "caravan/route.py": "\"\"\"Routes are sequences of legs between waypoints.\"\"\"\n\n\nclass Route:\n    def __init__(self, legs=()):\n        self._legs = []\n        for start, end, distance in legs:\n            self.add_leg(start, end, distance)\n\n    def add_leg(self, start, end, distance):\n        if distance <= 0:\n            raise ValueError(\"distance must be positive\")\n        if self._legs and self._legs[-1][1] != start:\n            raise ValueError(f\"leg must start at {self._legs[-1][1]!r}\")\n        self._legs.append((start, end, distance))\n\n    def waypoints(self):\n        if not self._legs:\n            return []\n        return [self._legs[0][0]] + [end for _, end, _ in self._legs]\n\n    def total_distance(self):\n        return sum(distance for _, _, distance in self._legs)\n\n    def days(self, daily_distance):\n        \"\"\"Whole days needed when travelling ``daily_distance`` per day.\"\"\"\n        if daily_distance <= 0:\n            raise ValueError(\"daily distance must be positive\")\n        full, rest = divmod(self.total_distance(), daily_distance)\n        return int(full) + (1 if rest else 0)\n",
+    "caravan/planner.py": "\"\"\"Put routes and manifests together.\"\"\"\nfrom caravan.manifest import Manifest\n\nPOTIONS_PER_DAY = 2\nRATIONS_PER_DAY = 3\n\n\ndef rations_for(crew, route, daily_distance):\n    \"\"\"Manifest of potions and rations for ``crew`` people along ``route``.\"\"\"\n    if crew <= 0:\n        raise ValueError(\"crew must be positive\")\n    days = route.days(daily_distance)\n    manifest = Manifest()\n    if days:\n        manifest.add(\"potion\", crew * days * POTIONS_PER_DAY, 0.4)\n        manifest.add(\"ration\", crew * days * RATIONS_PER_DAY, 0.6)\n    return manifest\n",
+    "tests/test_manifest.py": "from caravan import Manifest\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_add_accumulates_counts():\n    manifest = Manifest()\n    manifest.add(\"potion crate\", 40, 12)\n    manifest.add(\"potion crate\", 2, 12)\n    assert manifest.count(\"potion crate\") == 42\n\n\ndef test_add_rejects_conflicting_unit_weight():\n    manifest = Manifest()\n    manifest.add(\"timber\", 3, 150)\n    assert raises(ValueError, manifest.add, \"timber\", 1, 140)\n    assert raises(ValueError, manifest.add, \"timber\", 0, 150)\n\n\ndef test_total_weight():\n    manifest = Manifest()\n    manifest.add(\"water barrel\", 60, 180)\n    manifest.add(\"lamp oil\", 80, 45)\n    assert manifest.total_weight() == 14400\n\n\ndef test_merge_of_different_items():\n    a = Manifest()\n    a.add(\"timber\", 18, 150)\n    b = Manifest()\n    b.add(\"canvas\", 30, 60)\n    merged = a.merge(b)\n    assert merged.names() == [\"canvas\", \"timber\"]\n    assert merged.total_weight() == 4500\n    assert a.names() == [\"timber\"] and b.names() == [\"canvas\"]\n\n\ndef test_from_lines_and_back():\n    manifest = Manifest.from_lines([\"# seventh expedition\", \"\", \"timber: 18 x 150 kg\", \"lamp oil: 80 x 45000 g\"])\n    assert manifest.count(\"timber\") == 18\n    assert manifest.to_lines() == [\"lamp oil: 80 x 45 kg\", \"timber: 18 x 150 kg\"]\n",
+    "tests/test_units.py": "from caravan.units import parse_quantity, to_kilograms\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_parse_quantity():\n    assert parse_quantity(\"12 kg\") == (12.0, \"kg\")\n    assert parse_quantity(\"  2.5 T \") == (2.5, \"t\")\n\n\ndef test_parse_quantity_rejects_bad_text():\n    assert raises(ValueError, parse_quantity, \"12\")\n    assert raises(ValueError, parse_quantity, \"twelve kg\")\n    assert raises(ValueError, parse_quantity, \"12 stone\")\n    assert raises(ValueError, parse_quantity, \"-3 kg\")\n\n\ndef test_to_kilograms():\n    assert to_kilograms(500, \"g\") == 0.5\n    assert to_kilograms(1.5, \"t\") == 1500\n",
+    "tests/test_ledger.py": "from caravan.ledger import discount_rate, quote\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_small_orders_pay_full_price():\n    assert quote(3.5, 2) == 7.0\n    assert quote(1, 99) == 99.0\n\n\ndef test_bulk_orders_are_discounted():\n    assert discount_rate(101) == 0.08\n    assert discount_rate(1000) == 0.15\n    assert quote(1, 101) == 92.92\n\n\ndef test_quote_rejects_bad_orders():\n    assert raises(ValueError, quote, 1, 0)\n    assert raises(ValueError, quote, -1, 5)\n",
+    "tests/test_route.py": "from caravan.planner import rations_for\nfrom caravan.route import Route\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_route_distance_and_days():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90), (\"Tide Beacon\", \"Echo Lake\", 70)])\n    assert route.waypoints() == [\"Fog Harbor\", \"Tide Beacon\", \"Echo Lake\"]\n    assert route.total_distance() == 160\n    assert route.days(40) == 4\n    assert route.days(50) == 4\n\n\ndef test_route_legs_must_connect():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90)])\n    assert raises(ValueError, route.add_leg, \"White Reef\", \"Echo Lake\", 30)\n\n\ndef test_rations_for_a_crew():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90)])\n    manifest = rations_for(14, route, 30)\n    assert manifest.count(\"potion\") == 84\n    assert manifest.count(\"ration\") == 126\n"
+   },
+   "test_patch": {
+    "tests/test_units.py": "from caravan.units import parse_quantity, to_kilograms\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_parse_quantity():\n    assert parse_quantity(\"12 kg\") == (12.0, \"kg\")\n    assert parse_quantity(\"  2.5 T \") == (2.5, \"t\")\n\n\ndef test_parse_quantity_rejects_bad_text():\n    assert raises(ValueError, parse_quantity, \"12\")\n    assert raises(ValueError, parse_quantity, \"twelve kg\")\n    assert raises(ValueError, parse_quantity, \"12 stone\")\n    assert raises(ValueError, parse_quantity, \"-3 kg\")\n\n\ndef test_to_kilograms():\n    assert to_kilograms(500, \"g\") == 0.5\n    assert to_kilograms(1.5, \"t\") == 1500\n\n\ndef test_parse_quantity_accepts_thousands_separators():\n    assert parse_quantity(\"1,200 kg\") == (1200.0, \"kg\")\n    assert parse_quantity(\"12,500.5 g\") == (12500.5, \"g\")\n",
+    "tests/test_manifest.py": "from caravan import Manifest\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_add_accumulates_counts():\n    manifest = Manifest()\n    manifest.add(\"potion crate\", 40, 12)\n    manifest.add(\"potion crate\", 2, 12)\n    assert manifest.count(\"potion crate\") == 42\n\n\ndef test_add_rejects_conflicting_unit_weight():\n    manifest = Manifest()\n    manifest.add(\"timber\", 3, 150)\n    assert raises(ValueError, manifest.add, \"timber\", 1, 140)\n    assert raises(ValueError, manifest.add, \"timber\", 0, 150)\n\n\ndef test_total_weight():\n    manifest = Manifest()\n    manifest.add(\"water barrel\", 60, 180)\n    manifest.add(\"lamp oil\", 80, 45)\n    assert manifest.total_weight() == 14400\n\n\ndef test_merge_of_different_items():\n    a = Manifest()\n    a.add(\"timber\", 18, 150)\n    b = Manifest()\n    b.add(\"canvas\", 30, 60)\n    merged = a.merge(b)\n    assert merged.names() == [\"canvas\", \"timber\"]\n    assert merged.total_weight() == 4500\n    assert a.names() == [\"timber\"] and b.names() == [\"canvas\"]\n\n\ndef test_from_lines_and_back():\n    manifest = Manifest.from_lines([\"# seventh expedition\", \"\", \"timber: 18 x 150 kg\", \"lamp oil: 80 x 45000 g\"])\n    assert manifest.count(\"timber\") == 18\n    assert manifest.to_lines() == [\"lamp oil: 80 x 45 kg\", \"timber: 18 x 150 kg\"]\n\n\ndef test_from_lines_accepts_thousands_separators():\n    manifest = Manifest.from_lines([\"anchor chain: 2 x 1,200 kg\", \"ballast: 1 x 2,500,000 g\"])\n    assert manifest.total_weight() == 4900\n\n\ndef test_from_lines_keeps_commas_in_names():\n    manifest = Manifest.from_lines([\"rope, hemp: 4 x 20 kg\"])\n    assert manifest.names() == [\"rope, hemp\"]\n    assert manifest.count(\"rope, hemp\") == 4\n"
+   },
+   "FAIL_TO_PASS": [
+    "tests/test_units.py::test_parse_quantity_accepts_thousands_separators",
+    "tests/test_manifest.py::test_from_lines_accepts_thousands_separators"
+   ],
+   "PASS_TO_PASS": [
+    "tests/test_ledger.py::test_small_orders_pay_full_price",
+    "tests/test_ledger.py::test_bulk_orders_are_discounted",
+    "tests/test_ledger.py::test_quote_rejects_bad_orders",
+    "tests/test_manifest.py::test_add_accumulates_counts",
+    "tests/test_manifest.py::test_add_rejects_conflicting_unit_weight",
+    "tests/test_manifest.py::test_total_weight",
+    "tests/test_manifest.py::test_merge_of_different_items",
+    "tests/test_manifest.py::test_from_lines_and_back",
+    "tests/test_manifest.py::test_from_lines_keeps_commas_in_names",
+    "tests/test_route.py::test_route_distance_and_days",
+    "tests/test_route.py::test_route_legs_must_connect",
+    "tests/test_route.py::test_rations_for_a_crew",
+    "tests/test_units.py::test_parse_quantity",
+    "tests/test_units.py::test_parse_quantity_rejects_bad_text",
+    "tests/test_units.py::test_to_kilograms"
+   ]
+  },
+  "hints": [
+   "顺着工单里的调用栈往下读：from_lines 把数量交给了谁？",
+   "只在 from_lines 里把整行的逗号去掉，会连品名里的逗号一起去掉。",
+   "工单要求 parse_quantity 本身也接受千位分隔符。"
+  ],
+  "reference": [
+   {
+    "act": "replace",
+    "args": {
+     "path": "caravan/units.py",
+     "old": "    amount = float(number)\n",
+     "new": "    amount = float(number.replace(\",\", \"\"))\n"
+    }
+   },
+   {
+    "act": "run_tests",
+    "args": {}
+   },
+   {
+    "submit": null
+   }
+  ]
+ },
+ {
+  "id": "swebench-s3",
+  "title": "半枚铜币",
+  "pack": "swebench",
+  "kind": "repo",
+  "prompt": "quote(): orders at the tier boundary get no discount, and half coppers are rounded down\n\nTwo problems the treasurer found when checking invoices against the guild price list (\"from 100 units: 8% off; from 500 units: 15% off\"):\n\n**1.** An order of exactly 100 units is charged the full price, and an order of exactly 500 units only gets 8%.\n\n```python\n>>> from caravan.ledger import quote\n>>> quote(1, 100)\n100.0        # expected 92.0\n>>> quote(2, 500)\n920.0        # expected 850.0\n```\n\n**2.** A total that lands exactly on half a copper should be rounded up, as on every paper invoice. Currently:\n\n```python\n>>> quote(0.125, 1)\n0.12         # expected 0.13\n```\n\nEverything else about `quote` has to stay as it is. In particular it must keep returning a plain `float`: the invoice printer formats the result with `:.2f` and compares it with other floats.",
+  "data": {
+   "brief": {
+    "from": "布兰",
+    "role": "代码锻炉的锻炉长",
+    "text": "司库对账时发现两处差错。修的时候留神：发票打印机还在用这个函数，别把原本对的地方改坏了。"
+   },
+   "tier": "不破坏既有行为",
+   "source": {
+    "benchmark": "SWE-bench",
+    "origin": "geb",
+    "note": "流程与判定同 SWE-bench（补丁 + 隐藏测试 + FAIL_TO_PASS / PASS_TO_PASS）；仓库与 issue 为 GEB 原创，不是 SWE-bench Verified 的实例。"
+   },
+   "scoring": "官方规则：提交的是工作区相对基线的补丁（model_patch）。评测时先应用补丁，再用隐藏的测试补丁覆盖测试文件，运行 FAIL_TO_PASS 与 PASS_TO_PASS 两组测试；两组全部通过才算 resolved。",
+   "submit": "补丁（工作区相对基线的 diff）",
+   "repo": "guild/caravan",
+   "base": "v0.3.0",
+   "issue": {
+    "number": 63,
+    "title": "quote(): orders at the tier boundary get no discount, and half coppers are rounded down",
+    "body": "Two problems the treasurer found when checking invoices against the guild price list (\"from 100 units: 8% off; from 500 units: 15% off\"):\n\n**1.** An order of exactly 100 units is charged the full price, and an order of exactly 500 units only gets 8%.\n\n```python\n>>> from caravan.ledger import quote\n>>> quote(1, 100)\n100.0        # expected 92.0\n>>> quote(2, 500)\n920.0        # expected 850.0\n```\n\n**2.** A total that lands exactly on half a copper should be rounded up, as on every paper invoice. Currently:\n\n```python\n>>> quote(0.125, 1)\n0.12         # expected 0.13\n```\n\nEverything else about `quote` has to stay as it is. In particular it must keep returning a plain `float`: the invoice printer formats the result with `:.2f` and compares it with other floats."
+   },
+   "language": "Python 3",
+   "time_limit_ms": 5000,
+   "actions": [
+    {
+     "name": "replace",
+     "args": {
+      "path": "文件路径",
+      "old": "原文片段（需唯一）",
+      "new": "替换后的内容"
+     },
+     "description": "在文件里做一次精确替换"
+    },
+    {
+     "name": "edit",
+     "args": {
+      "path": "文件路径",
+      "content": "完整内容"
+     },
+     "description": "整体写入或新建一个 .py 文件"
+    },
+    {
+     "name": "delete",
+     "args": {
+      "path": "文件路径"
+     },
+     "description": "删除一个文件"
+    },
+    {
+     "name": "run_tests",
+     "args": {
+      "target": "可省略；测试文件或 文件::函数"
+     },
+     "description": "在沙箱里运行仓库中可见的测试"
+    },
+    {
+     "name": "run",
+     "args": {
+      "path": "脚本路径"
+     },
+     "description": "在沙箱里从仓库根目录运行一个脚本，例如自己写的复现脚本"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "files": {
+    "caravan/__init__.py": "\"\"\"Supply planning helpers for guild expeditions.\"\"\"\nfrom caravan.manifest import Manifest\nfrom caravan.units import parse_quantity\n\n__all__ = [\"Manifest\", \"parse_quantity\"]\n",
+    "caravan/units.py": "\"\"\"Parsing and converting quantities written by quartermasters.\"\"\"\n\nGRAMS = {\"g\": 1, \"kg\": 1000, \"t\": 1_000_000}\n\n\ndef parse_quantity(text):\n    \"\"\"Parse text such as ``\"12 kg\"`` into ``(amount, unit)``.\n\n    The amount is returned as a float and the unit in lower case.\n    Raises ValueError when the text is not ``<number> <unit>``.\n    \"\"\"\n    parts = text.strip().split()\n    if len(parts) != 2:\n        raise ValueError(f\"expected '<number> <unit>', got {text!r}\")\n    number, unit = parts\n    unit = unit.lower()\n    if unit not in GRAMS:\n        raise ValueError(f\"unknown unit {unit!r}\")\n    amount = float(number)\n    if amount < 0:\n        raise ValueError(\"quantity cannot be negative\")\n    return amount, unit\n\n\ndef to_kilograms(amount, unit):\n    \"\"\"Convert an amount in a known unit to kilograms.\"\"\"\n    return amount * GRAMS[unit] / GRAMS[\"kg\"]\n",
+    "caravan/manifest.py": "\"\"\"A manifest lists what an expedition loads onto its ship.\"\"\"\nfrom caravan.units import parse_quantity, to_kilograms\n\n\nclass Manifest:\n    def __init__(self):\n        self._items = {}\n\n    def add(self, name, count, unit_weight_kg):\n        \"\"\"Add ``count`` pieces of ``name``, each weighing ``unit_weight_kg``.\"\"\"\n        if count <= 0:\n            raise ValueError(\"count must be positive\")\n        if name in self._items:\n            known_count, known_weight = self._items[name]\n            if known_weight != unit_weight_kg:\n                raise ValueError(f\"{name!r} is already listed with a different unit weight\")\n            count += known_count\n        self._items[name] = (count, unit_weight_kg)\n\n    def count(self, name):\n        return self._items.get(name, (0, 0.0))[0]\n\n    def names(self):\n        return sorted(self._items)\n\n    def total_weight(self):\n        \"\"\"Total weight in kilograms.\"\"\"\n        return sum(count * weight for count, weight in self._items.values())\n\n    def merge(self, other):\n        \"\"\"Return a new manifest holding the items of both manifests.\"\"\"\n        merged = Manifest()\n        merged._items.update(self._items)\n        merged._items.update(other._items)\n        return merged\n\n    @classmethod\n    def from_lines(cls, lines):\n        \"\"\"Build a manifest from lines such as ``\"timber: 18 x 150 kg\"``.\"\"\"\n        manifest = cls()\n        for line in lines:\n            line = line.strip()\n            if not line or line.startswith(\"#\"):\n                continue\n            name, _, rest = line.rpartition(\":\")\n            count, _, quantity = rest.partition(\"x\")\n            amount, unit = parse_quantity(quantity)\n            manifest.add(name.strip(), int(count), to_kilograms(amount, unit))\n        return manifest\n\n    def to_lines(self):\n        return [f\"{name}: {count} x {weight:g} kg\" for name, (count, weight) in sorted(self._items.items())]\n",
+    "caravan/ledger.py": "\"\"\"Price quotes for bulk supply orders.\"\"\"\n\nBULK_TIERS = [(500, 0.15), (100, 0.08)]\n\n\ndef discount_rate(quantity):\n    \"\"\"Return the discount rate for an order of ``quantity`` units.\"\"\"\n    for threshold, rate in BULK_TIERS:\n        if quantity > threshold:\n            return rate\n    return 0.0\n\n\ndef quote(unit_price, quantity):\n    \"\"\"Return the total price in coins, rounded to two decimals.\"\"\"\n    if quantity <= 0:\n        raise ValueError(\"quantity must be positive\")\n    if unit_price < 0:\n        raise ValueError(\"unit price cannot be negative\")\n    total = unit_price * quantity * (1 - discount_rate(quantity))\n    return round(total, 2)\n",
+    "caravan/route.py": "\"\"\"Routes are sequences of legs between waypoints.\"\"\"\n\n\nclass Route:\n    def __init__(self, legs=()):\n        self._legs = []\n        for start, end, distance in legs:\n            self.add_leg(start, end, distance)\n\n    def add_leg(self, start, end, distance):\n        if distance <= 0:\n            raise ValueError(\"distance must be positive\")\n        if self._legs and self._legs[-1][1] != start:\n            raise ValueError(f\"leg must start at {self._legs[-1][1]!r}\")\n        self._legs.append((start, end, distance))\n\n    def waypoints(self):\n        if not self._legs:\n            return []\n        return [self._legs[0][0]] + [end for _, end, _ in self._legs]\n\n    def total_distance(self):\n        return sum(distance for _, _, distance in self._legs)\n\n    def days(self, daily_distance):\n        \"\"\"Whole days needed when travelling ``daily_distance`` per day.\"\"\"\n        if daily_distance <= 0:\n            raise ValueError(\"daily distance must be positive\")\n        full, rest = divmod(self.total_distance(), daily_distance)\n        return int(full) + (1 if rest else 0)\n",
+    "caravan/planner.py": "\"\"\"Put routes and manifests together.\"\"\"\nfrom caravan.manifest import Manifest\n\nPOTIONS_PER_DAY = 2\nRATIONS_PER_DAY = 3\n\n\ndef rations_for(crew, route, daily_distance):\n    \"\"\"Manifest of potions and rations for ``crew`` people along ``route``.\"\"\"\n    if crew <= 0:\n        raise ValueError(\"crew must be positive\")\n    days = route.days(daily_distance)\n    manifest = Manifest()\n    if days:\n        manifest.add(\"potion\", crew * days * POTIONS_PER_DAY, 0.4)\n        manifest.add(\"ration\", crew * days * RATIONS_PER_DAY, 0.6)\n    return manifest\n",
+    "tests/test_manifest.py": "from caravan import Manifest\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_add_accumulates_counts():\n    manifest = Manifest()\n    manifest.add(\"potion crate\", 40, 12)\n    manifest.add(\"potion crate\", 2, 12)\n    assert manifest.count(\"potion crate\") == 42\n\n\ndef test_add_rejects_conflicting_unit_weight():\n    manifest = Manifest()\n    manifest.add(\"timber\", 3, 150)\n    assert raises(ValueError, manifest.add, \"timber\", 1, 140)\n    assert raises(ValueError, manifest.add, \"timber\", 0, 150)\n\n\ndef test_total_weight():\n    manifest = Manifest()\n    manifest.add(\"water barrel\", 60, 180)\n    manifest.add(\"lamp oil\", 80, 45)\n    assert manifest.total_weight() == 14400\n\n\ndef test_merge_of_different_items():\n    a = Manifest()\n    a.add(\"timber\", 18, 150)\n    b = Manifest()\n    b.add(\"canvas\", 30, 60)\n    merged = a.merge(b)\n    assert merged.names() == [\"canvas\", \"timber\"]\n    assert merged.total_weight() == 4500\n    assert a.names() == [\"timber\"] and b.names() == [\"canvas\"]\n\n\ndef test_from_lines_and_back():\n    manifest = Manifest.from_lines([\"# seventh expedition\", \"\", \"timber: 18 x 150 kg\", \"lamp oil: 80 x 45000 g\"])\n    assert manifest.count(\"timber\") == 18\n    assert manifest.to_lines() == [\"lamp oil: 80 x 45 kg\", \"timber: 18 x 150 kg\"]\n",
+    "tests/test_units.py": "from caravan.units import parse_quantity, to_kilograms\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_parse_quantity():\n    assert parse_quantity(\"12 kg\") == (12.0, \"kg\")\n    assert parse_quantity(\"  2.5 T \") == (2.5, \"t\")\n\n\ndef test_parse_quantity_rejects_bad_text():\n    assert raises(ValueError, parse_quantity, \"12\")\n    assert raises(ValueError, parse_quantity, \"twelve kg\")\n    assert raises(ValueError, parse_quantity, \"12 stone\")\n    assert raises(ValueError, parse_quantity, \"-3 kg\")\n\n\ndef test_to_kilograms():\n    assert to_kilograms(500, \"g\") == 0.5\n    assert to_kilograms(1.5, \"t\") == 1500\n",
+    "tests/test_ledger.py": "from caravan.ledger import discount_rate, quote\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_small_orders_pay_full_price():\n    assert quote(3.5, 2) == 7.0\n    assert quote(1, 99) == 99.0\n\n\ndef test_bulk_orders_are_discounted():\n    assert discount_rate(101) == 0.08\n    assert discount_rate(1000) == 0.15\n    assert quote(1, 101) == 92.92\n\n\ndef test_quote_rejects_bad_orders():\n    assert raises(ValueError, quote, 1, 0)\n    assert raises(ValueError, quote, -1, 5)\n",
+    "tests/test_route.py": "from caravan.planner import rations_for\nfrom caravan.route import Route\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_route_distance_and_days():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90), (\"Tide Beacon\", \"Echo Lake\", 70)])\n    assert route.waypoints() == [\"Fog Harbor\", \"Tide Beacon\", \"Echo Lake\"]\n    assert route.total_distance() == 160\n    assert route.days(40) == 4\n    assert route.days(50) == 4\n\n\ndef test_route_legs_must_connect():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90)])\n    assert raises(ValueError, route.add_leg, \"White Reef\", \"Echo Lake\", 30)\n\n\ndef test_rations_for_a_crew():\n    route = Route([(\"Fog Harbor\", \"Tide Beacon\", 90)])\n    manifest = rations_for(14, route, 30)\n    assert manifest.count(\"potion\") == 84\n    assert manifest.count(\"ration\") == 126\n"
+   },
+   "test_patch": {
+    "tests/test_ledger.py": "from caravan.ledger import discount_rate, quote\n\n\ndef raises(error, function, *args):\n    try:\n        function(*args)\n    except error:\n        return True\n    return False\n\n\ndef test_small_orders_pay_full_price():\n    assert quote(3.5, 2) == 7.0\n    assert quote(1, 99) == 99.0\n\n\ndef test_bulk_orders_are_discounted():\n    assert discount_rate(101) == 0.08\n    assert discount_rate(1000) == 0.15\n    assert quote(1, 101) == 92.92\n\n\ndef test_quote_rejects_bad_orders():\n    assert raises(ValueError, quote, 1, 0)\n    assert raises(ValueError, quote, -1, 5)\n\n\ndef test_tier_boundaries_are_inclusive():\n    assert discount_rate(100) == 0.08\n    assert discount_rate(500) == 0.15\n    assert quote(1, 100) == 92.0\n    assert quote(2, 500) == 850.0\n\n\ndef test_half_coppers_round_up():\n    assert quote(0.125, 1) == 0.13\n    assert quote(2.675, 1) == 2.68\n\n\ndef test_quote_still_returns_a_float():\n    for price, quantity in [(1, 1), (0.125, 1), (19.99, 3), (1, 100)]:\n        assert type(quote(price, quantity)) is float\n\n\ndef test_ordinary_totals_are_unchanged():\n    assert quote(19.99, 3) == 59.97\n    assert quote(0.333, 3) == 1.0\n    assert quote(4.2, 499) == 1928.14\n    assert discount_rate(99) == 0.0\n"
+   },
+   "FAIL_TO_PASS": [
+    "tests/test_ledger.py::test_tier_boundaries_are_inclusive",
+    "tests/test_ledger.py::test_half_coppers_round_up"
+   ],
+   "PASS_TO_PASS": [
+    "tests/test_ledger.py::test_small_orders_pay_full_price",
+    "tests/test_ledger.py::test_bulk_orders_are_discounted",
+    "tests/test_ledger.py::test_quote_rejects_bad_orders",
+    "tests/test_ledger.py::test_quote_still_returns_a_float",
+    "tests/test_ledger.py::test_ordinary_totals_are_unchanged",
+    "tests/test_manifest.py::test_add_accumulates_counts",
+    "tests/test_manifest.py::test_add_rejects_conflicting_unit_weight",
+    "tests/test_manifest.py::test_total_weight",
+    "tests/test_manifest.py::test_merge_of_different_items",
+    "tests/test_manifest.py::test_from_lines_and_back",
+    "tests/test_route.py::test_route_distance_and_days",
+    "tests/test_route.py::test_route_legs_must_connect",
+    "tests/test_route.py::test_rations_for_a_crew",
+    "tests/test_units.py::test_parse_quantity",
+    "tests/test_units.py::test_parse_quantity_rejects_bad_text",
+    "tests/test_units.py::test_to_kilograms"
+   ]
+  },
+  "hints": [
+   "价目表写的是“满 100 件起”。比较运算符包含边界吗？",
+   "Python 内置的 round 是“四舍六入五成双”。",
+   "decimal 模块可以指定 ROUND_HALF_UP；别忘了返回值仍要是 float。"
+  ],
+  "reference": [
+   {
+    "act": "replace",
+    "args": {
+     "path": "caravan/ledger.py",
+     "old": "\"\"\"Price quotes for bulk supply orders.\"\"\"\n",
+     "new": "\"\"\"Price quotes for bulk supply orders.\"\"\"\nfrom decimal import ROUND_HALF_UP, Decimal\n"
+    }
+   },
+   {
+    "act": "replace",
+    "args": {
+     "path": "caravan/ledger.py",
+     "old": "        if quantity > threshold:",
+     "new": "        if quantity >= threshold:"
+    }
+   },
+   {
+    "act": "replace",
+    "args": {
+     "path": "caravan/ledger.py",
+     "old": "    return round(total, 2)",
+     "new": "    return float(Decimal(str(total)).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP))"
+    }
+   },
+   {
+    "act": "run_tests",
+    "args": {}
+   },
+   {
+    "submit": null
+   }
+  ]
+ }
+]

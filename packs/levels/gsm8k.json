@@ -1,0 +1,225 @@
+[
+ {
+  "id": "gsm8k-s1",
+  "title": "鸭蛋摊的进账",
+  "pack": "gsm8k",
+  "kind": "ledger",
+  "prompt": "Janet’s ducks lay 16 eggs per day. She eats three for breakfast every morning and bakes muffins for her friends every day with four. She sells the remainder at the farmers' market daily for $2 per fresh duck egg. How much in dollars does she make every day at the farmers' market?",
+  "data": {
+   "brief": {
+    "from": "米洛",
+    "role": "集市补给官",
+    "text": "农妇珍妮特每天来集市卖鸭蛋。商会要核她一天的进账，这是她自己报上来的话，一字没改。"
+   },
+   "tier": "2 步推理",
+   "source": {
+    "benchmark": "GSM8K",
+    "task_id": "test:0",
+    "split": "test",
+    "url": "https://github.com/openai/grade-school-math/blob/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl",
+    "license": "MIT",
+    "version": "3101c7d5072418e28b9008a6636bde82a006892c",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则：取解答中 #### 之后的数字，去掉千位分隔符后与参考答案逐字符比较。",
+   "actions": [
+    {
+     "name": "calc",
+     "args": {
+      "expr": "算式，如 (16-3-4)*2"
+     },
+     "description": "在账页上记一步计算，对应数据集里的 <<算式=结果>> 标注"
+    },
+    {
+     "name": "clear",
+     "args": {},
+     "description": "清空账页"
+    }
+   ],
+   "submit": "最终数字"
+  },
+  "answer": "Janet sells 16 - 3 - 4 = <<16-3-4=9>>9 duck eggs a day.\nShe makes 9 * 2 = $<<9*2=18>>18 every day at the farmer’s market.\n#### 18",
+  "hints": [
+   "参考解的第 1 步：Janet sells 16 - 3 - 4 = 9 duck eggs a day."
+  ],
+  "reference": [
+   {
+    "act": "calc",
+    "args": {
+     "expr": "16-3-4"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "9*2"
+    }
+   },
+   {
+    "submit": "18"
+   }
+  ]
+ },
+ {
+  "id": "gsm8k-s2",
+  "title": "糕饼铺的订单",
+  "pack": "gsm8k",
+  "kind": "ledger",
+  "prompt": "Toula went to the bakery and bought various types of pastries. She bought 3 dozen donuts which cost $68 per dozen, 2 dozen mini cupcakes which cost $80 per dozen, and 6 dozen mini cheesecakes for $55 per dozen. How much was the total cost?",
+  "data": {
+   "brief": {
+    "from": "米洛",
+    "role": "集市补给官",
+    "text": "远征队的庆功宴要订糕点。图拉把糕饼铺的报价抄了回来，你把总价算清楚再签字。"
+   },
+   "tier": "4 步推理",
+   "source": {
+    "benchmark": "GSM8K",
+    "task_id": "test:11",
+    "split": "test",
+    "url": "https://github.com/openai/grade-school-math/blob/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl",
+    "license": "MIT",
+    "version": "3101c7d5072418e28b9008a6636bde82a006892c",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则：取解答中 #### 之后的数字，去掉千位分隔符后与参考答案逐字符比较。",
+   "actions": [
+    {
+     "name": "calc",
+     "args": {
+      "expr": "算式，如 (16-3-4)*2"
+     },
+     "description": "在账页上记一步计算，对应数据集里的 <<算式=结果>> 标注"
+    },
+    {
+     "name": "clear",
+     "args": {},
+     "description": "清空账页"
+    }
+   ],
+   "submit": "最终数字"
+  },
+  "answer": "The total charge for the doughnuts was 3 x $68 = $<<3*68=204>>204.\nThe total charge for the mini cupcakes was 2 x $80 = $<<2*80=160>>160.\nThe total charge for the mini cheesecakes was 6 x $55 = $<<6*55=330>>330.\nTherefore the total amount Toula paid for the pastries was $204 + $160 + $330 = $<<204+160+330=694>>694.\n#### 694",
+  "hints": [
+   "参考解的第 1 步：The total charge for the doughnuts was 3 x $68 = $204.",
+   "参考解的第 2 步：The total charge for the mini cupcakes was 2 x $80 = $160.",
+   "参考解的第 3 步：The total charge for the mini cheesecakes was 6 x $55 = $330."
+  ],
+  "reference": [
+   {
+    "act": "calc",
+    "args": {
+     "expr": "3*68"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "2*80"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "6*55"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "204+160+330"
+    }
+   },
+   {
+    "submit": "694"
+   }
+  ]
+ },
+ {
+  "id": "gsm8k-s3",
+  "title": "信鸽驿站的年费",
+  "pack": "gsm8k",
+  "kind": "ledger",
+  "prompt": "Aleena subscribed to a streaming service that charges her $140 per month. If the streaming company charged her the initial amount for the first half of the year and then charged her 10% less money on the other half of the year, calculate the total amount she had paid for the streaming service by the end of the year.",
+  "data": {
+   "brief": {
+    "from": "米洛",
+    "role": "集市补给官",
+    "text": "阿莉娜给公会订了信鸽驿站，下半年有折扣。账房要一个全年总数，差一枚铜币都不行。"
+   },
+   "tier": "6 步推理",
+   "source": {
+    "benchmark": "GSM8K",
+    "task_id": "test:63",
+    "split": "test",
+    "url": "https://github.com/openai/grade-school-math/blob/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl",
+    "license": "MIT",
+    "version": "3101c7d5072418e28b9008a6636bde82a006892c",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则：取解答中 #### 之后的数字，去掉千位分隔符后与参考答案逐字符比较。",
+   "actions": [
+    {
+     "name": "calc",
+     "args": {
+      "expr": "算式，如 (16-3-4)*2"
+     },
+     "description": "在账页上记一步计算，对应数据集里的 <<算式=结果>> 标注"
+    },
+    {
+     "name": "clear",
+     "args": {},
+     "description": "清空账页"
+    }
+   ],
+   "submit": "最终数字"
+  },
+  "answer": "A year has twelve months, so a half of the year is 12/2 = <<12/2=6>>6 months,\nFor the first six months, the streaming service charged her a total of 6*140 = $<<6*140=840>>840\nFor the next half of the year, the streaming service company charged her 10/100*140 = $<<10/100*140=14>>14 less\nShe paid $140-$14 = $<<140-14=126>>126 each month for the remaining half of the year,\nIn total, she paid 126*6 = $<<126*6=756>>756 for the other half of the year for the streaming service.\nThe total amount of money she paid at the end of the year is $840+$756 = $<<840+756=1596>>1596\n#### 1596",
+  "hints": [
+   "参考解的第 1 步：A year has twelve months, so a half of the year is 12/2 = 6 months,",
+   "参考解的第 2 步：For the first six months, the streaming service charged her a total of 6*140 = $840",
+   "参考解的第 3 步：For the next half of the year, the streaming service company charged her 10/100*140 = $14 less"
+  ],
+  "reference": [
+   {
+    "act": "calc",
+    "args": {
+     "expr": "12/2"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "6*140"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "10/100*140"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "140-14"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "126*6"
+    }
+   },
+   {
+    "act": "calc",
+    "args": {
+     "expr": "840+756"
+    }
+   },
+   {
+    "submit": "1596"
+   }
+  ]
+ }
+]

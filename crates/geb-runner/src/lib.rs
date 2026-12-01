@@ -1,16 +1,20 @@
-//! Static task import and bounded process execution. This does not execute user code.
+//! Static task import, bounded worker execution, and the code-level sandbox.
 mod import;
 mod process;
+mod sandbox;
 use geb_challenge::Definition;
 pub use import::*;
 pub use process::*;
+pub use sandbox::Sandbox;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path};
 
 pub const MAX_PAYLOAD: usize = 2 * 1024 * 1024;
-pub const EVALUATOR_VERSION: &str = "geb-static-v1";
+pub const EVALUATOR_VERSION: &str = "geb-static-v2";
+pub use geb_challenge::scoring::{extract_math_answer, gsm8k_extract as extract_gsm8k, valid_grid};
+use geb_challenge::scoring;
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct RunnerError(pub String);
@@ -45,21 +49,6 @@ pub struct Task {
 }
 fn failure(message: &str) -> RunnerError {
     RunnerError(message.into())
-}
-pub fn valid_grid(v: &Value) -> bool {
-    let Some(rows) = v.as_array() else {
-        return false;
-    };
-    if rows.is_empty() || rows.len() > 30 {
-        return false;
-    }
-    let width = rows[0].as_array().map(Vec::len).unwrap_or(0);
-    (1..=30).contains(&width)
-        && rows.iter().all(|r| {
-            r.as_array().is_some_and(|r| {
-                r.len() == width && r.iter().all(|v| v.as_u64().is_some_and(|n| n < 10))
-            })
-        })
 }
 impl Task {
     pub fn validate(&self) -> Result<()> {
@@ -244,19 +233,32 @@ impl Task {
             Value::Null
         };
         let kind = match self.kind.as_str() {
-            "arc" => "arc",
+            "arc" => {
+                data["scoring"] = json!("每个测试输出逐格精确匹配；本地一次提交全部输出，整场最多 3 次提交。");
+                "arc"
+            }
             "tool" => {
                 data["template"] = json!({"name":"","arguments":{}});
                 "tool"
             }
             "text" => "text",
             "math" => {
-                data["evaluator_note"] = json!("本地练习仅比较最终答案的字面形式（可填写 \\boxed{...}）；不判断数学等价，不产生官方 MATH 成绩。");
-                "text"
+                data["scoring"] = json!("取最后一个 \\boxed{} 里的答案，按 hendrycks/math 的 is_equiv 做 LaTeX 归一化后逐字符比较；不是符号等价。");
+                data["submit"] = json!("最终答案（LaTeX）");
+                "math"
+            }
+            "gsm8k" => {
+                data["scoring"] = json!("取 #### 之后的数字，去掉千位分隔符后与参考答案逐字符比较。");
+                data["submit"] = json!("最终数字");
+                data["actions"] = json!([{"name":"calc","args":{"expr":"算式"},"description":"在账页上记一步计算"},{"name":"clear","args":{},"description":"清空账页"}]);
+                "ledger"
             }
             "catalog" => "catalog",
             _ => "number",
         };
+        data["source"] = json!({"benchmark":self.pack.to_uppercase(),"task_id":self.upstream_task_id,
+            "split":self.provenance.split,"url":self.provenance.source_url,"license":self.provenance.license,
+            "version":self.provenance.upstream_version,"origin":self.provenance.origin});
         Definition {
             id: self.id.clone(),
             title: self.title.clone(),
@@ -267,6 +269,8 @@ impl Task {
             answer: Value::Null,
             hints: vec![],
             external: true,
+            private: Value::Null,
+            reference: vec![],
         }
     }
     pub fn summary(&self) -> Value {
@@ -347,21 +351,6 @@ pub struct Evaluation {
     pub passed: usize,
     pub total: usize,
 }
-/// Match the upstream GSM8K marker extraction; the UI may also submit a bare answer.
-pub fn extract_gsm8k(text: &str) -> Option<String> {
-    let suffix = text.split_once("#### ")?.1;
-    let value: String = suffix
-        .chars()
-        .enumerate()
-        .take_while(|(i, c)| c.is_ascii_digit() || *c == '.' || *c == ',' || (*i == 0 && *c == '-'))
-        .map(|(_, c)| c)
-        .collect();
-    if value.is_empty() || value == "-" {
-        None
-    } else {
-        Some(value.replace(',', ""))
-    }
-}
 fn normalize_number(value: &Value) -> Option<String> {
     let text = value
         .as_str()
@@ -402,44 +391,6 @@ fn normalize_number(value: &Value) -> Option<String> {
         }
     ))
 }
-/// Read the final boxed answer without flattening nested LaTeX braces.
-/// Escaped braces are literal characters, not grouping delimiters.
-pub fn extract_math_answer(text: &str) -> Option<&str> {
-    let (start, marker) = ["\\boxed{", "\\fbox{"]
-        .into_iter()
-        .filter_map(|marker| text.rfind(marker).map(|start| (start, marker)))
-        .max_by_key(|(start, _)| *start)?;
-    let start = start + marker.len();
-    let mut depth = 1;
-    let mut escaped = false;
-    for (offset, c) in text[start..].char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        match c {
-            '\\' => escaped = true,
-            '{' => depth += 1,
-            '}' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(text[start..start + offset].trim()).filter(|s| !s.is_empty());
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-fn math_literal(value: &Value) -> Option<&str> {
-    let text = value.as_str()?.trim();
-    let answer = if text.contains("\\boxed{") || text.contains("\\fbox{") {
-        extract_math_answer(text)?
-    } else {
-        text
-    };
-    (!answer.is_empty()).then_some(answer)
-}
 pub fn evaluate(req: WorkerRequest) -> Result<Evaluation> {
     if req.protocol_version != "1" {
         return Err(failure("Worker 协议版本不匹配"));
@@ -451,33 +402,10 @@ pub fn evaluate(req: WorkerRequest) -> Result<Evaluation> {
     }
     let answer = &req.answer;
     let (passed, total) = match task.kind.as_str() {
-        "gsm8k" => {
-            let text = answer
-                .as_str()
-                .map(String::from)
-                .or_else(|| answer.is_number().then(|| answer.to_string()))
-                .unwrap_or_default();
-            let candidate = if text.contains("#### ") {
-                extract_gsm8k(&text)
-            } else {
-                let clean = text.trim().replace(',', "");
-                if !clean.is_empty()
-                    && clean
-                        .chars()
-                        .enumerate()
-                        .all(|(i, c)| c.is_ascii_digit() || c == '.' || (i == 0 && c == '-'))
-                {
-                    Some(clean)
-                } else {
-                    None
-                }
-            };
-            (
-                (candidate.is_some() && candidate == extract_gsm8k(task.expected.as_str().unwrap()))
-                    as usize,
-                1,
-            )
-        }
+        "gsm8k" => (
+            scoring::gsm8k_correct(answer, task.expected.as_str().unwrap()) as usize,
+            1,
+        ),
         "arc" => {
             let expected = task.expected.as_array().unwrap();
             let outputs = answer.as_array();
@@ -499,13 +427,15 @@ pub fn evaluate(req: WorkerRequest) -> Result<Evaluation> {
                 1,
             )
         }
-        "math" => {
-            let candidate = math_literal(answer);
-            (
-                (candidate.is_some() && candidate == math_literal(&task.expected)) as usize,
-                1,
-            )
-        }
+        "math" => (
+            answer
+                .as_str()
+                .and_then(scoring::math_final)
+                .zip(task.expected.as_str().and_then(scoring::math_final))
+                .is_some_and(|(candidate, reference)| scoring::math_equiv(candidate, reference))
+                as usize,
+            1,
+        ),
         "tool" => ((answer == &task.expected) as usize, 1),
         "text" => (
             (answer.as_str().map(|s| s.trim().to_lowercase())

@@ -1,6 +1,6 @@
 {
   "id": "org.geb.webarena",
-  "pack_version": "0.3.0",
+  "pack_version": "0.5.0",
   "protocol_version": "1",
   "benchmark": {
     "name": "WebArena",
@@ -9,7 +9,7 @@
     "authorization": "not_configured"
   },
   "runtime": {
-    "native": "geb-native-v1",
+    "native": "geb-level-v2",
     "official": "not_configured"
   },
   "evaluation": {
@@ -19,5 +19,9 @@
   "security": {
     "network": "deny",
     "code_execution": false
+  },
+  "level": {
+    "reproduces": "WebArena 的任务形式：意图、可访问性树观察、click / type / goto / stop 动作；按 string_match、url_match、program_html 三类评测器判定。",
+    "differs": "网站是本地模拟站点，不是官方自托管的站点集群；fuzzy_match 用确定性规则代替 LLM 判分。"
   }
 }

@@ -1,157 +1,357 @@
-import { drawPastoral } from './pastoral';
+import * as THREE from 'three';
+import { createTree, createCabin, createEntity, createLantern, createBoat, createCompanion, createFlower, createContainer, createFloodlight, createCrane } from './world-models';
+import { createWeather } from './world-weather';
 import { voyageBoatPosition } from './lake-voyage';
+import { echoColors } from './field-notes';
 import type { Entity, WorldScene, Position } from './types';
 
-const T = 32, W = 512, H = 384;
-const palette = { grass: ['#304c46','#314e47','#35534a','#2d4943'], path: ['#747463','#777866','#7d7d69','#717562'], wall: '#354440', light: '#b6e3b4' };
-// Ground, paving, masonry, water and accent for the ten native regions.
-const themes: Record<string, string[]> = {
- gsm8k:['#414c39','#857457','#6b6550','#365f68','#e6bd79'],
- math:['#42445c','#77738b','#59566f','#444d76','#c8b4ef'],
- arc12:['#354e56','#6a8589','#465d6a','#345874','#9cdbe2'],
- arc3:['#3e3c50','#696179','#51475d','#423653','#daa4e2'],
- osworld:['#344c48','#627c72','#465d57','#315e57','#8acbb1'],
- swebench:['#493c39','#78635b','#624944','#9b5034','#ed9b84'],
- webarena:['#4e4839','#8c7b59','#66583e','#42625d','#e2ba77'],
- bfcl:['#3d4a3c','#6d7d5b','#4b5e49','#3c5d63','#c4dfa3'],
- gaia:['#344f51','#7a8c7a','#4c6566','#315c79','#88bedc'],
- livecodebench:['#423c54','#756887','#564963','#3c476e','#c5a0ed'],
+// One authoritative game tile is roughly three metres. All movement and
+// collision remain on the server; this camera interpolates accepted positions.
+const EYE = .62;
+const bridgeTiles = new Set(['6,9','7,9','9,4','10,4']);
+const demo:WorldScene = {
+ run_id:'preview', actor:'human',
+ world_view:{id:'guild',name:'公会前哨',width:16,height:12,player:{x:7,y:9},facing:'up',
+  tiles:Array.from({length:12},(_,y)=>Array.from({length:16},(_,x)=>x===0||y===0||x===15||y===11?1:x>=6&&x<=8||y===4||y===8?3:0)),
+  entities:[{id:'mentor',kind:'mentor',name:'艾琳 · 通讯终端',position:{x:7,y:5},challenge_id:null,completed:false},{id:'guild_portal',kind:'portal',name:'公会传送门',position:{x:7,y:2},challenge_id:null,completed:false}]},
+ progress:{inventory:[],completed:[],quest_started:false,portal_open:false}
 };
+
+type Hit = {kind:'entity';id:string;name:string}|{kind:'companion'|'voyage';name:string}|{kind:'tile';position:Position};
+
+function dispose(root:THREE.Object3D) {
+ const geometries=new Set<THREE.BufferGeometry>(), materials=new Set<THREE.Material>(), textures=new Set<THREE.Texture>();
+ root.traverse(object=>{
+  if(!(object instanceof THREE.Mesh))return;
+  if(object instanceof THREE.InstancedMesh)object.dispose();
+  geometries.add(object.geometry);
+  for(const material of Array.isArray(object.material)?object.material:[object.material]) {
+   materials.add(material);
+   for(const value of Object.values(material))if(value instanceof THREE.Texture)textures.add(value);
+  }
+ });
+ geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+ root.clear();
+}
+
+function surface(color:string, type:'stone'|'ground'|'wood'='stone') {
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d')!;ctx.fillStyle=color;ctx.fillRect(0,0,128,128);
+ let seed=39;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<3400;i++){
+  const shade=random()>.5?'255,255,255':'0,0,0';ctx.fillStyle=`rgba(${shade},${random()*.13})`;
+  ctx.fillRect(random()*128,random()*128,type==='wood'?random()*38+3:random()*2+1,type==='wood'?1:random()*2+1);
+ }
+ if(type==='stone'){
+  ctx.strokeStyle='#00000022';ctx.lineWidth=.5;
+  for(let i=0;i<8;i++){const x=random()*128,y=random()*128;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+8,y+random()*10);ctx.lineTo(x+14,y+random()*18);ctx.stroke();}
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=4;
+ return new THREE.MeshStandardMaterial({map:texture,color:0xffffff,roughness:type==='wood'?.9:.97,bumpMap:texture,bumpScale:.012});
+}
+
 export class WorldRenderer {
- private ctx: CanvasRenderingContext2D;
- private scene = document.createElement('canvas');
- private sc: CanvasRenderingContext2D;
- private o: WorldScene | null = null;
- private frame = 0;
- private at: Position = { x: 7, y: 9 };
- private companionAt:Position|null=null;
- private last = 0;
- private hovered: string | null = null;
- private reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
- private destroyed = false;
- onEntity: (id: string) => void = () => {};
- onTile: (p: Position) => void = () => {};
+ private renderer:THREE.WebGLRenderer|null=null;
+ private scene=new THREE.Scene();
+ private weather:ReturnType<typeof createWeather>|null=null;
+ private camera=new THREE.PerspectiveCamera(72,4/3,.035,90);
+ private world=new THREE.Group();
+ private water:THREE.Mesh|null=null;
+ private boat:THREE.Group|null=null;
+ private companion:THREE.Group|null=null;
+ private sun=new THREE.DirectionalLight('#fff0d4',3.1);
+ private skyLight=new THREE.HemisphereLight('#c4d6e7','#444034',2.1);
+ private raycaster=new THREE.Raycaster();
+ private o:WorldScene=demo;
+ private at:Position={...demo.world_view.player};
+ private signature='';
+ private yaw=0;
+ private pitch=-.035;
+ private last=0;
+ private frame=0;
+ private destroyed=false;
+ private reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ private drag:{x:number;y:number;id:number;touch:boolean;moved:boolean}|null=null;
+ private suppressClick=false;
+ private releasedAt=0;
+ private wasLocked=false;
+ private pause:HTMLElement;
+ private sensitivity=.003;
+ private rainEnabled=true;
+ private events=new AbortController();
+ private resize:ResizeObserver;
+ private viewport:HTMLDivElement;
+ private controls:HTMLDivElement;
+ private tooltip:HTMLDivElement;
+ private status:HTMLDivElement;
+ private lockButton:HTMLButtonElement;
+ private error:HTMLDivElement|null=null;
+ onEntity:(id:string)=>void=()=>{};
+ onTile:(p:Position)=>void=()=>{};
  onCompanion:()=>void=()=>{};
  onVoyage:()=>void=()=>{};
- constructor(private canvas: HTMLCanvasElement) {
-  canvas.width = W * 2; canvas.height = H * 2;
-  this.ctx = canvas.getContext('2d')!;
-  this.scene.width = W; this.scene.height = H; this.sc = this.scene.getContext('2d')!;
-  canvas.addEventListener('pointermove', e => { const p = this.point(e); this.hovered = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y)?.id ?? null; canvas.style.cursor = this.hovered||this.friendHit(e)||this.voyageHit(e) ? 'pointer' : 'crosshair'; });
-  canvas.addEventListener('pointerleave', () => this.hovered = null);
-  canvas.addEventListener('click', e => { if(this.friendHit(e)){this.onCompanion();return;}if(this.voyageHit(e)){this.onVoyage();return;}const p = this.point(e); const n = this.o?.world_view.entities.find(n => n.position.x === p.x && n.position.y === p.y); if (n) this.onEntity(n.id); else this.onTile(p); });
-  requestAnimationFrame(t => this.draw(t));
- }
- private point(e: PointerEvent | MouseEvent): Position { const r = this.canvas.getBoundingClientRect(); return { x: Math.floor((e.clientX - r.left) / r.width * 16), y: Math.floor((e.clientY - r.top) / r.height * 12) }; }
- private voyageHit(e:PointerEvent|MouseEvent){
-  const voyage=this.o?.world_view.voyage;if(!voyage)return false;
-  const r=this.canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
-  const boat=voyageBoatPosition(voyage,performance.now(),this.reduced);
-  return x>=128&&x<=177&&y>=332&&y<=379
-   ||Math.abs(x-boat.x)<=24&&y>=boat.y-31&&y<=boat.y+13
-   ||voyage.status==='complete'&&(voyage.ending==='harbor'?x>=122&&x<=141&&y>=307&&y<=346:x>=143&&x<=166&&y>=313&&y<=344);
- }
- private friendHit(e:PointerEvent|MouseEvent){
-  if(!this.companionAt||!this.o?.world_view.companion)return false;
-  const r=this.canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
-  return Math.abs(x-(this.companionAt.x*T+16))<12&&Math.abs(y-(this.companionAt.y*T+8))<14;
- }
- set(o: WorldScene) { if (!this.o || this.o.run_id !== o.run_id){this.at = { ...o.world_view.player };this.companionAt=null;} this.o = o; }
- destroy() { this.destroyed = true; }
- private rect(x: number, y: number, w: number, h: number, color: string) { this.sc.fillStyle = color; this.sc.fillRect(Math.round(x), Math.round(y), w, h); }
- private diamond(x: number, y: number, size: number, color: string) { const c = this.sc; c.fillStyle = color; c.beginPath(); c.moveTo(x, y-size); c.lineTo(x+size,y); c.lineTo(x,y+size); c.lineTo(x-size,y); c.fill(); }
- private tree(x: number, y: number, n: number) { this.rect(x-13,y+5,28,9,'#223a36'); this.rect(x-3,y-7,7,18,'#76624a');this.rect(x-15,y-20,30,18,'#254c43');this.rect(x-10,y-29,22,12,'#315e4c');this.rect(x-17,y-17,34,11,'#35674f');this.rect(x-10,y-26,14,8,'#41785b');this.rect(x-5,y-29,10,3,'#588866');this.rect(x+7,y-12,7,5,'#2b5746'); if(n%3===0){this.rect(x-8,y-14,3,3,'#d9a16d');this.rect(x+6,y-22,3,3,'#d9a16d');} }
- private lantern(x: number, y: number, t: number) { this.rect(x-2,y-1,4,19,'#3c4440');this.rect(x-5,y-8,10,11,'#424843');this.rect(x-3,y-6,6,7,'#efc987');this.rect(x-1,y-5,2,5,'#fff2ba'); const c=this.sc;const g=c.createRadialGradient(x,y,2,x,y,22);g.addColorStop(0,`rgba(255,204,130,${.14+Math.sin(t/600)*.03})`);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-22,y-22,44,44); }
- private building(x: number, y: number, roof: string, label: string) { this.rect(x-40,y,84,38,'#243f3b');this.rect(x-36,y-12,76,40,'#a39c7c');this.rect(x-32,y-9,68,34,'#c1b28c');this.rect(x-40,y-30,84,23,'#33413d');this.rect(x-36,y-35,76,22,roof);this.rect(x-30,y-40,64,8,roof);this.rect(x-23,y-44,50,5,roof); for(let i=0;i<4;i++){this.rect(x-35,y-32+i*6,74,1,'#ffffff15');}this.rect(x-10,y+6,21,23,'#4b5146');this.rect(x-6,y+9,13,20,'#725f49');this.rect(x+3,y+18,2,2,'#e3c788');this.rect(x-25,y+1,10,12,'#3e635e');this.rect(x+18,y+1,10,12,'#3e635e');this.rect(x-22,y+3,2,8,'#b9b98b');this.rect(x+21,y+3,2,8,'#b9b98b');this.sc.font='6px monospace';this.sc.textAlign='center';this.sc.fillStyle='#f0dba7';this.sc.fillText(label,x+2,y-17); }
- private character(x: number, y: number, kind: string, facing: string, t: number, walking: boolean) {
-  const bob = this.reduced ? 0 : Math.round(Math.sin(t/(walking?95:500))*(walking?1.4:.6));y+=bob;
-  const step = walking && !this.reduced ? Math.round(Math.sin(t/95)*2) : 0;
-  this.rect(x-9,y+9,19,5,'#1c332c88');
-  if (kind==='robot') {this.rect(x-6,y-10,13,12,'#283e45');this.rect(x-7,y-11,14,10,'#b6d4cb');this.rect(x-4,y-8,9,5,'#364a56');this.rect(x-2,y-6,2,2,'#a3f7cf');if(facing!=='left')this.rect(x+2,y-6,2,2,'#a3f7cf');this.rect(x-1,y-15,2,4,'#c3d7c7');this.rect(x-2,y-16,4,2,'#b5f7bb');this.rect(x-6,y+1,12,8,'#7d9ca0');this.rect(x-3,y+2,6,3,'#b1e8c0');this.rect(x-9,y+2,3,7,'#a0bbb6');this.rect(x+6,y+2,3,7,'#a0bbb6');this.rect(x-5,y+9+step,4,4,'#426270');this.rect(x+2,y+9-step,4,4,'#426270'); }
-  else {const color=kind==='mentor'?'#a697c6':kind==='engineer'?'#90bcb4':kind==='merchant'?'#d3aa72':'#9bbcf0';this.rect(x-5,y-9,10,10,'#e9c398');this.rect(x-6,y-13,12,6,kind==='mentor'?'#d6d6b9':'#675641');this.rect(x-7,y-9,3,6,'#675641');if(facing!=='up'){this.rect(x+1,y-6,2,2,'#3e4140');this.rect(x-3,y-6,2,2,'#3e4140');}this.rect(x-6,y+1,13,9,color);this.rect(x-8,y+3,3,7,color);this.rect(x+7,y+3,3,7,color);this.rect(x-5,y+10+step,4,4,'#413f44');this.rect(x+3,y+10-step,4,4,'#413f44');if(kind==='mentor'){this.rect(x+10,y-5,2,19,'#9b8160');this.diamond(x+11,y-8,3,'#c9c0e9');} }
- }
- private portal(x: number,y: number,t: number,open: boolean) {
-  const c=this.sc;this.rect(x-24,y+14,48,8,'#4e5558');this.rect(x-19,y+9,38,9,'#747578');this.rect(x-18,y-29,7,40,'#70727c');this.rect(x+12,y-29,7,40,'#70727c');this.rect(x-14,y-35,29,8,'#858592');this.rect(x-8,y-40,17,6,'#9c97a1');this.rect(x-16,y-24,3,28,'#9c8aaa');this.rect(x+14,y-24,3,28,'#9c8aaa');
-  const g=c.createRadialGradient(x,y-8,1,x,y-8,24);g.addColorStop(0,open?'#c6ffe6':'#a294d8');g.addColorStop(.45,open?'#5cbf9b':'#746da2');g.addColorStop(1,'#3e3a59');c.fillStyle=g;c.fillRect(x-10,y-27,22,36);
-  for(let i=0;i<7;i++){const a=t/1200+i*1.4;const px=x+Math.sin(a)*8,py=y-9+Math.cos(a)*14;this.rect(px,py,2,2,open?'#deffce':'#c5b4ef');}this.diamond(x,y-33,3,open?'#b8ffcb':'#c9b3ef');
- }
- private draw(t: number) {
-  if(this.destroyed)return;requestAnimationFrame(n=>this.draw(n));if(t-this.last<30)return;const dt=Math.min(1,(t-this.last)/95);this.last=t;this.frame++;
-  const c=this.sc; c.clearRect(0,0,W,H);this.rect(0,0,W,H,'#233c37');
-  if(this.o?.world_view.camp){
-   const target=this.o.world_view.player;this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);
-   if(this.o.world_view.companion){
-    this.companionAt??={x:this.at.x-.65,y:this.at.y-.3};
-    const drift=this.reduced?1:Math.min(1,dt*.32);
-    this.companionAt.x+=(this.at.x-.65-this.companionAt.x)*drift;
-    this.companionAt.y+=(this.at.y-.3-this.companionAt.y)*drift;
-   }else this.companionAt=null;
-   drawPastoral(c,this.o,this.at,t,this.reduced,this.hovered,this.companionAt);
-   this.ctx.imageSmoothingEnabled=false;this.ctx.clearRect(0,0,W*2,H*2);this.ctx.drawImage(this.scene,0,0,W*2,H*2);return;
+ onMove:(dx:number,dy:number)=>void=()=>{};
+ onInteract:()=>void=()=>{};
+
+ constructor(private canvas:HTMLCanvasElement) {
+  this.viewport=document.createElement('div');this.viewport.className='world-viewport';
+  canvas.replaceWith(this.viewport);this.viewport.append(canvas);
+  this.controls=document.createElement('div');this.controls.className='world-view-controls';
+  this.controls.innerHTML='<span>第一人称</span><button type="button" aria-label="进入第一人称">进入视角</button><button type="button" aria-label="重置朝向">朝向复位</button><button type="button" aria-label="全屏场景">全屏</button>';
+  this.lockButton=this.controls.querySelector('button')!;
+  this.tooltip=document.createElement('div');this.tooltip.className='world-view-tooltip';this.tooltip.hidden=true;
+  this.status=document.createElement('div');this.status.className='world-view-status';this.status.textContent='WASD 移动 · 右键拖动环顾 · E 交互';
+  const crosshair=document.createElement('div');crosshair.className='world-crosshair';crosshair.setAttribute('aria-hidden','true');
+  this.pause=document.createElement('section');this.pause.className='world-pause';this.pause.hidden=true;
+  this.pause.setAttribute('aria-label','视角暂停');
+  this.pause.innerHTML='<div class="world-pause-panel"><small class="world-pause-kicker">OPERATION ON HOLD</small><h2>PAUSED</h2><p>鼠标已释放。继续探索将重新进入第一人称。</p><button type="button" class="world-resume">RESUME · 继续探索</button><details class="world-pause-controls"><summary>CONTROLS · 操作说明</summary><p>WASD / 方向键：按视角移动<br>鼠标 / 单指拖动：环顾<br>E：附近装置交互<br>Esc：释放鼠标并暂停视角</p></details><details class="world-pause-settings"><summary>SETTINGS · 视角设置</summary><label>鼠标灵敏度<input aria-label="鼠标灵敏度" type="range" min="1" max="6" step=".5" value="3"></label><label><input type="checkbox" checked aria-label="显示雨效"> 显示雨效</label></details></div>';
+  this.viewport.append(this.controls,this.tooltip,this.status,crosshair,this.pause);
+  const touch=document.createElement('div');touch.className='world-touch-controls';touch.innerHTML='<div><button type="button" data-step="0,-1" aria-label="视角向前">▲</button><button type="button" data-step="-1,0" aria-label="视角向左">◀</button><button type="button" data-step="0,1" aria-label="视角向后">▼</button><button type="button" data-step="1,0" aria-label="视角向右">▶</button></div><button type="button" aria-label="视角交互">交互 E</button>';this.viewport.append(touch);
+  const signal=this.events.signal;
+  this.canvas.style.touchAction='none';
+  touch.querySelectorAll<HTMLButtonElement>('[data-step]').forEach(button=>button.addEventListener('click',()=>{if(this.isPaused)return;const [dx,dy]=button.dataset.step!.split(',').map(Number);this.onMove(dx,dy);},{signal}));
+  touch.lastElementChild!.addEventListener('click',()=>{if(!this.isPaused)this.onInteract();},{signal});
+  this.pause.querySelector('button')!.addEventListener('click',()=>{this.pause.hidden=true;this.lock();},{signal});
+  this.pause.querySelector<HTMLInputElement>('[type=range]')!.addEventListener('input',e=>{this.sensitivity=Number((e.target as HTMLInputElement).value)/1000;},{signal});
+  this.pause.querySelector<HTMLInputElement>('[type=checkbox]')!.addEventListener('change',e=>{this.rainEnabled=(e.target as HTMLInputElement).checked;},{signal});
+  this.lockButton.addEventListener('click',()=>this.lock(),{signal});
+  this.controls.querySelectorAll('button')[1].addEventListener('click',()=>{this.yaw=0;this.pitch=-.035;this.updateCamera();canvas.focus({preventScroll:true});},{signal});
+  this.controls.querySelectorAll('button')[2].addEventListener('click',()=>{
+   if(document.fullscreenElement===this.viewport)void document.exitFullscreen();
+   else if(this.viewport.requestFullscreen)void this.viewport.requestFullscreen().catch(()=>{this.status.textContent='当前浏览器不支持全屏，仍可进入视角探索';});
+  },{signal});
+  document.addEventListener('fullscreenchange',()=>{this.controls.querySelectorAll('button')[2].textContent=document.fullscreenElement===this.viewport?'退出全屏':'全屏';this.fit();},{signal});
+  canvas.addEventListener('contextmenu',e=>e.preventDefault(),{signal});
+  canvas.addEventListener('pointerdown',e=>{
+   canvas.focus({preventScroll:true});
+   this.suppressClick=false;
+   if(e.button===2||e.pointerType==='touch') {this.drag={x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType==='touch',moved:false};canvas.setPointerCapture(e.pointerId);}
+  },{signal});
+  canvas.addEventListener('pointermove',e=>{
+   if(document.pointerLockElement===canvas){this.look(e.movementX,e.movementY);return;}
+   if(this.drag){const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;if(Math.abs(dx)+Math.abs(dy)>2)this.drag.moved=true;this.look(dx,dy);this.drag.x=e.clientX;this.drag.y=e.clientY;return;}
+   this.describe(this.hit(e));
+  },{signal});
+  canvas.addEventListener('pointerup',e=>{if(this.drag){this.suppressClick=this.drag.touch&&this.drag.moved;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);this.drag=null;}},{signal});
+  canvas.addEventListener('pointercancel',()=>{this.drag=null;this.suppressClick=true;},{signal});
+  canvas.addEventListener('pointerleave',()=>{if(!this.drag)this.tooltip.hidden=true;},{signal});
+  canvas.addEventListener('click',e=>{
+   if(this.suppressClick){this.suppressClick=false;return;}
+   const hit=this.hit(document.pointerLockElement===canvas?undefined:e);
+   if(hit?.kind==='entity')this.onEntity(hit.id);
+   else if(hit?.kind==='companion')this.onCompanion();
+   else if(hit?.kind==='voyage')this.onVoyage();
+   else if(hit?.kind==='tile')this.onTile(hit.position);
+  },{signal});
+  document.addEventListener('pointerlockchange',()=>{
+   const locked=document.pointerLockElement===canvas;this.viewport.classList.toggle('is-looking',locked);
+   if(locked)this.pause.hidden=true;
+   if(this.wasLocked&&!locked){this.releasedAt=performance.now();if(!canvas.closest('[inert]')&&!document.querySelector('dialog[open]')&&!document.hidden){this.pause.hidden=false;this.pause.querySelector<HTMLButtonElement>('button')!.focus({preventScroll:true});}}
+   this.wasLocked=locked;
+   this.lockButton.textContent=locked?'Esc 释放鼠标':'进入视角';
+   this.status.textContent=locked?'WASD 移动 · 鼠标环顾 · E 交互 · Esc 释放':'WASD 移动 · 右键拖动环顾 · E 交互';
+  },{signal});
+  window.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&(document.pointerLockElement===canvas||performance.now()-this.releasedAt<200)){
+    e.stopImmediatePropagation();if(document.pointerLockElement===canvas){this.wasLocked=true;this.pause.hidden=false;document.exitPointerLock();}
+   }
+  },{capture:true,signal});
+  // Projection is shared by browser interaction checks and optional overlays.
+  canvas.addEventListener('geb:project',e=>{
+   const d=(e as CustomEvent).detail;this.updateCamera();const p=new THREE.Vector3(d.x,d.height??0,d.y).project(this.camera),r=canvas.getBoundingClientRect();
+   d.result={x:(p.x+1)*r.width/2,y:(1-p.y)*r.height/2};
+  },{signal});
+  canvas.addEventListener('geb:look-at',e=>{
+   const d=(e as CustomEvent).detail;const dx=d.x-this.at.x,dz=d.y-this.at.y;
+   this.yaw=Math.atan2(dx,-dz);this.pitch=Math.atan2((d.height??.5)-EYE,Math.hypot(dx,dz));this.updateCamera();
+  },{signal});
+  this.resize=new ResizeObserver(()=>this.fit());this.resize.observe(this.viewport);
+  try {
+   this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+   this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+   this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
+   canvas.dataset.renderer='three';
+  } catch {
+   canvas.dataset.renderer='unavailable';this.showError('无法启动 3D 场景。请启用浏览器硬件加速，并使用支持 WebGL 2 的浏览器。');return;
   }
-  const regional=!!this.o?.world_view.quest_order?.length;
-  const theme=regional?themes[this.o!.world_view.id]:undefined;
-  const tiles=this.o?.world_view.tiles;for(let y=0;y<12;y++)for(let x=0;x<16;x++){
-   const n=(x*13+y*7)%4;const tile=tiles?.[y]?.[x]??((x===0||y===0||x===15||y===11)?1:x>=6&&x<=8||y===4||y===8?3:0);
-   if(tile===2){this.rect(x*T,y*T,T,T,theme?.[3]??'#3a6268');this.rect(x*T+4+Math.sin(t/1200+y)*3,y*T+10,13,1,'#a3beb54d');this.rect(x*T+18,y*T+23,8,1,'#b6cfcb33');}
-   else if(tile===1&&theme){this.rect(x*T,y*T,T,T,theme[0]);this.rect(x*T+1,y*T+3,30,27,theme[2]);this.rect(x*T+3,y*T+3,26,4,'#ffffff23');this.rect(x*T+1,y*T+29,30,3,'#00000040');this.rect(x*T+15,y*T+9,1,17,'#00000020');this.rect(x*T+2,y*T+17,28,1,'#00000020');}
-   else if(tile===3){this.rect(x*T,y*T,T,T,theme?.[1]??palette.path[n]);this.rect(x*T+2,y*T+2,13,12,'#ffffff06');this.rect(x*T+17,y*T+17,13,12,'#00000008');this.rect(x*T+2,y*T+15,27,1,'#535e5155');this.rect(x*T+15,y*T+1,1,13,'#535e5155');}
-   else {this.rect(x*T,y*T,T,T,theme?.[0]??palette.grass[n]);this.rect(x*T+6,y*T+9,1,3,'#64826a66');this.rect(x*T+9,y*T+11,1,3,'#64826a66');this.rect(x*T+22,y*T+24,3,1,'#74917344');}
-  }
-  // Broken bridge stones stay visible under the water; recovered bridges glow.
-  if(this.o?.world_view.entities.some(e=>e.kind==='bell')){
-   for(const [x,y] of [[6,9],[7,9],[9,4],[10,4]]){
-    const open=tiles?.[y][x]===3;
-    this.rect(x*T+2,y*T+8,28,19,open?'#6e8d87':'#465565');
-    this.rect(x*T+3,y*T+8,26,2,open?'#bddac3':'#72808a');
-    this.rect(x*T+13,y*T+13,3,11,open?'#455e5b':'#323b53');
-    if(open){this.rect(x*T+3,y*T+26,26,2,'#a3d4b4');}else{this.rect(x*T+1,y*T+15,30,2,'#60889855');}
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.showError('3D 显示暂时中断，正在等待显卡恢复。');},{signal});
+  canvas.addEventListener('webglcontextrestored',()=>{this.error?.remove();this.error=null;this.fit();},{signal});
+  this.scene.background=new THREE.Color('#26313b');this.scene.fog=new THREE.Fog('#26313b',12,38);
+  this.weather=createWeather();this.scene.add(this.weather.group);
+  this.sun.position.set(-6,16,7);this.sun.target.position.set(7,0,5);
+  this.sun.castShadow=true;this.sun.shadow.mapSize.set(2048,2048);
+  Object.assign(this.sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:45});
+  this.sun.shadow.normalBias=.025;this.sun.shadow.bias=-.0002;
+  this.scene.add(this.world,this.sun,this.sun.target,this.skyLight);
+  this.set(demo);this.fit();this.frame=requestAnimationFrame(t=>this.draw(t));
+ }
+
+ private lock(){
+  this.pause.hidden=true;this.canvas.focus({preventScroll:true});
+  if(document.pointerLockElement===this.canvas){document.exitPointerLock();return;}
+  try {const result=this.canvas.requestPointerLock?.();result?.then(()=>{this.wasLocked=document.pointerLockElement===this.canvas;}).catch(()=>{this.status.textContent='可按住右键或用手指拖动环顾';});}
+  catch {this.status.textContent='可按住右键或用手指拖动环顾';}
+ }
+ private showError(message:string){this.error??=document.createElement('div');this.error.className='world-renderer-error';this.error.setAttribute('role','status');this.error.textContent=message;this.viewport.append(this.error);}
+ private fit(){const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height||!this.renderer)return;this.renderer.setSize(r.width,r.height,false);this.camera.aspect=r.width/r.height;this.camera.updateProjectionMatrix();}
+ private look(dx:number,dy:number){this.yaw+=dx*this.sensitivity;this.pitch=THREE.MathUtils.clamp(this.pitch-dy*this.sensitivity,-1.15,1.1);this.updateCamera();}
+ private updateCamera(){this.camera.position.set(this.at.x,EYE,this.at.y);this.camera.rotation.set(this.pitch,-this.yaw,0,'YXZ');this.camera.updateMatrixWorld();}
+ movement(dx:number,dy:number):{dx:number;dy:number}{
+  const x=dx*Math.cos(this.yaw)-dy*Math.sin(this.yaw),y=dx*Math.sin(this.yaw)+dy*Math.cos(this.yaw);
+  return Math.abs(x)>Math.abs(y)?{dx:Math.sign(x),dy:0}:{dx:0,dy:Math.sign(y)};
+ }
+ get isPaused(){return !this.pause.hidden;}
+ get focusedEntity(){const hit=this.hit();return hit?.kind==='entity'?hit.id:null;}
+ set(o:WorldScene){
+  if(this.o.run_id!==o.run_id){this.at={...o.world_view.player};this.yaw=0;this.pitch=-.035;this.pause.hidden=true;}
+  this.o=o;
+  if(!this.renderer)return;
+  const w=o.world_view;
+  const signature=JSON.stringify([w.id,w.tiles,w.entities,w.camp?.garden,w.camp?.improvements,w.camp?.gifted,w.companion?.colors,w.field_notes,w.voyage?.status,w.voyage?.ending,w.voyage?.color,o.progress]);
+  if(signature!==this.signature){this.signature=signature;this.rebuild();}
+  const evening=w.camp?.phase==='evening';
+  this.sun.color.set(evening?'#b4bfd4':'#cad4e0');this.sun.intensity=evening?.65:1.25;
+  this.skyLight.intensity=evening?.8:1.15;this.skyLight.color.set('#8c9eaf');this.skyLight.groundColor.set('#353331');
+  const sky=evening?'#1f2934':'#303b46';(this.scene.background as THREE.Color).set(sky);(this.scene.fog as THREE.Fog).color.set(sky);
+  if(this.companion&&w.companion)this.companion.userData.hit.name=w.companion.name;
+  this.updateCamera();
+ }
+ private rebuild(){
+  dispose(this.world);this.boat=null;this.companion=null;this.water=null;
+  const w=this.o.world_view,camp=!!w.camp;
+  const concrete=surface('#64676a'),earth=surface('#464d47','ground'),stone=surface('#51565a'),wood=surface('#534a3f','wood');
+  concrete.roughness=.48;stone.roughness=.62;
+  const puddle=new THREE.MeshPhysicalMaterial({color:'#617382',roughness:.12,metalness:.45,transparent:true,opacity:.42,clearcoat:1});
+  const box=new THREE.BoxGeometry(1,1,1);
+  const addBox=(x:number,y:number,z:number,sx:number,sy:number,sz:number,material:THREE.Material,parent:THREE.Object3D=this.world)=>{
+   const mesh=new THREE.Mesh(box,material);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+  };
+  const waterMaterial=new THREE.MeshStandardMaterial({color:'#243e4b',roughness:.18,metalness:.3,transparent:true,opacity:.91});
+  this.water=new THREE.Mesh(new THREE.PlaneGeometry(90,90,1,1),waterMaterial);this.water.rotation.x=-Math.PI/2;this.water.position.set(7.5,-.24,5.5);this.water.receiveShadow=true;this.world.add(this.water);
+  // Continuous banks and weathered courtyard paving. Blocked tiles have walls;
+  // a recovered bridge is drawn only when its authoritative tile is traversable.
+  for(let z=0;z<w.height;z++)for(let x=0;x<w.width;x++){
+   const tile=w.tiles[z][x],bridge=camp&&bridgeTiles.has(`${x},${z}`);
+   if(tile===2){
+    if(bridge){for(const side of [-.36,.36])addBox(x+side,-.19,z,.23,.18,.7,stone);}
+    if((x*13+z*7)%5===0){const ripple=new THREE.Mesh(new THREE.PlaneGeometry(.5,.018),new THREE.MeshBasicMaterial({color:'#a9c6c6',transparent:true,opacity:.24}));ripple.rotation.x=-Math.PI/2;ripple.position.set(x,-.225,z);this.world.add(ripple);}
+    continue;
+   }
+   if(bridge){
+    for(let i=0;i<5;i++)addBox(x-.4+i*.2,-.04,z,.185,.08,.86,wood);
+    for(const side of [-.45,.45]){addBox(x,.12,z+side,.98,.07,.065,wood);for(const edge of [-.43,.43])addBox(x+edge,.04,z+side,.07,.55,.07,wood);}
+    continue;
+   }
+   addBox(x,-.35,z,1,.7,1,stone);
+   const ground=addBox(x,-.015,z,1,.035,1,tile===3&&!camp?concrete:earth);ground.castShadow=false;
+   if(tile===3&&(x*17+z*7)%4===0){const pool=new THREE.Mesh(new THREE.CircleGeometry(.31,20),puddle);pool.rotation.x=-Math.PI/2;pool.position.set(x+.12,.009,z-.1);pool.scale.set(1.3,.55,1);this.world.add(pool);}
+   if(tile===1){
+    const edge=x===0||z===0||x===w.width-1||z===w.height-1;
+    if(edge&&!camp){addBox(x,.64,z,1,1.28,.95,concrete);addBox(x,1.29,z,1.02,.07,.98,stone);}
+    else if(camp&&!(z===5&&(x===1||x===2))){const tree=createTree(x*17+z);tree.position.set(x,0,z);this.world.add(tree);}
+    else {addBox(x,.5,z,.95,1,.95,concrete);addBox(x,.99,z,.98,.05,.98,stone);}
+   }
+   if(tile===0&&(x*7+z*11)%9===0&&!w.entities.some(e=>e.position.x===x&&e.position.y===z)){
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.17,0),stone);rock.position.set(x+.27,.06,z-.23);rock.scale.set(1,.6,.85);rock.castShadow=true;this.world.add(rock);
    }
   }
-  // Outer garden wall and trees use original Canvas pixel art.
-  if(!regional){
-  for(let x=0;x<16;x++){this.rect(x*T,4,30,19,'#697363');this.rect(x*T+2,5,26,3,'#8d927b');this.rect(x*T,21,30,7,'#394e41');}
-  for(let y=1;y<12;y++){this.rect(1,y*T,15,29,'#606b5a');this.rect(1,y*T,4,27,'#858b71');this.rect(496,y*T,16,29,'#586653');this.rect(496,y*T,4,27,'#8b9076');}
-  this.building(98,81,'#8f7269','SUPPLIES');this.building(402,81,'#69788b','RUNES');this.building(403,324,'#637c73','WORKSHOP');
-  for(const [x,y] of [[30,67],[34,126],[40,185],[463,128],[470,187],[37,338],[76,340],[145,341],[466,339]])this.tree(x,y,x+y);
-  // Pond stone edging, water lilies and small crossing.
-  if(!tiles||tiles[8][3]===2){this.rect(62,221,101,4,'#8a947c');this.rect(62,318,101,4,'#8a947c');this.rect(61,225,4,91,'#89927c');this.rect(160,225,4,91,'#89927c');this.rect(88,254,11,4,'#88aa77');this.rect(91,251,4,4,'#d6abbd');this.rect(132,293,12,5,'#709e72');}
-  for(const [x,y] of [[178,64],[303,64],[184,265],[303,265],[179,167],[305,167]])this.lantern(x,y,t);
-  for(let i=0;i<24;i++){const x=22+(i*79)%465,y=45+(i*47)%300;const tile=tiles?.[Math.floor(y/T)]?.[Math.floor(x/T)];if(tile!==0)continue;this.rect(x,y,2,4,'#7d9b68');this.rect(x-1,y-1,4,2,i%3===0?'#c8a1b0':'#c1bd83');}
-  this.rect(197,310,89,5,'#4e5d50');this.rect(203,307,77,4,'#9d9a7f');this.rect(207,315,5,9,'#4e5d50');this.rect(271,315,5,9,'#4e5d50');
-  } else if(theme) {
-   // Landmarks stay inside blocked tiles so the art agrees with collision rules.
-   for(let y=1;y<11;y++)for(let x=1;x<15;x++)if(tiles?.[y][x]===1){
-    const px=x*T+16,py=y*T+14;
-    if(['arc12','bfcl','livecodebench'].includes(this.o!.world_view.id)){this.diamond(px,py,6,theme[4]);this.diamond(px,py,2,'#efffe8');}
-    else if(['osworld','swebench'].includes(this.o!.world_view.id)){this.rect(px-8,py-5,16,11,'#263234');this.rect(px-5,py-2,3,3,theme[4]);this.rect(px+2,py-2,3,3,theme[4]);}
-    else {this.rect(px-8,py-3,16,3,theme[4]);this.rect(px-6,py+2,12,2,'#00000035');}
+  // A few distant silhouettes give the scene a horizon without changing paths.
+  for(let i=0;i<12;i++){
+   const hill=new THREE.Mesh(new THREE.ConeGeometry(3+(i%3),3+(i%4),6),new THREE.MeshStandardMaterial({color:i%2?'#384650':'#3b4950',roughness:1}));
+   hill.position.set(-15+i*4,0,-12-(i%3)*3);hill.rotation.y=i;this.world.add(hill);
+  }
+  // Harbour silhouettes sit outside the playable grid, keeping all routes intact.
+  for(let i=0;i<6;i++){
+   const container=createContainer(i%2?'#5e3830':'#344953');container.position.set(.8+i*2.9,0,-1.8);this.world.add(container);
+   if(i%2===0){const upper=createContainer('#646557');upper.position.set(.9+i*2.9,1.08,-1.8);this.world.add(upper);}
+  }
+  for(const [x,z] of [[-3,-5],[17,-7]]){const crane=createCrane();crane.position.set(x,0,z);this.world.add(crane);}
+  for(const [x,z] of camp?[[1,6],[5,7],[12,2]]:[[2,3],[13,3],[2,9],[13,9]]){
+   const fixture=createFloodlight();fixture.position.set(x,0,z);this.world.add(fixture);
+   const light=new THREE.PointLight('#c7d8e8',7,9,2);light.position.set(x,2.7,z+.3);this.world.add(light);
+  }
+  if(camp){
+   const cabin=createCabin();cabin.position.set(1.5,0,5);cabin.scale.x=.8;this.world.add(cabin);
+   for(const [x,z] of [[1,7],[3,9],[5,10]])if(w.camp?.improvements[0]){const lamp=createLantern();lamp.position.set(x,0,z);this.world.add(lamp);}
+   if(w.camp?.gifted){const flower=createFlower('#c7a7b1');flower.position.set(2.7,0,5.8);this.world.add(flower);}
+   if(w.camp?.improvements[1]){
+    for(const x of [3.7,4.3])addBox(x,.5,6.3,.05,1,.05,wood);
+    addBox(4,1,6.3,.75,.06,.08,wood);
+    for(let i=0;i<3;i++){const flower=createFlower('#c0a9aa');flower.position.set(3.78+i*.2,.9,6.3);this.world.add(flower);}
    }
-   c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=theme[4];c.fillText(this.o!.world_view.name.toUpperCase(),W/2,20);
+   if(w.camp?.improvements[2]){const lamp=createLantern('#ddc78d');lamp.position.set(3,.1,10);this.world.add(lamp);}
+   if(w.field_notes?.length){
+    addBox(.8,.4,6.6,.04,.8,.04,wood);addBox(3.2,.4,6.6,.04,.8,.04,wood);addBox(2,.76,6.6,2.4,.015,.015,wood);
+    w.field_notes.slice(-6).forEach((note,i)=>{const frame=new THREE.Group();addBox(1+i*.38,.59,6.6,.28,.3,.02,concrete,frame);note.palette.slice(0,6).forEach((c,j)=>addBox(.94+i*.38+(j%2)*.1,.66-Math.floor(j/2)*.08,6.62,.09,.07,.012,new THREE.MeshStandardMaterial({color:echoColors[c]??'#777'}),frame));this.world.add(frame);});
+   }
+  }else if(w.id==='guild'){
+   for(const [x,z] of [[3,2],[12,2],[12,10]]){const building=createCabin();building.position.set(x,0,z);this.world.add(building);}
+   for(const [x,z] of [[5.3,2],[9.7,2],[5.3,8],[9.7,8]]){const lamp=createLantern();lamp.position.set(x,0,z);this.world.add(lamp);}
   }
-  const entities=this.o?.world_view.entities??[{id:'guild_portal',kind:'portal',position:{x:7,y:2},name:'公会传送门',challenge_id:null,completed:false},{id:'mentor',kind:'mentor',position:{x:7,y:5},name:'公会导师',challenge_id:null,completed:false}];
-  for(const e of entities){const x=e.position.x*T+16,y=e.position.y*T+18;
-   const order=this.o?.world_view.quest_order??[];const index=e.challenge_id?order.indexOf(e.challenge_id):-1;
-   const locked=('locked' in e ? e.locked : undefined)??(index>=0&&order.slice(0,index).some(id=>!this.o?.progress.completed.includes(id)));
-   if(e.kind==='portal'){const ready=!!this.o&&this.o.world_view.entities.filter(n=>n.challenge_id).every(n=>n.completed);this.portal(x,y,t,ready||!!this.o?.progress.portal_open);continue;}
-   c.globalAlpha=locked?.45:1;
-   if(e.kind==='gate'){this.portal(x,y,t,!locked);}
-   else if(e.kind==='bell'){this.rect(x-12,y+9,24,6,'#898273');this.rect(x-11,y-20,4,30,'#b7aa84');this.rect(x+8,y-20,4,30,'#b7aa84');this.rect(x-11,y-22,23,5,'#d1bd91');this.rect(x-6,y-12,13,13,e.completed?'#b9e3a5':'#cab17e');this.rect(x-9,y,19,3,'#edcf8d');this.rect(x-1,y+3,3,4,'#c19f66');}
-   else if(e.kind==='rune'||e.kind==='station'||e.kind==='seal'){this.rect(x-12,y+3,25,10,'#767e72');this.rect(x-10,y,21,8,'#9fa996');this.diamond(x,y-7+Math.sin(t/600)*2,7,e.completed?'#b8ebbc':'#b4b0e5');this.diamond(x,y-8+Math.sin(t/600)*2,3,'#e4e0ff');}
-   else this.character(x,y,e.kind,'down',t,false);
-   const nearby=this.o&&Math.abs(e.position.x-this.o.world_view.player.x)+Math.abs(e.position.y-this.o.world_view.player.y)<=1;
-   if(this.hovered===e.id||nearby){c.strokeStyle='#cee6b2';c.lineWidth=1;c.strokeRect(e.position.x*T+2,e.position.y*T+2,28,28);}
-   if(e.completed){this.diamond(x,y-25,4,'#bce6a8');}else if(e.kind==='mentor'&&!this.o?.progress.quest_started){this.rect(x-3,y-33,7,10,'#dacf9d');this.rect(x,y-31,1,4,'#424b40');this.rect(x,y-26,1,1,'#424b40');}
-   c.globalAlpha=1;
-   if(['seal','gate','bell'].includes(e.kind)){c.font='8px sans-serif';c.textAlign='center';const label=e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':'归航钟';this.rect(x-19,y+18,38,13,'#111d2bda');c.fillStyle=locked?'#87949e':e.completed?'#c3eab3':'#eee1bc';c.fillText(label,x,y+27);}
-   if(index>=0){this.rect(x-6,y-30,12,10,locked?'#353d41':'#243c36');c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=locked?'#98a29c':theme?.[4]??'#dce9c0';c.fillText(String(index+1),x,y-22);}
+  for(const entity of w.entities){
+   if(entity.kind==='find'&&entity.completed)continue;
+   const model=createEntity(entity,this.o);model.position.set(entity.position.x,0,entity.position.y);
+   model.userData.hit={kind:'entity',id:entity.id,name:entity.name} satisfies Hit;this.world.add(model);
+   if(['gate','portal','mentor','guide'].includes(entity.kind)){const light=new THREE.PointLight('#e5ad6a',.65,2.2,2);light.position.set(entity.position.x,.8,entity.position.y+.35);this.world.add(light);}
   }
-  const target=this.o?.world_view.player??{x:7,y:9};const moving=Math.abs(target.x-this.at.x)+Math.abs(target.y-this.at.y)>.05;
-  this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);
-  const px=this.at.x*T+16,py=this.at.y*T+18;this.rect(px-11,py+12,23,2,'#c0e6b966');this.character(px,py,this.o?.actor==='human'?'human':'robot',this.o?.world_view.facing??'down',t,moving);
-  // Fireflies and vignette give the garden depth without external assets.
-  if(!this.reduced)for(let i=0;i<12;i++){const x=50+(i*61)%420+Math.sin(t/2200+i)*8,y=45+(i*43)%280+Math.cos(t/1700+i)*6;this.rect(x,y,1,1,`rgba(219,235,168,${.3+Math.sin(t/700+i)*.25})`);}
-  const shade=c.createRadialGradient(256,190,130,256,190,310);shade.addColorStop(0,'transparent');shade.addColorStop(1,'#111e284d');c.fillStyle=shade;c.fillRect(0,0,W,H);
-  this.ctx.imageSmoothingEnabled=false;this.ctx.clearRect(0,0,W*2,H*2);this.ctx.drawImage(this.scene,0,0,W*2,H*2);
+  if(w.voyage){
+   const landing=new THREE.Group();landing.userData.hit={kind:'voyage',name:'岸边 · 雾湖来信'} satisfies Hit;
+   for(let i=0;i<4;i++)addBox(4.05,-.05,10.3+i*.17,.7,.08,.15,wood,landing);
+   this.world.add(landing);
+   this.boat=createBoat(echoColors[w.voyage.color]??'#e5ba59');this.boat.userData.hit={kind:'voyage',name:'雾里的纸船'} satisfies Hit;this.world.add(this.boat);
+   if(w.voyage.status==='complete'){
+    if(w.voyage.ending==='harbor'){const lamp=createLantern();lamp.position.set(3.65,0,9.8);lamp.userData.hit=landing.userData.hit;this.world.add(lamp);}
+    else {const mailbox=new THREE.Group();mailbox.userData.hit=landing.userData.hit;addBox(4.25,.3,9.75,.07,.6,.07,wood,mailbox);addBox(4.25,.65,9.75,.4,.25,.25,concrete,mailbox);this.world.add(mailbox);}
+   }
+  }
+  if(w.companion){this.companion=createCompanion(w.companion.colors.map(c=>echoColors[c]??'#e5ba59'));this.companion.userData.hit={kind:'companion',name:w.companion.name} satisfies Hit;this.companion.position.set(this.at.x-.6,.55,this.at.y-.45);this.world.add(this.companion);}
+ }
+ private hit(event?:MouseEvent|PointerEvent):Hit|null {
+  if(!this.renderer)return null;
+  const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height)return null;
+  const pointer=event?new THREE.Vector2((event.clientX-r.left)/r.width*2-1,1-(event.clientY-r.top)/r.height*2):new THREE.Vector2();
+  this.updateCamera();this.world.updateMatrixWorld(true);this.raycaster.setFromCamera(pointer,this.camera);
+  const hits=this.raycaster.intersectObject(this.world,true);
+  for(const hit of hits){
+   let node:THREE.Object3D|null=hit.object;
+   while(node&&node!==this.world){if(node.userData.hit)return node.userData.hit as Hit;node=node.parent;}
+   // Scenery occludes interaction. Never select a terminal through a wall.
+   if(hit.object===this.water)return null;
+   const p={x:Math.round(hit.point.x),y:Math.round(hit.point.z)},w=this.o.world_view;
+   if(p.x>=0&&p.y>=0&&p.x<w.width&&p.y<w.height&&hit.point.y<.07&&![1,2].includes(w.tiles[p.y][p.x]))return {kind:'tile',position:p};
+   return null;
+  }
+  return null;
+ }
+ private describe(hit:Hit|null){
+  this.canvas.style.cursor=hit&&hit.kind!=='tile'?'pointer':'crosshair';
+  this.tooltip.hidden=!hit||hit.kind==='tile';
+  if(hit&&hit.kind!=='tile')this.tooltip.textContent=hit.kind==='entity'?`${hit.name} · 点击走近 / E 交互`:hit.name;
+ }
+ private draw(t:number){
+  if(this.destroyed||!this.renderer)return;
+  this.frame=requestAnimationFrame(n=>this.draw(n));
+  if(document.fullscreenElement===this.viewport&&(this.canvas.closest('[inert]')||document.querySelector('dialog[open]')))void document.exitFullscreen();
+  if(document.pointerLockElement===this.canvas&&(this.canvas.closest('[inert]')||document.querySelector('dialog[open]')||document.hidden))document.exitPointerLock();
+  if(document.hidden||this.canvas.id==='world'&&document.querySelector('.corridor-shell, .arcade-shell')||this.canvas.getBoundingClientRect().width===0){this.last=t;return;}
+  if(t-this.last<14)return;
+  const dt=Math.min((t-this.last)/1000,.1);this.last=t;
+  const target=this.o.world_view.player,blend=this.reduced?1:1-Math.exp(-dt*18);
+  this.at.x+=(target.x-this.at.x)*blend;this.at.y+=(target.y-this.at.y)*blend;
+  this.updateCamera();
+  if(document.pointerLockElement===this.canvas){if(document.querySelector('dialog[open]'))document.exitPointerLock();else this.describe(this.hit());}
+  if(this.boat&&this.o.world_view.voyage){const p=voyageBoatPosition(this.o.world_view.voyage,t,this.reduced);this.boat.position.set(p.x/32-.5,-.19,p.y/32-.5);this.boat.rotation.z=this.reduced?0:Math.sin(t/1400)*.025;}
+  if(this.companion){const blend=this.reduced?1:1-Math.exp(-dt*3),playful=(this.o.world_view.companion?.playful_until??0)>t;this.companion.position.x+=(this.at.x-.6-this.companion.position.x)*blend;this.companion.position.z+=(this.at.y-.45-this.companion.position.z)*blend;this.companion.position.y=.55+(this.reduced?0:Math.sin(t/(playful?120:700))*(playful?.09:.035));this.companion.rotation.z=this.reduced?0:playful?Math.sin(t/110)*.23:0;}
+  this.weather?.update(this.rainEnabled?t:0,this.camera,this.reduced||!this.rainEnabled);
+  if(this.weather){const rain=this.weather.group.getObjectByName('rain');if(rain)rain.visible=this.rainEnabled;}
+  this.renderer.render(this.scene,this.camera);
+ }
+ destroy(){
+  if(this.destroyed)return;this.destroyed=true;cancelAnimationFrame(this.frame);this.resize.disconnect();this.events.abort();
+  if(document.pointerLockElement===this.canvas)document.exitPointerLock();
+  dispose(this.world);this.sun.shadow.dispose();this.renderer?.dispose();this.renderer?.forceContextLoss();
+  this.weather?.dispose();
+  this.viewport.replaceWith(this.canvas);delete this.canvas.dataset.renderer;
  }
 }

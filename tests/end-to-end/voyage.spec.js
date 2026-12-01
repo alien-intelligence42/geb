@@ -203,11 +203,7 @@ for (const path of [
   await expect(page.locator('#connection')).toHaveText('本地核心已连接');
   await page.locator('[data-open-corridor]').click();
   await expect(page.locator('#camp-voyage')).toContainText('雾里，有一只纸船');
-  // The visible boat in the lake is interactive, even though it is over water.
-  const mapBox = await page.locator('#corridor-map').boundingBox();
-  await page.locator('#corridor-map').click({ position: { x: mapBox.width * 300 / 512, y: mapBox.height * 350 / 384 } });
-  await expect(page.locator('#corridor-position')).toHaveText('4 : 9');
-  await expect(page.locator('#corridor-notice')).not.toContainText('石桥还没有连到那里');
+  // The shore-story entry also works when the boat is outside the first-person view.
   await page.locator('#voyage-go').click();
   await expect(page.locator('#voyage-panel')).toBeVisible();
   await expect(page.locator('#arc-board')).toBeVisible();

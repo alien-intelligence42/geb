@@ -1,0 +1,465 @@
+[
+ {
+  "id": "arc3-s1",
+  "title": "第一扇回声门",
+  "pack": "arc3",
+  "kind": "probe",
+  "prompt": "没有说明。观察画面，尝试动作，自己弄清规则与目标。",
+  "data": {
+   "brief": {
+    "from": "艾琳",
+    "role": "公会导师",
+    "text": "门后的装置没有铭牌。艾琳只说了一句：别问它是什么，动一下，看它怎么变。"
+   },
+   "tier": "环境一",
+   "source": {
+    "benchmark": "ARC-AGI-3",
+    "origin": "geb",
+    "note": "交互形式同 ARC-AGI-3；环境为 GEB 原创。官方公开环境在「真实环境」入口。"
+   },
+   "scoring": "与 ARC-AGI-3 相同：环境自己报告 WIN 或 GAME_OVER，完成全部关卡即通过；没有可提交的答案。动作数会被记录。",
+   "submit": "",
+   "actions": [
+    {
+     "name": "ACTION1",
+     "args": {},
+     "description": "动作 1。含义未说明"
+    },
+    {
+     "name": "ACTION2",
+     "args": {},
+     "description": "动作 2。含义未说明"
+    },
+    {
+     "name": "ACTION3",
+     "args": {},
+     "description": "动作 3。含义未说明"
+    },
+    {
+     "name": "ACTION4",
+     "args": {},
+     "description": "动作 4。含义未说明"
+    },
+    {
+     "name": "RESET",
+     "args": {},
+     "description": "重新开始当前关卡"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "levels": [
+    {
+     "map": [
+      "#######",
+      "#@.a..#",
+      "#####A#",
+      "#E....#",
+      "#######"
+     ],
+     "energy": 26
+    },
+    {
+     "map": [
+      "###########",
+      "#@..a#...E#",
+      "#.##.#B####",
+      "#....A..b.#",
+      "###########"
+     ],
+     "energy": 36
+    }
+   ]
+  },
+  "hints": [
+   "顶上那条亮带每动一次就短一截。",
+   "走过小色块后，你自己的样子有没有变化？",
+   "同色的大色块只在某种条件下才让路。"
+  ],
+  "reference": [
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION1",
+    "args": {}
+   },
+   {
+    "act": "ACTION1",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "id": "arc3-s2",
+  "title": "折光庭院",
+  "pack": "arc3",
+  "kind": "probe",
+  "prompt": "没有说明。观察画面，尝试动作，自己弄清规则与目标。",
+  "data": {
+   "brief": {
+    "from": "艾琳",
+    "role": "公会导师",
+    "text": "第二处装置。上一扇门里学到的东西，在这里未必成立。"
+   },
+   "tier": "环境二",
+   "source": {
+    "benchmark": "ARC-AGI-3",
+    "origin": "geb",
+    "note": "交互形式同 ARC-AGI-3；环境为 GEB 原创。官方公开环境在「真实环境」入口。"
+   },
+   "scoring": "与 ARC-AGI-3 相同：环境自己报告 WIN 或 GAME_OVER，完成全部关卡即通过；没有可提交的答案。动作数会被记录。",
+   "submit": "",
+   "actions": [
+    {
+     "name": "ACTION1",
+     "args": {},
+     "description": "动作 1。含义未说明"
+    },
+    {
+     "name": "ACTION2",
+     "args": {},
+     "description": "动作 2。含义未说明"
+    },
+    {
+     "name": "ACTION3",
+     "args": {},
+     "description": "动作 3。含义未说明"
+    },
+    {
+     "name": "ACTION4",
+     "args": {},
+     "description": "动作 4。含义未说明"
+    },
+    {
+     "name": "RESET",
+     "args": {},
+     "description": "重新开始当前关卡"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "levels": [
+    {
+     "map": [
+      "########",
+      "#@.....#",
+      "#.#.##.#",
+      "#...#..#",
+      "#.#...E#",
+      "########"
+     ],
+     "energy": 14,
+     "slide": true
+    },
+    {
+     "map": [
+      "##########",
+      "#@...#...#",
+      "#.##...#.#",
+      "#....#..x#",
+      "#.#x...#.#",
+      "#...#...E#",
+      "##########"
+     ],
+     "energy": 24,
+     "slide": true
+    },
+    {
+     "map": [
+      "############",
+      "#@....#....#",
+      "#.##.....#.#",
+      "#....#.x...#",
+      "#.#......#.#",
+      "#...#..#...#",
+      "#.x...#...E#",
+      "############"
+     ],
+     "energy": 30,
+     "slide": true
+    }
+   ]
+  },
+  "hints": [
+   "一次动作之后，你停在了哪里？",
+   "深红色的格子碰不得。",
+   "先想好在哪里会被挡住，再出发。"
+  ],
+  "reference": [
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   }
+  ]
+ },
+ {
+  "id": "arc3-s3",
+  "title": "归航核心",
+  "pack": "arc3",
+  "kind": "probe",
+  "prompt": "没有说明。观察画面，尝试动作，自己弄清规则与目标。",
+  "data": {
+   "brief": {
+    "from": "艾琳",
+    "role": "公会导师",
+    "text": "最后一处装置。远征队的记录到这里就断了，没有人留下它的用法。"
+   },
+   "tier": "环境三",
+   "source": {
+    "benchmark": "ARC-AGI-3",
+    "origin": "geb",
+    "note": "交互形式同 ARC-AGI-3；环境为 GEB 原创。官方公开环境在「真实环境」入口。"
+   },
+   "scoring": "与 ARC-AGI-3 相同：环境自己报告 WIN 或 GAME_OVER，完成全部关卡即通过；没有可提交的答案。动作数会被记录。",
+   "submit": "",
+   "actions": [
+    {
+     "name": "ACTION1",
+     "args": {},
+     "description": "动作 1。含义未说明"
+    },
+    {
+     "name": "ACTION2",
+     "args": {},
+     "description": "动作 2。含义未说明"
+    },
+    {
+     "name": "ACTION3",
+     "args": {},
+     "description": "动作 3。含义未说明"
+    },
+    {
+     "name": "ACTION4",
+     "args": {},
+     "description": "动作 4。含义未说明"
+    },
+    {
+     "name": "RESET",
+     "args": {},
+     "description": "重新开始当前关卡"
+    }
+   ]
+  },
+  "answer": null,
+  "private": {
+   "levels": [
+    {
+     "map": [
+      "#########",
+      "#@..#..&#",
+      "#...#...#",
+      "#.E.#F#.#",
+      "#########"
+     ],
+     "energy": 18
+    },
+    {
+     "map": [
+      "###########",
+      "#@...#...&#",
+      "#.#..#.#..#",
+      "#..E.#..#.#",
+      "#.#..#F...#",
+      "###########"
+     ],
+     "energy": 40
+    }
+   ]
+  },
+  "hints": [
+   "两个光点的上下动作一致，左右呢？",
+   "墙能让其中一个停下，另一个继续走。",
+   "两个光点要同时站在各自颜色的方框里。"
+  ],
+  "reference": [
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION3",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION2",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION1",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   },
+   {
+    "act": "ACTION4",
+    "args": {}
+   }
+  ]
+ }
+]

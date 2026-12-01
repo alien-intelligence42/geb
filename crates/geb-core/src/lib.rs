@@ -1,4 +1,5 @@
 use geb_challenge::{definition, packs, Challenge, NativeChallenge};
+use serde_json::Value;
 use geb_protocol::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -8,6 +9,14 @@ use serde_json::json;
 pub struct CoreError {
     pub code: u16,
     pub message: String,
+}
+/// A fact established outside the deterministic core and fed back into it.
+enum Outside {
+    None,
+    /// The static worker graded an imported task.
+    Verdict(bool),
+    /// The sandbox ran code for the active level.
+    Report(Value),
 }
 fn invalid(message: &str) -> CoreError {
     CoreError {
@@ -160,7 +169,7 @@ impl Game {
             game.native_definitions = geb_challenge::quest_chain(&game.config.world);
             game.world.tiles = region.tiles;
             game.world.area = region.area;
-            game.world.version = "0.3.0".into();
+            game.world.version = "0.5.0".into();
             game.world.player = region.spawn;
             game.world.entities[0].position = region.mentor;
             game.world.entities[1].position = region.portal;
@@ -177,7 +186,7 @@ impl Game {
                 ));
             }
             game.message = format!(
-                "欢迎来到{}。与导师交谈，依次完成三阶段远征。",
+                "欢迎来到{}。先与导师交谈，再依次接下三项委托。",
                 game.world.area
             );
         }
@@ -249,7 +258,63 @@ impl Game {
         success: bool,
     ) -> Result<StepResult, CoreError> {
         self.validate_external_submission(&req)?;
-        self.step_with_verdict(req, Some(success))
+        self.step_with(req, Outside::Verdict(success))
+    }
+    fn ready(&self, req: &ActionRequest) -> Result<(), CoreError> {
+        if req.observation_seq != self.seq {
+            return Err(CoreError {
+                code: 409,
+                message: "观察已过期，请刷新后重试".into(),
+            });
+        }
+        if self.status != "RUNNING" {
+            return Err(invalid("会话当前不可执行动作"));
+        }
+        if self.budget.actions >= self.budget.max_actions {
+            return Err(CoreError {
+                code: 429,
+                message: "动作预算已耗尽".into(),
+            });
+        }
+        Ok(())
+    }
+    /// The sandbox request this action needs before it can be applied, if any.
+    /// Levels that run code (tests, submitted programs) execute it out of
+    /// process; the report then enters the game through `step_executed`.
+    pub fn execution_request(&self, req: &ActionRequest) -> Result<Option<Value>, CoreError> {
+        let Some(c) = self.active.as_ref() else {
+            return Ok(None);
+        };
+        let request = match &req.action {
+            Action::TaskAction { name, args } if name != "leave" => c.execution(Some(name), args),
+            Action::SubmitAnswer { answer } => c.execution(None, answer),
+            _ => return Ok(None),
+        }
+        .map_err(|e| invalid(&e.0))?;
+        if request.is_some() {
+            self.ready(req)?;
+            if matches!(req.action, Action::SubmitAnswer { .. })
+                && self.budget.submissions >= self.budget.max_submissions
+            {
+                return Err(CoreError {
+                    code: 429,
+                    message: "提交预算已耗尽".into(),
+                });
+            }
+        }
+        Ok(request)
+    }
+    pub fn step_executed(
+        &mut self,
+        req: ActionRequest,
+        report: Value,
+    ) -> Result<StepResult, CoreError> {
+        self.step_with(req, Outside::Report(report))
+    }
+    /// Next action of the active level's scripted reference solution. It reads
+    /// private level data, so it is a demonstration, not an agent.
+    pub fn reference_action(&self) -> Option<Action> {
+        self.active.as_ref()?.reference_action()
     }
     pub fn observe(&self) -> Observation {
         Observation {
@@ -275,7 +340,14 @@ impl Game {
             actor: self.config.actor.clone(),
             mode: self.config.mode.clone(),
             message: self.message.clone(),
-            evaluation_label: if self.external_definition.is_some(){"UNVERIFIED"}else{"GEB_NATIVE"}.into(),
+            evaluation_label: if self.external_definition.is_some()
+                || self.native_definitions.iter().any(|d| d.upstream())
+            {
+                "UNVERIFIED"
+            } else {
+                "GEB_NATIVE"
+            }
+            .into(),
             task: self.external_definition.as_ref().map(|t|json!({"id":t.id,"title":t.title,"pack":t.pack,"provenance":t.data["provenance"],"task_sha256":t.data["task_sha256"]})),
         }
     }
@@ -322,31 +394,13 @@ impl Game {
         }]))
     }
     pub fn step(&mut self, req: ActionRequest) -> Result<StepResult, CoreError> {
-        self.step_with_verdict(req, None)
+        self.step_with(req, Outside::None)
     }
-    fn step_with_verdict(
-        &mut self,
-        req: ActionRequest,
-        verdict: Option<bool>,
-    ) -> Result<StepResult, CoreError> {
-        if req.observation_seq != self.seq {
-            return Err(CoreError {
-                code: 409,
-                message: "观察已过期，请刷新后重试".into(),
-            });
-        }
-        if self.status != "RUNNING" {
-            return Err(invalid("会话当前不可执行动作"));
-        }
-        if self.budget.actions >= self.budget.max_actions {
-            return Err(CoreError {
-                code: 429,
-                message: "动作预算已耗尽".into(),
-            });
-        }
+    fn step_with(&mut self, req: ActionRequest, outside: Outside) -> Result<StepResult, CoreError> {
+        self.ready(&req)?;
         // Validate on a clone so rejected actions never mutate authoritative state.
         let mut next = self.clone();
-        let events = next.apply(req.action, verdict)?;
+        let events = next.apply(req.action, outside)?;
         next.seq += 1;
         next.budget.actions += 1;
         if next.budget.actions >= next.budget.max_actions && next.status == "RUNNING" {
@@ -364,11 +418,26 @@ impl Game {
             status: self.status.clone(),
         }
     }
-    fn apply(
-        &mut self,
-        action: Action,
-        verdict: Option<bool>,
-    ) -> Result<Vec<GameEvent>, CoreError> {
+    /// Reward a solved level and free its station.
+    fn complete(&mut self) -> (String, Value) {
+        let c = self.active.take().expect("active challenge");
+        let view = c.observe();
+        self.progress.completed.push(view.id.clone());
+        self.progress.inventory.push(match c.summary() {
+            Some(metric) => format!("{} · {metric}", view.title),
+            None => view.title.clone(),
+        });
+        self.progress.xp += 100;
+        self.progress.coins += 25;
+        for e in &mut self.world.entities {
+            if e.challenge_id.as_deref() == Some(&view.id) {
+                e.completed = true;
+            }
+        }
+        self.message = format!("{} 已完成！获得一枚符文、100 XP 和 25 金币。", view.title);
+        (view.id, json!(c.summary()))
+    }
+    fn apply(&mut self, action: Action, outside: Outside) -> Result<Vec<GameEvent>, CoreError> {
         let mut kind = "action.accepted";
         let mut data = json!({});
         match action {
@@ -427,10 +496,10 @@ impl Game {
                     if self.external_definition.is_some() {
                         self.message="艾琳：这次挑战使用已导入的源任务。前往试炼站提交答案；结果由独立 Worker 验证，来源和证据会随运行保存。".into();
                     } else if !self.world.quest_order.is_empty() {
-                        self.message = format!("艾琳：欢迎来到{}。依照任务列表完成三处试炼；每获得一枚符文，下一处机关便会解锁。集齐三枚符文后激活传送门。", self.world.area);
+                        self.message = format!("艾琳：欢迎来到{}。这里的三项委托都按真实评测的方式进行：委托人说的话就是任务本身，你在工作台上的每一步都会被记录，结果由评测规则判定。完成一项，下一项才会解锁；三项都完成后去激活传送门。", self.world.area);
                     }
                     if self.config.world == "arc12" && self.external_definition.is_none() {
-                        self.message = "艾琳：这座遗迹保存着失联航路的三段拓印。观察石上留下的输入与输出，复原镜像规律。依次修复三处符文，再激活传送门，把完整拓印带回公会。它能标出信标的位置，却不能替你解开门后的规则。".into();
+                        self.message = "艾琳：这座遗迹保存着失联航路的三段拓印。石上只有输入与输出的刻痕，没有文字规则，规律要你自己看出来。依次复原三段拓印，再激活传送门，把完整拓印带回公会。它能标出信标的位置，却不能替你解开门后的规则。".into();
                     }
                     kind = "quest.started";
                 } else if e.id == "guild_portal" {
@@ -501,31 +570,26 @@ impl Game {
                     .active
                     .as_mut()
                     .ok_or_else(|| invalid("当前没有挑战"))?;
-                let success = match verdict {
-                    Some(v) => c.evaluate_external(v),
-                    None => c.evaluate(&answer),
+                let success = match &outside {
+                    Outside::Verdict(v) => c.evaluate_external(*v),
+                    Outside::Report(report) => c.evaluate_executed(&answer, report),
+                    Outside::None => c.evaluate(&answer),
                 }
                 .map_err(|e| invalid(&e.0))?;
                 self.budget.submissions += 1;
                 let view = c.observe();
-                data = json!({"challenge_id":view.id,"success":success,"evaluator":if self.external_definition.is_some(){"geb-static-v1"}else{"geb-native-v1"},"evaluation_label":view.evaluation_label});
+                let feedback = c.feedback().map(String::from);
+                data = json!({"challenge_id":view.id,"success":success,"evaluator":if self.external_definition.is_some(){"geb-static-v2"}else{"geb-native-v1"},"evaluation_label":view.evaluation_label,"verdict":view.state.get("verdict")});
                 if success {
-                    self.progress.completed.push(view.id.clone());
-                    self.progress.inventory.push(view.title.clone());
-                    self.progress.xp += 100;
-                    self.progress.coins += 25;
-                    for e in &mut self.world.entities {
-                        if e.challenge_id.as_deref() == Some(&view.id) {
-                            e.completed = true;
-                        }
-                    }
                     c.close();
-                    self.active = None;
-                    self.message =
-                        format!("{} 已完成！获得一枚符文、100 XP 和 25 金币。", view.title);
+                    self.complete();
+                    if let Some(feedback) = feedback {
+                        self.message = format!("{feedback} {}", self.message);
+                    }
                     kind = "challenge.finished";
                 } else {
-                    self.message = "验证未通过。检查任务条件后再试一次。".into();
+                    self.message = feedback
+                        .unwrap_or_else(|| "验证未通过。检查任务条件后再试一次。".into());
                     kind = "challenge.failed";
                     if self.budget.submissions >= self.budget.max_submissions {
                         self.status = "FAILED".into();
@@ -545,10 +609,25 @@ impl Game {
                     c.close();
                     self.active = None;
                     self.message = "已返回地图，稍后可重新挑战。".into();
+                    kind = "task.updated";
                 } else {
-                    self.message = c.step(&name, &args).map_err(|e| invalid(&e.0))?;
+                    self.message = match &outside {
+                        Outside::Report(report) => c.step_executed(&name, &args, report),
+                        _ => c.step(&name, &args),
+                    }
+                    .map_err(|e| invalid(&e.0))?;
+                    kind = "task.updated";
+                    // An interactive environment that reports its own win needs no submission.
+                    if c.accept_state() {
+                        let view = c.observe();
+                        c.close();
+                        let said = std::mem::take(&mut self.message);
+                        let (id, metric) = self.complete();
+                        self.message = format!("{said} {}", self.message);
+                        data = json!({"challenge_id":id,"success":true,"evaluator":"geb-native-v1","evaluation_label":view.evaluation_label,"metric":metric,"verdict":view.state.get("verdict")});
+                        kind = "challenge.finished";
+                    }
                 }
-                kind = "task.updated";
             }
             Action::UseTool { tool_id, args: _ } => {
                 if tool_id != "hint"

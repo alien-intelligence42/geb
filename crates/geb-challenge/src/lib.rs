@@ -1,6 +1,17 @@
-use geb_protocol::ChallengeView;
+//! Benchmark levels. Each level kind is a local implementation of the
+//! interaction protocol and scoring rule of the benchmark it stands for.
+//! Definitions keep evaluator configuration and simulator seed data in
+//! `private` / `answer`; only `data` and the engine's `state` are observable.
+use geb_protocol::{Action, ChallengeView};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::OnceLock;
+
+mod engines;
+mod legacy;
+pub mod scoring;
+
+use engines::{engine, Cx, View};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Definition {
@@ -11,9 +22,30 @@ pub struct Definition {
     pub prompt: String,
     pub data: Value,
     pub answer: Value,
+    #[serde(default)]
     pub hints: Vec<String>,
     #[serde(default)]
     pub external: bool,
+    /// Evaluator configuration and simulator seed data. Never observable.
+    #[serde(default)]
+    pub private: Value,
+    /// A scripted solution through the public action space. It drives the
+    /// demonstration baseline and proves the level is solvable; never observable.
+    #[serde(default)]
+    pub reference: Vec<Value>,
+}
+impl Definition {
+    /// A real upstream benchmark instance, scored locally by a port of its rule.
+    pub fn upstream(&self) -> bool {
+        self.external || self.data["source"]["origin"] == "upstream"
+    }
+    pub fn evaluation_label(&self) -> &'static str {
+        if self.upstream() {
+            "UNVERIFIED"
+        } else {
+            "GEB_NATIVE"
+        }
+    }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pack {
@@ -26,29 +58,98 @@ pub struct Pack {
     pub upstream_url: String,
     pub runner_status: String,
     pub requirement: String,
+    /// What the level reproduces from the benchmark and where it differs.
+    #[serde(default)]
+    pub protocol: Value,
+    /// First stage of the region; kept for catalog summaries.
+    #[serde(default = "placeholder")]
     pub challenge: Definition,
 }
+fn placeholder() -> Definition {
+    Definition {
+        id: String::new(),
+        title: String::new(),
+        pack: String::new(),
+        kind: String::new(),
+        prompt: String::new(),
+        data: Value::Null,
+        answer: Value::Null,
+        hints: vec![],
+        external: false,
+        private: Value::Null,
+        reference: vec![],
+    }
+}
+const LEVEL_FILES: [&str; 10] = [
+    include_str!("../../../packs/levels/gsm8k.json"),
+    include_str!("../../../packs/levels/math.json"),
+    include_str!("../../../packs/levels/arc12.json"),
+    include_str!("../../../packs/levels/arc3.json"),
+    include_str!("../../../packs/levels/osworld.json"),
+    include_str!("../../../packs/levels/swebench.json"),
+    include_str!("../../../packs/levels/webarena.json"),
+    include_str!("../../../packs/levels/bfcl.json"),
+    include_str!("../../../packs/levels/gaia.json"),
+    include_str!("../../../packs/levels/livecodebench.json"),
+];
+fn levels() -> &'static [Definition] {
+    static LEVELS: OnceLock<Vec<Definition>> = OnceLock::new();
+    LEVELS.get_or_init(|| {
+        LEVEL_FILES
+            .iter()
+            .flat_map(|text| {
+                serde_json::from_str::<Vec<Definition>>(text).expect("valid level pack")
+            })
+            .collect()
+    })
+}
+/// The original v0.1–v0.4 practice trials. The guild tutorial still uses three
+/// of them and persisted runs resolve their stations here.
+fn legacy_definitions() -> &'static [Definition] {
+    static LEGACY: OnceLock<Vec<Definition>> = OnceLock::new();
+    LEGACY.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../packs/legacy.json"))
+            .expect("valid legacy trials")
+    })
+}
 pub fn packs() -> Vec<Pack> {
-    serde_json::from_str(include_str!("../../../packs/registry.json"))
-        .expect("valid built-in pack registry")
+    static PACKS: OnceLock<Vec<Pack>> = OnceLock::new();
+    PACKS
+        .get_or_init(|| {
+            let mut packs: Vec<Pack> =
+                serde_json::from_str(include_str!("../../../packs/registry.json"))
+                    .expect("valid built-in pack registry");
+            for pack in &mut packs {
+                pack.challenge = levels()
+                    .iter()
+                    .find(|d| d.pack == pack.id)
+                    .cloned()
+                    .expect("every pack has a first level");
+            }
+            packs
+        })
+        .clone()
 }
 pub fn definition(id: &str) -> Option<Definition> {
-    packs()
-        .into_iter()
-        .map(|p| p.challenge)
-        .chain(expedition_tasks())
+    levels()
+        .iter()
+        .chain(legacy_definitions())
         .find(|c| c.id == id)
+        .cloned()
 }
-pub fn expedition_tasks() -> Vec<Definition> {
-    serde_json::from_str(include_str!("../../../packs/expeditions.json"))
-        .expect("valid expedition tasks")
-}
+/// The three stages of a region, in order.
 pub fn quest_chain(pack: &str) -> Vec<Definition> {
-    packs()
-        .into_iter()
-        .filter(|p| p.id == pack)
-        .map(|p| p.challenge)
-        .chain(expedition_tasks().into_iter().filter(|c| c.pack == pack))
+    levels()
+        .iter()
+        .filter(|c| c.pack == pack)
+        .cloned()
+        .collect()
+}
+pub fn legacy_chain(pack: &str) -> Vec<Definition> {
+    legacy_definitions()
+        .iter()
+        .filter(|c| c.pack == pack)
+        .cloned()
         .collect()
 }
 
@@ -60,10 +161,19 @@ pub struct NativeChallenge {
     solved: bool,
     closed: bool,
     hint_level: u8,
+    /// Simulator internals the actor must not see: databases, file systems, level maps.
+    #[serde(default)]
+    hidden: Value,
+    /// Accepted actions since the last reset; indexes the reference solution.
+    #[serde(default)]
+    cursor: u32,
 }
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct ChallengeError(pub String);
+pub(crate) fn refuse<T>(message: impl Into<String>) -> Result<T, ChallengeError> {
+    Err(ChallengeError(message.into()))
+}
 pub trait Challenge {
     fn reset(&mut self, seed: u64) -> Result<ChallengeView, ChallengeError>;
     fn observe(&self) -> ChallengeView;
@@ -80,13 +190,18 @@ impl NativeChallenge {
             solved: false,
             closed: false,
             hint_level: 0,
+            hidden: Value::Null,
+            cursor: 0,
         };
         c.reset(seed).expect("native reset");
         c
     }
+    pub fn definition(&self) -> &Definition {
+        &self.definition
+    }
     pub fn evaluate_external(&mut self, success: bool) -> Result<bool, ChallengeError> {
         if !self.definition.external || self.closed || self.solved {
-            return Err(ChallengeError("当前挑战不接受外部验证结果".into()));
+            return refuse("当前挑战不接受外部验证结果");
         }
         self.attempts += 1;
         self.solved = success;
@@ -94,31 +209,135 @@ impl NativeChallenge {
     }
     pub fn hint(&mut self) -> Result<String, ChallengeError> {
         if self.hint_level as usize >= self.definition.hints.len() {
-            return Err(ChallengeError("本关的提示已全部使用".into()));
+            return refuse("本关的提示已全部使用");
         }
         let h = self.definition.hints[self.hint_level as usize].clone();
         self.hint_level += 1;
         Ok(h)
     }
+    fn open(&self) -> Result<(), ChallengeError> {
+        if self.closed || self.solved {
+            return refuse("挑战已关闭");
+        }
+        Ok(())
+    }
+    fn view(&self) -> View<'_> {
+        View {
+            def: &self.definition,
+            state: &self.state,
+            hidden: &self.hidden,
+        }
+    }
+    /// The next action of the scripted reference solution, if the level ships one.
+    pub fn reference_action(&self) -> Option<Action> {
+        let step = self.definition.reference.get(self.cursor as usize)?;
+        Some(match step.get("submit") {
+            Some(answer) => Action::SubmitAnswer {
+                answer: answer.clone(),
+            },
+            None => Action::TaskAction {
+                name: step["act"].as_str()?.into(),
+                args: step.get("args").cloned().unwrap_or(json!({})),
+            },
+        })
+    }
+    /// Interactive environments decide completion from their own state, the way
+    /// ARC-AGI-3 reports WIN; no separate answer is submitted.
+    pub fn solved_by_state(&self) -> bool {
+        !self.closed && engine(&self.definition.kind).is_some_and(|e| e.solved(&self.view()))
+    }
+    /// Mark an environment-declared win. Counts as one evaluated attempt.
+    pub fn accept_state(&mut self) -> bool {
+        if !self.solved_by_state() {
+            return false;
+        }
+        // The engine words the outcome the same way it would for a submission.
+        let Some(e) = engine(&self.definition.kind) else {
+            return false;
+        };
+        match e.evaluate(&mut self.cx(), &Value::Null) {
+            Ok(verdict) if verdict.success => self.record(verdict),
+            _ => false,
+        }
+    }
+    /// A request for out-of-process code execution, when `name`/`args` (a task
+    /// action) or a submission (`name == None`) needs one.
+    pub fn execution(
+        &self,
+        name: Option<&str>,
+        payload: &Value,
+    ) -> Result<Option<Value>, ChallengeError> {
+        if self.definition.external {
+            return Ok(None);
+        }
+        let Some(e) = engine(&self.definition.kind) else {
+            return Ok(None);
+        };
+        self.open()?;
+        e.execution(&self.view(), name, payload)
+    }
+    pub fn step_executed(
+        &mut self,
+        name: &str,
+        args: &Value,
+        report: &Value,
+    ) -> Result<String, ChallengeError> {
+        self.open()?;
+        let e = engine(&self.definition.kind)
+            .ok_or_else(|| ChallengeError("该环境不执行代码".into()))?;
+        let message = e.step_executed(&mut self.cx(), name, args, report)?;
+        self.cursor += 1;
+        Ok(message)
+    }
+    pub fn evaluate_executed(
+        &mut self,
+        answer: &Value,
+        report: &Value,
+    ) -> Result<bool, ChallengeError> {
+        self.open()?;
+        let e = engine(&self.definition.kind)
+            .ok_or_else(|| ChallengeError("该环境不执行代码".into()))?;
+        let verdict = e.evaluate_executed(&mut self.cx(), answer, report)?;
+        Ok(self.record(verdict))
+    }
+    fn cx(&mut self) -> Cx<'_> {
+        Cx {
+            def: &self.definition,
+            state: &mut self.state,
+            hidden: &mut self.hidden,
+        }
+    }
+    fn record(&mut self, verdict: engines::Verdict) -> bool {
+        self.attempts += 1;
+        self.cursor += 1;
+        self.solved = verdict.success;
+        self.state["verdict"] = json!({"success":verdict.success,"message":verdict.message,
+            "summary":verdict.summary,"detail":verdict.detail,"attempt":self.attempts});
+        verdict.success
+    }
+    /// Evaluator feedback for the last submission, phrased the way the benchmark reports it.
+    pub fn feedback(&self) -> Option<&str> {
+        self.state["verdict"]["message"].as_str()
+    }
+    /// A one-line metric for the solved level, e.g. `FAIL_TO_PASS 2/2 · PASS_TO_PASS 5/5`.
+    pub fn summary(&self) -> Option<&str> {
+        self.state["verdict"]["summary"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+    }
 }
 impl Challenge for NativeChallenge {
-    fn reset(&mut self, _seed: u64) -> Result<ChallengeView, ChallengeError> {
-        self.state = match self.definition.kind.as_str() {
-            "switches" => self.definition.data["switches"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|s| (s["id"].as_str().unwrap().to_owned(), json!(false)))
-                .collect::<serde_json::Map<String, Value>>()
-                .into(),
-            "exploration" => json!({"position":[0,0],"visited":[[0,0]]}),
-            "browser" => json!({"cart":[],"page":"catalog"}),
-            _ => json!({}),
+    fn reset(&mut self, seed: u64) -> Result<ChallengeView, ChallengeError> {
+        // Imported tasks share the level's working surface; only grading differs.
+        (self.state, self.hidden) = match engine(&self.definition.kind) {
+            Some(e) => e.init(&self.definition, seed),
+            None => (legacy::init(&self.definition), Value::Null),
         };
         self.attempts = 0;
         self.solved = false;
         self.closed = false;
         self.hint_level = 0;
+        self.cursor = 0;
         Ok(self.observe())
     }
     fn observe(&self) -> ChallengeView {
@@ -131,139 +350,44 @@ impl Challenge for NativeChallenge {
             data: self.definition.data.clone(),
             state: self.state.clone(),
             attempts: self.attempts,
-            evaluation_label: if self.definition.external {
-                "UNVERIFIED"
-            } else {
-                "GEB_NATIVE"
-            }
-            .into(),
+            evaluation_label: self.definition.evaluation_label().into(),
             hint_level: self.hint_level,
         }
     }
     fn step(&mut self, name: &str, args: &Value) -> Result<String, ChallengeError> {
-        if self.closed || self.solved {
-            return Err(ChallengeError("挑战已关闭".into()));
-        }
-        match (self.definition.kind.as_str(), name) {
-            ("switches", "toggle") => {
-                let key = args["switch"].as_str().unwrap_or("");
-                let switches = self.definition.data["switches"].as_array().unwrap();
-                let device = switches
-                    .iter()
-                    .find(|s| s["id"] == key)
-                    .ok_or_else(|| ChallengeError("未知设备".into()))?;
-                let on = !self.state[key].as_bool().unwrap_or(false);
-                if on
-                    && device["requires"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .any(|r| self.state[r.as_str().unwrap()] != true)
-                {
-                    return Err(ChallengeError(
-                        "依赖未满足：请先开启此设备所需的前置设备".into(),
-                    ));
+        self.open()?;
+        let message = match engine(&self.definition.kind) {
+            Some(e) => {
+                if e.execution(&self.view(), Some(name), args)?.is_some() {
+                    return refuse("此动作需要代码执行器，不能在核心内直接完成");
                 }
-                self.state[key] = json!(on);
-                // Propagate shutdown through the complete dependency graph.
-                for _ in 0..switches.len() {
-                    for s in switches {
-                        if s["requires"]
-                            .as_array()
-                            .unwrap()
-                            .iter()
-                            .any(|r| self.state[r.as_str().unwrap()] != true)
-                        {
-                            self.state[s["id"].as_str().unwrap()] = json!(false);
-                        }
-                    }
-                }
-                Ok(format!("{key}：{}", if on { "已开启" } else { "已关闭" }))
+                e.step(&mut self.cx(), name, args)?
             }
-            ("exploration", "navigate") => {
-                let dir = args["direction"].as_str().unwrap_or("");
-                let (dx, dy) = match dir {
-                    "up" => (0, -1),
-                    "down" => (0, 1),
-                    "left" => (-1, 0),
-                    "right" => (1, 0),
-                    _ => return Err(ChallengeError("未知方向".into())),
-                };
-                let x = self.state["position"][0].as_i64().unwrap() + dx;
-                let y = self.state["position"][1].as_i64().unwrap() + dy;
-                let map = &self.definition.data["map"];
-                if !(0..4).contains(&x) || !(0..4).contains(&y) || map[y as usize][x as usize] == 1
-                {
-                    return Err(ChallengeError("前方是墙壁".into()));
-                }
-                self.state["position"] = json!([x, y]);
-                self.state["visited"]
-                    .as_array_mut()
-                    .unwrap()
-                    .push(json!([x, y]));
-                Ok("机关位置已更新".into())
-            }
-            ("browser", "add_to_cart") => {
-                let id = args["id"].as_str().unwrap_or("");
-                if !self.definition.data["products"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|p| p["id"] == id)
-                {
-                    return Err(ChallengeError("商品不存在".into()));
-                }
-                let cart = self.state["cart"].as_array_mut().unwrap();
-                if !cart.contains(&json!(id)) {
-                    cart.push(json!(id));
-                }
-                Ok("商品已加入补给清单".into())
-            }
-            ("browser", "clear_cart") => {
-                self.state["cart"] = json!([]);
-                Ok("已清空清单".into())
-            }
-            _ => Err(ChallengeError("该适配器不允许此动作".into())),
-        }
+            _ => legacy::step(&self.definition, &mut self.state, name, args)?,
+        };
+        self.cursor += 1;
+        Ok(message)
     }
     fn evaluate(&mut self, answer: &Value) -> Result<bool, ChallengeError> {
         if self.definition.external {
-            return Err(ChallengeError("该任务必须由独立 Worker 验证".into()));
+            return refuse("该任务必须由独立 Worker 验证");
         }
-        if self.closed || self.solved {
-            return Err(ChallengeError("挑战已关闭".into()));
-        }
-        self.attempts += 1;
-        let correct = match self.definition.kind.as_str() {
-            "number" => {
-                let parse = |v: &Value| {
-                    v.as_f64()
-                        .or_else(|| v.as_str()?.trim().parse::<f64>().ok())
-                };
-                match (parse(answer), parse(&self.definition.answer)) {
-                    (Some(a), Some(b)) => a.is_finite() && (a - b).abs() < 1e-9,
-                    _ => false,
+        self.open()?;
+        match engine(&self.definition.kind) {
+            Some(e) => {
+                if e.execution(&self.view(), None, answer)?.is_some() {
+                    return refuse("此提交需要代码执行器，不能在核心内直接判定");
                 }
+                let verdict = e.evaluate(&mut self.cx(), answer)?;
+                Ok(self.record(verdict))
             }
-            "switches" => self.definition.data["switches"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|s| self.state[s["id"].as_str().unwrap()] == true),
-            "exploration" => self.state["position"] == self.definition.answer,
-            "browser" => self.state["cart"] == self.definition.answer,
-            "text" => {
-                answer.as_str().map(|s| s.trim().to_lowercase())
-                    == self
-                        .definition
-                        .answer
-                        .as_str()
-                        .map(|s| s.trim().to_lowercase())
+            None => {
+                self.attempts += 1;
+                self.cursor += 1;
+                self.solved = legacy::evaluate(&self.definition, &self.state, answer);
+                Ok(self.solved)
             }
-            _ => answer == &self.definition.answer,
-        };
-        self.solved = correct;
-        Ok(correct)
+        }
     }
     fn close(&mut self) {
         self.closed = true;

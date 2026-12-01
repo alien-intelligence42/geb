@@ -1,0 +1,115 @@
+[
+ {
+  "id": "math-s1",
+  "title": "塔底的封印",
+  "pack": "math",
+  "kind": "math",
+  "prompt": "A teacher asks her class what the value of $\\left(5^2-4^2\\right)^3$ is.  What is the value of the expression?",
+  "data": {
+   "brief": {
+    "from": "塔灵",
+    "role": "魔法塔的守门者",
+    "text": "塔底的门只认一个数。导师把课堂上那道题原样刻在了门上。"
+   },
+   "tier": "Level 1 · Prealgebra",
+   "source": {
+    "benchmark": "MATH",
+    "task_id": "5604",
+    "split": "training",
+    "url": "https://huggingface.co/datasets/qwedsacf/competition_math/blob/e839825f9ec5c6cfa585c654a59610969ec13993/data/train-00000-of-00001-7320a6f3aba8ebd2.parquet",
+    "license": "MIT",
+    "version": "e839825f9ec5c6cfa585c654a59610969ec13993",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则：取最后一个 \\boxed{} 里的答案，按 hendrycks/math 的 is_equiv 做 LaTeX 归一化（统一 \\frac 写法、去掉 \\left \\right、单位与空格）后逐字符比较。它不是符号等价：2/4 不会被当成 1/2。",
+   "actions": [],
+   "submit": "最终答案（LaTeX）"
+  },
+  "answer": "729",
+  "hints": [
+   "先算括号里的平方差。",
+   "25 − 16 = 9，再求立方。"
+  ],
+  "reference": [
+   {
+    "submit": "729"
+   }
+  ]
+ },
+ {
+  "id": "math-s2",
+  "title": "回廊的直角",
+  "pack": "math",
+  "kind": "math",
+  "prompt": "In right triangle $DEF$, we have $\\sin D = \\frac{5}{13}$ and $\\sin E = 1$.  Find $\\sin F$.",
+  "data": {
+   "brief": {
+    "from": "塔灵",
+    "role": "魔法塔的守门者",
+    "text": "第二层回廊按一个直角三角形排布。星图抄本上留着这道题，答案要写成分数。"
+   },
+   "tier": "Level 3 · Geometry",
+   "source": {
+    "benchmark": "MATH",
+    "task_id": "2636",
+    "split": "training",
+    "url": "https://huggingface.co/datasets/qwedsacf/competition_math/blob/e839825f9ec5c6cfa585c654a59610969ec13993/data/train-00000-of-00001-7320a6f3aba8ebd2.parquet",
+    "license": "MIT",
+    "version": "e839825f9ec5c6cfa585c654a59610969ec13993",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则：取最后一个 \\boxed{} 里的答案，按 hendrycks/math 的 is_equiv 做 LaTeX 归一化（统一 \\frac 写法、去掉 \\left \\right、单位与空格）后逐字符比较。它不是符号等价：2/4 不会被当成 1/2。",
+   "actions": [],
+   "submit": "最终答案（LaTeX）"
+  },
+  "answer": "\\frac{12}{13}",
+  "hints": [
+   "sin E = 1 说明 E 是直角。",
+   "D 与 F 互余，所以 sin F = cos D。",
+   "用 sin²D + cos²D = 1 求 cos D。"
+  ],
+  "reference": [
+   {
+    "submit": "\\frac{12}{13}"
+   }
+  ]
+ },
+ {
+  "id": "math-s3",
+  "title": "塔顶的签筒",
+  "pack": "math",
+  "kind": "math",
+  "prompt": "Alexio has 100 cards numbered 1-100, inclusive, and places them in a box. Alexio then chooses a card from the box at random. What is the probability that the number on the card he chooses is a multiple of 2, 3 or 5? Express your answer as a common fraction.",
+  "data": {
+   "brief": {
+    "from": "塔灵",
+    "role": "魔法塔的守门者",
+    "text": "塔顶的签筒里有一百支签。守塔人只问一个概率，并且要最简分数。"
+   },
+   "tier": "Level 5 · Counting & Probability",
+   "source": {
+    "benchmark": "MATH",
+    "task_id": "1766",
+    "split": "training",
+    "url": "https://huggingface.co/datasets/qwedsacf/competition_math/blob/e839825f9ec5c6cfa585c654a59610969ec13993/data/train-00000-of-00001-7320a6f3aba8ebd2.parquet",
+    "license": "MIT",
+    "version": "e839825f9ec5c6cfa585c654a59610969ec13993",
+    "origin": "upstream"
+   },
+   "scoring": "官方规则：取最后一个 \\boxed{} 里的答案，按 hendrycks/math 的 is_equiv 做 LaTeX 归一化（统一 \\frac 写法、去掉 \\left \\right、单位与空格）后逐字符比较。它不是符号等价：2/4 不会被当成 1/2。",
+   "actions": [],
+   "submit": "最终答案（LaTeX）"
+  },
+  "answer": "\\dfrac{37}{50}",
+  "hints": [
+   "用容斥原理数出 2、3、5 的倍数。",
+   "50 + 33 + 20 − 16 − 10 − 6 + 3。",
+   "把 74/100 约到最简。"
+  ],
+  "reference": [
+   {
+    "submit": "\\dfrac{37}{50}"
+   }
+  ]
+ }
+]

@@ -2,30 +2,67 @@ use geb_core::Game;
 use geb_protocol::{Action, ActionRequest, SessionConfig};
 use serde_json::json;
 
+fn sandbox() -> &'static geb_runner::Sandbox {
+    static SANDBOX: std::sync::OnceLock<geb_runner::Sandbox> = std::sync::OnceLock::new();
+    SANDBOX.get_or_init(geb_runner::Sandbox::discover)
+}
+/// Regions whose levels execute Python can only be played where Python exists.
+fn playable(world: &str) -> bool {
+    let needs_code = geb_challenge::quest_chain(world)
+        .iter()
+        .any(|d| ["code", "repo"].contains(&d.kind.as_str()));
+    if needs_code && !sandbox().ready() {
+        eprintln!("SKIPPED {world}: no python3 found for the code sandbox");
+    }
+    !needs_code || sandbox().ready()
+}
+/// The demonstration baseline: rule-based walking plus each level's scripted
+/// reference solution, all through the public action space.
+fn baseline(game: &Game) -> Option<Action> {
+    game.reference_action()
+        .or_else(|| geb_agent::decide(&game.observe()))
+}
+/// Apply one action the way the server does, running code out of process when needed.
+fn advance(game: &mut Game, action: Action) -> geb_protocol::StepResult {
+    let req = ActionRequest {
+        observation_seq: game.seq,
+        action,
+    };
+    match game.execution_request(&req).unwrap() {
+        Some(execution) => {
+            let report = tokio::runtime::Runtime::new()
+                .unwrap()
+                .block_on(sandbox().run(&execution))
+                .unwrap();
+            game.step_executed(req, report).unwrap()
+        }
+        None => game.step(req).unwrap(),
+    }
+}
+fn region(world: &str, mode: &str) -> SessionConfig {
+    SessionConfig {
+        world: world.into(),
+        mode: mode.into(),
+        max_actions: 1000,
+        ..Default::default()
+    }
+}
 fn run(actor: &str, world: &str, seed: u64) -> (Game, Vec<serde_json::Value>) {
     let mut game = Game::new(
         "deterministic-run".into(),
         SessionConfig {
             actor: actor.into(),
-            world: world.into(),
             seed,
-            ..Default::default()
+            ..region(world, "adventure")
         },
     )
     .unwrap();
     let mut events = vec![];
-    for _ in 0..200 {
-        let o = game.observe();
-        let Some(action) = geb_agent::decide(&o) else {
+    for _ in 0..1000 {
+        let Some(action) = baseline(&game) else {
             break;
         };
-        let step = game
-            .step(ActionRequest {
-                observation_seq: o.seq,
-                action,
-            })
-            .unwrap();
-        events.push(json!(step.events));
+        events.push(json!(advance(&mut game, action).events));
     }
     assert_eq!(game.status, "FINISHED", "world {world} did not complete");
     (game, events)
@@ -57,6 +94,9 @@ fn hundred_resets_have_no_state_leakage() {
 fn all_ten_native_regions_complete() {
     let mut layouts = std::collections::HashSet::new();
     for pack in geb_challenge::packs() {
+        if !playable(&pack.id) {
+            continue;
+        }
         let (game, events) = run("agent", &pack.id, 42);
         let (human, human_events) = run("human", &pack.id, 42);
         let o = game.observe();
@@ -71,7 +111,16 @@ fn all_ten_native_regions_complete() {
         );
         assert_eq!(o.progress.xp, 450);
         assert_eq!(o.progress.coins, 125);
-        assert_eq!(o.world_view.version, "0.3.0");
+        assert_eq!(o.world_view.version, "0.5.0");
+        assert_eq!(o.progress.inventory.len(), 3);
+        // Real upstream instances are labelled as locally reproduced, never as native originals.
+        let upstream = geb_challenge::quest_chain(&pack.id)
+            .iter()
+            .any(|d| d.upstream());
+        assert_eq!(
+            o.evaluation_label,
+            if upstream { "UNVERIFIED" } else { "GEB_NATIVE" }
+        );
         assert_eq!(o.progress.completed, o.world_view.quest_order);
         layouts.insert(json!(o.world_view.tiles).to_string());
     }
@@ -145,27 +194,24 @@ fn regional_snapshot_resumes_mid_challenge_and_pins_definitions() {
     let mut g = Game::new(
         "snapshot".into(),
         SessionConfig {
-            world: "osworld".into(),
-            ..Default::default()
+            ..region("gaia", "adventure")
         },
     )
     .unwrap();
-    while g.observe().progress.completed.len() < 1 || g.observe().challenge.is_none() {
-        let o = g.observe();
-        g.step(ActionRequest {
-            observation_seq: g.seq,
-            action: geb_agent::decide(&o).unwrap(),
-        })
-        .unwrap();
+    // Stop inside the second level, after a tool call, so simulator state is part of the snapshot.
+    while g.observe().progress.completed.is_empty()
+        || g.observe().challenge.is_none_or(|c| c.state["steps"] != 2)
+    {
+        let action = baseline(&g).unwrap();
+        advance(&mut g, action);
     }
     let snapshot = json!(g);
     assert_eq!(snapshot["native_definitions"].as_array().unwrap().len(), 3);
     let mut restored: Game = serde_json::from_value(snapshot).unwrap();
     while g.status == "RUNNING" {
-        let o = g.observe();
         let req = ActionRequest {
             observation_seq: g.seq,
-            action: geb_agent::decide(&o).unwrap(),
+            action: baseline(&g).unwrap(),
         };
         assert_eq!(
             json!(g.step(req.clone()).unwrap()),
@@ -193,28 +239,21 @@ fn legacy_world_snapshots_keep_their_original_rules() {
 #[test]
 fn three_stage_challenge_uses_one_shared_submission_budget() {
     for pack in geb_challenge::packs() {
-        let mut g = Game::new(
-            "budget".into(),
-            SessionConfig {
-                world: pack.id,
-                mode: "challenge".into(),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        for _ in 0..200 {
-            let o = g.observe();
-            if o.status != "RUNNING" {
+        if !playable(&pack.id) {
+            continue;
+        }
+        let mut g = Game::new("budget".into(), region(&pack.id, "challenge")).unwrap();
+        for _ in 0..1000 {
+            if g.status != "RUNNING" {
                 break;
             }
-            g.step(ActionRequest {
-                observation_seq: g.seq,
-                action: geb_agent::decide(&o).unwrap(),
-            })
-            .unwrap();
+            let action = baseline(&g).unwrap();
+            advance(&mut g, action);
         }
-        assert_eq!(g.status, "FINISHED");
-        assert_eq!(g.observe().remaining_budget.submissions, 3);
+        assert_eq!(g.status, "FINISHED", "{}", pack.id);
+        // ARC-AGI-3 style environments report WIN themselves; nothing is submitted.
+        let submitted = if pack.id == "arc3" { 0 } else { 3 };
+        assert_eq!(g.observe().remaining_budget.submissions, submitted);
         assert_eq!(g.observe().remaining_budget.max_submissions, 3);
     }
 }
