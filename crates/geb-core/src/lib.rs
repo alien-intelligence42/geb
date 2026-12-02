@@ -3,6 +3,7 @@ use serde_json::Value;
 use geb_protocol::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+mod walking;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{message}")]
@@ -123,6 +124,7 @@ impl Game {
                 height: 12,
                 tiles,
                 player: Position { x: 7, y: 9 },
+                walk_position: None,
                 facing: "down".into(),
                 entities,
                 quest_order: vec![],
@@ -332,7 +334,7 @@ impl Game {
                     "use_tool".into(),
                 ]
             } else {
-                vec!["move".into(), "interact".into()]
+                vec!["move".into(), "walk".into(), "interact".into()]
             },
             remaining_budget: self.budget.clone(),
             progress: self.progress.clone(),
@@ -463,6 +465,9 @@ impl Game {
                     return Err(invalid("目标位置不可通行"));
                 }
                 self.world.player = p;
+                if self.world.walk_position.is_some() {
+                    self.world.walk_position = Some(p.into());
+                }
                 self.world.facing = if dx == 1 {
                     "right"
                 } else if dx == -1 {
@@ -476,6 +481,28 @@ impl Game {
                 self.message = "向前探索，寻找可交互的伙伴与机关。".into();
                 data = json!({"position":p});
             }
+            Action::Walk { dx, dy, dt_ms } => {
+                if self.active.is_some() {
+                    return Err(invalid("请先完成或离开挑战"));
+                }
+                let start = self.world.walk_position.unwrap_or(self.world.player.into());
+                let position = walking::advance(&self.world, start, dx, dy, dt_ms)
+                    .map_err(invalid)?;
+                self.world.walk_position = Some(position);
+                let anchor = Position { x: position.x.round() as i16, y: position.y.round() as i16 };
+                // A footbox may approach an NPC slightly inside its logical tile.
+                // Preserve the last free integer anchor for legacy Move agents.
+                if walking::free_tile(&self.world, anchor) {
+                    self.world.player = anchor;
+                }
+                if dx != 0.0 || dy != 0.0 {
+                    self.world.facing = if dx.abs() > dy.abs() {
+                        if dx < 0.0 { "left" } else { "right" }
+                    } else if dy < 0.0 { "up" } else { "down" }.into();
+                }
+                self.message = "向前探索，寻找可交互的伙伴与机关。".into();
+                data = json!({"position":self.world.player,"walk_position":position});
+            }
             Action::Interact { entity_id } => {
                 if self.active.is_some() {
                     return Err(invalid("已有进行中的挑战"));
@@ -487,7 +514,11 @@ impl Game {
                     .find(|e| e.id == entity_id)
                     .cloned()
                     .ok_or_else(|| invalid("实体不存在"))?;
-                if self.world.player.distance(e.position) > 1 {
+                let close = self.world.walk_position.map_or_else(
+                    || self.world.player.distance(e.position) <= 1,
+                    |p| (p.x - f64::from(e.position.x)).hypot(p.y - f64::from(e.position.y)) <= 1.1,
+                );
+                if !close {
                     return Err(invalid("请靠近目标后再交互"));
                 }
                 if e.id == "mentor" {

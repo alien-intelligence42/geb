@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// These regressions exercise the optional camp and ARC routes; the new opening has its own suite.
+test.beforeEach(async ({page}) => {
+ await page.addInitScript(() => localStorage.setItem('geb.lake.explore', 'true'));
+});
+
 const auth = session => ({ Authorization: `Bearer ${session.token}` });
 const journeyUrl = session => `/api/v1/arc3/journeys/${session.id}`;
 const runUrl = run => `/api/v1/arc3/runs/${run.run.run_id}`;
@@ -121,6 +126,9 @@ for (const width of [1440, 390]) test(`Fieldwork at ${width}px stays in the lake
   await page.locator('[data-corridor-target="gate-0"]').click();
   await expect(page.locator('#corridor-fieldwork #arc-board')).toBeVisible();
   await expect(page.locator('#corridor-map')).toBeVisible();
+  const preview = await page.locator('#corridor-map').boundingBox();
+  expect(preview.height).toBeLessThan(200);
+  expect(Math.abs(preview.height - preview.width * .75)).toBeLessThan(2);
   await expect(page.locator('#corridor-puzzle')).not.toBeVisible();
   const journey = await page.evaluate(() => JSON.parse(localStorage.getItem('geb.corridor.trial')));
   const position = await page.locator('#corridor-position').textContent();
@@ -176,7 +184,9 @@ for (const width of [1440, 390]) test(`Fieldwork at ${width}px stays in the lake
   expect(await page.locator('#camp-film').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: `test-results/fieldwork-film-${width}.png`, fullPage: true });
   const campPosition = await page.locator('#corridor-position').textContent();
-  await page.keyboard.press('d');
+  await page.keyboard.down('d');
+  await page.waitForTimeout(200);
+  await page.keyboard.up('d');
   await expect(page.locator('#corridor-position')).toHaveText(campPosition);
   await page.keyboard.press('Escape');
   await expect(page.locator('#camp-film')).not.toBeVisible();

@@ -8,6 +8,7 @@ const RAIN_HEIGHT = 10;
 // participates in picking, collision, or the authoritative game state.
 export function createWeather(): {
   group: THREE.Group;
+  setSky(texture: THREE.Texture | null, intensity: number): void;
   update(t: number, camera: THREE.Camera, reduced: boolean): void;
   dispose(): void;
 } {
@@ -17,6 +18,9 @@ export function createWeather(): {
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uPanorama: { value: null },
+      uPanoramaReady: { value: 0 },
+      uSkyExposure: { value: .38 },
       uZenith: { value: new THREE.Color('#111d29') },
       uHorizon: { value: new THREE.Color('#35434f') },
       uCloud: { value: new THREE.Color('#53616d') },
@@ -31,6 +35,9 @@ export function createWeather(): {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform sampler2D uPanorama;
+      uniform float uPanoramaReady;
+      uniform float uSkyExposure;
       uniform vec3 uZenith;
       uniform vec3 uHorizon;
       uniform vec3 uCloud;
@@ -86,6 +93,12 @@ export function createWeather(): {
                    * exp(-pow((direction.y - .035) / .17, 2.0));
         color = mix(color, uWarm, dusk * .27);
         color *= mix(.67, 1.0, smoothstep(-.55, -.03, direction.y));
+
+        if (uPanoramaReady > .5) {
+          vec2 uv = vec2(atan(direction.z, direction.x) / 6.28318530718 + .5,
+                         asin(clamp(direction.y, -1.0, 1.0)) / 3.14159265359 + .5);
+          color = texture2D(uPanorama, uv).rgb * uSkyExposure;
+        }
 
         gl_FragColor = vec4(max(color, vec3(.002)), 1.0);
         #include <tonemapping_fragment>
@@ -165,6 +178,11 @@ export function createWeather(): {
 
   return {
     group,
+    setSky(texture, intensity) {
+      skyMaterial.uniforms.uPanorama.value = texture;
+      skyMaterial.uniforms.uPanoramaReady.value = texture ? 1 : 0;
+      skyMaterial.uniforms.uSkyExposure.value = intensity;
+    },
     update(t, camera, reduced) {
       if (disposed) return;
       camera.getWorldPosition(cameraPosition);

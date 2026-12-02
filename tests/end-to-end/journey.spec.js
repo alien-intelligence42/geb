@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { closeLakeJourney } from './world-helpers.js';
 
 const auth=s=>({Authorization:`Bearer ${s.token}`});
 const route=s=>`/api/v1/arc3/journeys/${s.run_id}`;
@@ -64,7 +65,7 @@ test('Main story connects completed guild, rune hand-in and native expedition; r
  await expect(page.locator('#corridor-map')).toBeVisible();
  await expect(page.locator('[data-corridor-target="gate-0"]')).toBeEnabled();
  await expect(page.locator('[data-corridor-target="gate-1"]')).toBeDisabled();
- await page.locator('#corridor-close').click();
+ await closeLakeJourney(page);
  await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'test-results/journey-mobile.png',fullPage:true});

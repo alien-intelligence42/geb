@@ -1,0 +1,35 @@
+.lake-focused .corridor-sidebar>#ferry-mission{display:block}
+#ferry-mission[hidden],#ferry-helm[hidden]{display:none!important}
+#ferry-mission{padding:22px 19px;border:1px solid #66766e;border-radius:3px;background:linear-gradient(150deg,#243438,#16252b);color:#e8ddc6}
+.ferry-kicker,.ferry-chart-heading{font-size:10px;letter-spacing:.13em;color:#cfb783}
+#ferry-mission h2{font-size:23px;line-height:1.5;font-weight:500;margin:16px 0 12px}
+.ferry-story{font-size:13px;line-height:1.9;color:#b5c5c9;margin:0 0 18px}
+.ferry-actions .button{background:#e3c58d;border-color:#e3c58d;color:#18272c;font-size:12px;min-height:42px}
+.ferry-actions .button.ferry-secondary{background:transparent;border-color:#72857b88;color:#bfcec8;font-size:11px;min-height:35px;margin-top:8px}
+.ferry-pilot-help{margin-top:17px;padding:13px 0;border-top:1px solid #687c753d;border-bottom:1px solid #687c753d;color:#c2d0cc;font-size:11px;line-height:1.7}
+.ferry-pilot-help p{margin:0 0 5px}.ferry-pilot-help kbd{font:inherit;color:#efdcaf}.ferry-pilot-help small{display:block;color:#97aeaf;font-size:10px;line-height:1.8;margin-top:8px}
+.ferry-chart-heading{display:flex;justify-content:space-between;margin:22px 0 9px}
+.ferry-chart{display:block;width:100%;height:300px;max-height:300px;background:#152c35;border:1px solid #57707866;border-radius:2px}
+.ferry-chart-caption{font-size:10px;color:#a6b7b7;line-height:1.7;margin:9px 0 0}
+.ferry-chart-legend{list-style:none;display:grid;grid-template-columns:1fr 1.45fr;gap:7px 8px;margin:11px 0 0;padding:0;font-size:10px;color:#bacac7;line-height:1.3}
+.ferry-chart-legend li{display:flex;align-items:center;gap:6px;white-space:nowrap}.ferry-chart-legend i{display:inline-block;width:10px;height:10px;flex:none}
+.chart-mark-self{background:#f5edd9;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}.chart-mark-target{background:#d58a72;border-radius:50%}.chart-mark-berth{background:#edcf91;border:1px solid #f5dfb1}.chart-mark-shoal{background:repeating-linear-gradient(135deg,#718075 0 2px,#47524b 2px 4px);border-radius:2px}
+.ferry-help{border-top:1px solid #687c753d;margin-top:18px;padding-top:14px;font-size:12px;color:#aabdbf;line-height:1.8}.ferry-help summary{cursor:pointer}.ferry-help p{margin:12px 0 0}
+#ferry-helm{position:absolute;z-index:5;left:50%;bottom:52px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:10px 14px;background:#101d23eb;border:1px solid #7f908780;border-radius:5px;box-shadow:0 8px 28px #0005;pointer-events:auto}
+.ferry-instruments{display:flex;align-items:center;gap:18px;font-size:11px;color:#b8c9c9;white-space:nowrap}.ferry-instruments strong{font-size:20px;font-weight:500;color:#f0dfbd;font-variant-numeric:tabular-nums}
+.lake-sailing #optics-controls{display:none!important}.lake-sailing .camp-toolbelt,.lake-sailing #camp-actions{display:none!important}
+.lake-sailing .world-view-status{display:none}
+.lake-chapter-two.lake-focused #optics-mission{display:none}
+@media(max-width:760px){#ferry-mission{padding:20px 18px}.ferry-chart{max-height:310px}.ferry-instruments{gap:10px;font-size:10px}.ferry-instruments strong{font-size:17px}#ferry-helm{padding:8px 10px;bottom:54px}.lake-sailing #optics-mobile-go{display:none}}
+.ferry-instruments>button{border:1px solid #73867b;background:#243941;color:#ead8b5;border-radius:3px;padding:6px 8px;min-height:32px;font-size:11px;cursor:pointer}
+.ferry-chart-overlay{position:absolute;z-index:6;top:66px;left:14px;width:180px;padding:9px;background:#11232bef;border:1px solid #80948988;box-shadow:0 8px 25px #0005;border-radius:4px}
+.ferry-chart-overlay[hidden]{display:none}.ferry-chart-overlay>button{width:100%;display:flex;justify-content:space-between;color:#d8c69e;border:0;background:none;padding:3px 1px 10px;font-size:11px;cursor:pointer}.ferry-chart-overlay .ferry-chart{height:220px}
+@media(max-width:760px){.ferry-instruments{gap:7px}.ferry-instruments>button{font-size:10px;padding:5px;min-height:30px}.ferry-chart-overlay{width:145px;top:56px;left:9px;padding:7px}.ferry-chart-overlay .ferry-chart{height:180px}}
+/* The shared task card owns the top of the viewport. */
+#ferry-helm{top:auto;bottom:58px}
+.world-viewport:has(.ferry-chart-overlay:not([hidden])) #lake-guide{visibility:hidden;pointer-events:none}
+.ferry-chart-overlay{top:12px;bottom:112px;height:min(320px,calc(100% - 124px));margin-block:auto;display:flex;flex-direction:column}
+.ferry-chart-overlay>button{flex:none}.ferry-chart-goal{flex:none;margin:0 0 9px;font-size:10px;line-height:1.6;color:#d5dfcf}
+.ferry-chart-overlay>div{display:flex;flex-direction:column;min-height:0;flex:1}.ferry-chart-overlay .ferry-chart{flex:1;min-height:0;height:0;max-height:none}
+.ferry-chart-overlay .ferry-chart-legend{font-size:9px;gap:6px 5px;grid-template-columns:1fr 1.6fr}.ferry-chart-overlay .ferry-chart-legend li{gap:4px}.ferry-chart-overlay .ferry-chart-legend i{width:8px;height:8px}
+@media(max-width:760px){#ferry-helm{top:auto;bottom:58px}.ferry-chart-overlay{top:12px;bottom:112px;width:166px;height:min(280px,calc(100% - 124px))}}

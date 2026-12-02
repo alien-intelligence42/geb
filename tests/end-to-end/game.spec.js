@@ -3,7 +3,7 @@ import { clickWorld, expectLiveWorld, lookAtWorld, projectWorld } from './world-
 
 async function startHuman(page) {
  await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');
- await page.getByRole('button',{name:'开始冒险',exact:true}).click();
+ await page.locator('#start-human').click();
  await expect(page.locator('#panel')).not.toBeVisible();
 }
 async function terminal(page,x,y) {
@@ -109,7 +109,7 @@ test('Refresh restores the exact session and replay can start another expedition
  const originalId=await page.evaluate(()=>localStorage.getItem('geb.lastRun'));
  await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.getByRole('button',{name:'继续上次远征',exact:true}).click();await expect(page.locator('#coordinates')).toHaveText('07 : 08');
  await page.locator('[data-open="library"]').click();await page.locator(`[data-replay="${originalId}"]`).click();await expect(page.locator('#mode-tag')).toHaveText('REPLAY');
- await page.locator('[data-open="home"]').click();await page.getByRole('button',{name:'开始冒险',exact:true}).click();await expect(page.locator('#mode-tag')).toHaveText('HUMAN · ADVENTURE');
+ await page.locator('[data-open="home"]').click();await page.locator('#start-human').click();await expect(page.locator('#mode-tag')).toHaveText('HUMAN · ADVENTURE');
  expect(await page.evaluate(()=>localStorage.getItem('geb.lastRun'))).not.toBe(originalId);
 });
 

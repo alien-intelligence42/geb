@@ -1,0 +1,38 @@
+/* Hit targets follow objects; nameplates never occupy the walkable ground. */
+.world-viewport.pixel-world{position:relative;width:100%;overflow:hidden;background:#70ac3d;isolation:isolate;image-rendering:pixelated}
+.world-viewport.pixel-world>canvas{width:100%;height:100%;max-height:none;aspect-ratio:auto;display:block;image-rendering:pixelated;touch-action:manipulation;outline-offset:-4px}
+.pixel-world-labels{position:absolute;inset:0;pointer-events:none;z-index:2}
+.pixel-world .pixel-place{position:absolute;transform:translate(-50%,-50%);min-width:0;min-height:0;padding:0;border:0;background:transparent;box-shadow:none;color:transparent;pointer-events:auto;cursor:pointer;outline:none;border-radius:0}
+.pixel-world .pixel-place:hover{background:transparent}
+.pixel-world .pixel-place:focus-visible{outline:1px dashed #fff5c5;outline-offset:1px}
+.pixel-world-hint{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;max-width:min(180px,42%);padding:3px 7px;background:#45362be8;color:#fff2ce;border:1px solid #e9bb6d99;border-radius:3px;box-shadow:0 1px 2px #27342122;z-index:4;font:500 .8125rem/1.4 "PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none;white-space:nowrap}
+.pixel-world-hint>span{overflow:hidden;text-overflow:ellipsis}
+.pixel-world-hint kbd{display:grid;place-items:center;min-width:17px;height:18px;padding:0 3px;border:1px solid #dbc48c;border-radius:2px;background:#f3e6bd;color:#635337;font:11px/1 ui-monospace,monospace;box-shadow:none}
+.pixel-world-hint[hidden]{display:none}
+.canvas-wrap:has(.pixel-world) .map-bottom .map-hint{display:none}
+.canvas-wrap:has(.pixel-world) .map-bottom{pointer-events:none}
+.canvas-wrap:has(.pixel-world) .map-bottom button{pointer-events:auto}
+@media(max-width:600px){.pixel-world-hint{max-width:42%;font-size:.75rem;padding:2px 5px;gap:4px}.pixel-world-hint kbd{height:16px;min-width:15px;font-size:10px}}
+
+/* Keep secondary workspace controls readable on the farm's daylight paper. */
+.workspace .log-row{border-bottom-color:#d7c9ab66}
+.workspace .log-row p,.workspace .log-type,.workspace .log-empty{color:#6c604b}
+.workspace .log-seq,.workspace .caption,.workspace .connection{color:#807052}
+.workspace .event-log{scrollbar-color:#b6a581 transparent}
+.workspace .log-controls select,.workspace .agent-controls select{color:#66563e;background-color:#f6ecd5;border-color:#c6b18a}
+.workspace .agent-controls .button,.workspace .mobile-controls .button,.workspace .dpad button{background:#e9dec0;color:#66563e;border-color:#bba578}
+.workspace .agent-controls .button:hover:not(:disabled),.workspace .dpad button:active{background:#dacba6}
+.workspace .agent-icon,.workspace .avatar{background:#e0e5c6;border-color:#a6b28a;color:#647548}
+.workspace .tiny-tag,.workspace .chapter-tag{background:#eee2c8;border-color:#c1ac83;color:#816b44}
+.workspace .quest-reward,.workspace .quest-reward b,.workspace .quest-reward svg{color:#6b7b46}
+.workspace .quest-reward .gold,.workspace .quest-reward .gold b{color:#976d2a}
+.workspace .provenance-note strong{color:#697a46}
+.workspace .run-metrics small{color:#8c795a}
+.workspace .quest-list .done strong{color:#54723f}
+.workspace .quest-list .done .quest-check{background:#dce6c2;border-color:#96a875;color:#54723f}
+.workspace .key-hints kbd{background:#f7edcf;color:#7b6442;border-color:#c6b18a}
+/* Benchmark workbenches retain their dark surfaces and text contrast. */
+#panel .text-button{color:#d8c492}
+#panel .eyebrow{color:#b4bda6}
+.workspace .button.subtle{background:#e9dec2;border-color:#bfa981;color:#705a38}
+.workspace .count-badge{background:#d5dcbc;color:#617344}

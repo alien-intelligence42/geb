@@ -1,0 +1,125 @@
+/* Native pixels occupy the space left by actual controls, never a guessed
+   viewport subtraction. The optional camp instrument keeps its page layout. */
+body.corridor-open:has(.corridor-shell.lake-focused.surveying){overflow:hidden}
+.corridor-shell.lake-focused.surveying{position:fixed;inset:0;height:100dvh;min-height:0;box-sizing:border-box;overflow:hidden;padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#101b20}
+.corridor-shell.lake-focused.surveying>.corridor-header,.corridor-shell.lake-focused.surveying>.corridor-title,.corridor-shell.lake-focused.surveying>.corridor-footer,.corridor-shell.lake-focused.surveying .corridor-layout>.corridor-map-panel,.corridor-shell.lake-focused.surveying .corridor-layout>.corridor-sidebar{display:none}
+.corridor-shell.lake-focused.surveying .corridor-layout{display:block;height:100%;min-height:0;margin:0}
+.corridor-shell.lake-focused.surveying #corridor-fieldwork{height:100%;min-height:0;min-width:0;overflow:hidden}
+.corridor-shell .native-stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;height:100%;min-height:0;padding:0;overflow:hidden}
+.corridor-shell .native-stage .arcade-header{height:auto;min-height:48px;padding:5px 0;gap:12px;box-sizing:border-box;border-color:#52655b66}
+.corridor-shell .native-stage .arcade-header>div{display:flex;align-items:center;gap:14px;min-width:0}
+.corridor-shell .native-stage .arcade-brand{font:600 13px/1.4 system-ui,sans-serif;letter-spacing:0;white-space:nowrap;color:#d9e6d5}
+.corridor-shell .native-stage .arcade-brand span{font:11px/1.4 system-ui,sans-serif;margin-left:5px;color:#93b09e}
+.corridor-shell .native-stage .arcade-header h2{font:500 14px/1.4 system-ui,sans-serif;color:#b7c7ba;margin:0;white-space:nowrap}
+.native-header-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.native-header-actions .button{min-height:40px;padding:6px 12px;font-size:12px;background:#21342e;border-color:#50655a;color:#d6e0ce}
+.corridor-shell .native-stage .arcade-play{height:100%;min-height:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px;overflow:hidden;margin:0}
+.corridor-shell .native-stage .arcade-play:has(>#arc-tools:not([hidden])){grid-template-columns:minmax(0,1fr) 300px}
+.corridor-shell .native-stage .arcade-stage{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:20px;align-items:stretch;min-height:0;min-width:0;width:100%;height:100%;max-width:none;margin:0;box-sizing:border-box;padding:12px;background:#172824;border:1px solid #3d564a;border-radius:10px;overflow:hidden;box-shadow:none}
+.corridor-shell .native-stage .arcade-screen{container-type:size;display:grid;place-items:center;min-height:0;min-width:0;width:100%;height:100%;padding:0;overflow:hidden;background:#0d1715;border-radius:4px}
+.corridor-shell .native-stage .arcade-board-wrap{width:min(100cqw,100cqh);height:min(100cqw,100cqh);max-width:none;min-width:0;aspect-ratio:1}
+.corridor-shell .native-stage .arcade-board-wrap canvas{width:100%;height:100%;max-width:none;aspect-ratio:1;outline-offset:-2px}
+.native-console{display:flex;flex-direction:column;justify-content:center;align-self:stretch;gap:14px;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;padding:2px}
+.corridor-shell .native-stage .arcade-stage-bar{min-height:0;height:auto;padding:0;background:transparent;gap:10px}
+.corridor-shell .native-stage #arc-native-identity strong{display:none}
+.corridor-shell .native-stage #arc-native-identity code{font-size:12px;color:#9db7a8}
+.corridor-shell .native-stage .arcade-stage-bar>span{font-size:11px;white-space:nowrap;color:#b3c8a7}
+.corridor-shell .native-stage .arcade-native-progress{padding:0;gap:12px 20px;border:0;background:transparent;color:#a3b6a6;font-size:12px}
+.corridor-shell .native-stage .arcade-native-progress strong{font-size:14px;color:#e2e6d0}
+.corridor-shell .native-stage .arcade-native-objective{padding:10px 12px;border:1px solid #4d6451;border-radius:6px;background:#223c2e;color:#cedfc4;font-size:13px;line-height:1.6}
+.corridor-shell .native-stage .arcade-native-objective[data-checkpoint=true]{background:#ecdfaa;color:#35492f;border-color:#c3a660}
+.corridor-shell .native-stage .arcade-checkpoint-heading{gap:4px;display:flex;flex-direction:column;align-items:flex-start}
+.corridor-shell .native-stage .arcade-checkpoint-heading strong{font-size:18px}
+.corridor-shell .native-stage .arcade-checkpoint-actions{gap:4px}
+.corridor-shell .native-stage #arc-checkpoint-return{width:100%;font-size:12px}
+.corridor-shell .native-stage #arc-checkpoint-continue{padding:4px 0}
+.native-control-deck{display:flex;flex-direction:column;gap:12px}
+.corridor-shell .native-stage .arcade-inputs{display:flex;gap:12px;padding:0;align-items:center;justify-content:center;flex-wrap:wrap}
+.native-stage .native-directions{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px}
+.native-stage .native-directions:empty,.native-stage .native-extra-actions:empty{display:none}
+.native-stage [data-arc-action=ACTION1]{grid-column:2;grid-row:1}
+.native-stage [data-arc-action=ACTION3]{grid-column:1;grid-row:2}
+.native-stage [data-arc-action=ACTION2]{grid-column:2;grid-row:2}
+.native-stage [data-arc-action=ACTION4]{grid-column:3;grid-row:2}
+.native-stage .native-extra-actions{display:flex;flex-direction:column;gap:6px}
+.corridor-shell .native-stage .arcade-inputs:has(.native-extra-actions:not(:empty)){flex-wrap:wrap}
+.corridor-shell .native-stage .arcade-key{min-width:44px;min-height:44px;padding:3px 6px;box-sizing:border-box;border-color:#5e7c65;background:#2c4635;color:#dce8ce;touch-action:manipulation;user-select:none}
+.corridor-shell .native-stage .arcade-key:hover:not(:disabled){background:#3c5c42}
+.corridor-shell .native-stage .arcade-key b{font-size:23px;line-height:24px}
+.corridor-shell .native-stage .arcade-key span{font-size:9px;line-height:12px;color:#a7bda3}
+.corridor-shell .native-stage .arcade-click-hint{font-size:13px;color:#c8d7bc}
+.corridor-shell .native-stage .arcade-click-hint small{font-size:11px;color:#8fa38e}
+.native-stage .native-quick-tools{display:flex;flex-direction:column;gap:8px}
+.native-stage .native-quick-tools>.button{min-height:44px;box-sizing:border-box;padding:6px 10px;font-size:12px;background:#22382e;color:#cdddbe;border-color:#546c55}
+.native-stage #arc-peek[aria-pressed=true]{background:#d2c487;color:#223b2b;border-color:#e0d39d}
+.corridor-shell .native-stage .echo-stage-metrics{display:flex;align-items:center;justify-content:space-between;padding:0;gap:8px;border:0;color:#8fa68e;font-size:11px}
+.corridor-shell .native-stage #arc-reset{min-height:44px;box-sizing:border-box;font-size:12px;background:#1d3028;border-color:#4e6551;color:#b7cbb1}
+.corridor-shell .native-stage .arcade-feedback{margin:0;min-height:20px;font-size:12px;line-height:1.6;color:#9bb59c;overflow-wrap:anywhere}
+.corridor-shell .native-stage .arcade-stage[aria-busy=true] #arc-feedback{color:#dce4c6}
+.corridor-shell .native-stage #arc-tools:not([hidden]){display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;min-width:0;box-sizing:border-box;padding:14px;overflow:auto;scrollbar-width:thin;border:1px solid #425c4d;border-radius:8px;background:#1a2b25;grid-column:2;grid-row:1}
+.native-tools-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.native-tools-heading h3{font-size:14px;color:#d9e3cd;margin:0}
+.native-tools-heading button{min-height:40px;font-size:12px}
+.corridor-shell .native-stage .arcade-lens-tabs{padding:6px;border:1px solid #53664e;border-radius:6px;background:#273b2d;gap:4px}
+.corridor-shell .native-stage .arcade-lens-tabs button{color:#b3c7a8;min-height:36px;padding:5px 10px}
+.corridor-shell .native-stage .arcade-lens-tabs button[aria-pressed=true]{background:#baca96;color:#253b27;border-color:#baca96}
+.corridor-shell .native-stage .arcade-lens-tabs>span{display:none}
+.corridor-shell .native-stage .arcade-observation-banner,.corridor-shell .native-stage .echo-aim-banner{padding:8px 10px;border-radius:5px;font-size:12px;line-height:1.5;background:#30482f;color:#d7e3bf}
+.corridor-shell .native-stage .arcade-observation-banner button{min-height:40px;font-size:12px;margin:5px 0 0}
+.corridor-shell .native-stage .arcade-timeline{margin:0;padding:8px 12px;gap:8px;max-height:120px;overflow:auto}
+.corridor-shell .native-stage .arcade-timeline p{font-size:11px}
+
+/* Narrow tools scroll independently; the default play surface stays one screen. */
+@media(max-width:1100px){
+ .corridor-shell .native-stage .arcade-play:has(>#arc-tools:not([hidden])){display:block;overflow:auto;scrollbar-width:thin}
+ .corridor-shell .native-stage .arcade-play:has(>#arc-tools:not([hidden]))>.arcade-stage{height:100%;min-height:100%}
+ .corridor-shell .native-stage #arc-tools:not([hidden]){height:auto;min-height:240px;overflow:visible;margin-top:12px}
+}
+@media(max-width:700px),(max-width:1000px) and (orientation:portrait){
+ .corridor-shell .native-stage .arcade-header>div{display:block}
+ .corridor-shell .native-stage .arcade-brand span{display:none}
+ .corridor-shell .native-stage .arcade-header h2{font-size:12px;margin-top:2px;color:#91ab98}
+ .native-header-actions{gap:6px}.native-header-actions .button{padding:5px 8px;font-size:11px;min-height:40px}
+ .corridor-shell .native-stage .arcade-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;padding:8px}
+ .native-console{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;overflow:visible;align-self:auto;padding:0}
+ .corridor-shell .native-stage .arcade-stage-bar{grid-column:1;grid-row:1;gap:6px}
+ .corridor-shell .native-stage #arc-native-identity code{font-size:10px}
+ .corridor-shell .native-stage .arcade-stage-bar>span{display:none}
+ .corridor-shell .native-stage .arcade-native-progress{grid-column:2;grid-row:1;gap:10px;font-size:10px;white-space:nowrap}
+ .corridor-shell .native-stage .arcade-native-progress strong{font-size:12px;margin-left:2px}
+ .corridor-shell .native-stage .arcade-native-progress small{font-size:10px}
+ .corridor-shell .native-stage .arcade-native-objective{grid-column:1/-1;padding:6px 9px;font-size:12px;line-height:1.5}
+ .native-stage .native-control-deck{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+ .native-stage .native-directions{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:5px}
+ .corridor-shell .native-stage .arcade-inputs{gap:8px;flex-wrap:nowrap}
+ .native-stage .native-quick-tools{width:130px;gap:5px}
+ .corridor-shell .native-stage .echo-stage-metrics>span{display:none}
+ .corridor-shell .native-stage #arc-reset{width:100%}
+ .corridor-shell .native-stage .arcade-feedback{grid-column:1/-1;font-size:11px;min-height:18px;line-height:1.5}
+ .corridor-shell .native-stage .arcade-checkpoint-heading{flex-direction:row;align-items:baseline;justify-content:space-between;gap:4px}
+ .corridor-shell .native-stage .arcade-checkpoint-heading strong{font-size:16px}
+ .corridor-shell .native-stage .arcade-checkpoint-heading span{font-size:11px}
+ .corridor-shell .native-stage .arcade-checkpoint-actions{gap:8px}
+ .corridor-shell .native-stage #arc-checkpoint-return{width:auto;flex:1}
+ .corridor-shell .native-stage #arc-checkpoint-continue{font-size:11px}
+}
+@media(max-height:600px) and (min-width:640px){
+ .corridor-shell .native-stage{gap:6px}
+ .corridor-shell .native-stage .arcade-header{min-height:40px;padding:2px 0}
+ .corridor-shell .native-stage .arcade-stage{grid-template-columns:minmax(0,1fr) minmax(280px,40%);grid-template-rows:minmax(0,1fr);gap:12px;padding:6px}
+ .native-console{display:flex;justify-content:center;gap:7px;overflow:auto;padding:0}
+ .corridor-shell .native-stage .arcade-native-progress{gap:16px}
+ .corridor-shell .native-stage .arcade-native-objective{padding:6px 9px;font-size:12px}
+ .native-stage .native-control-deck{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;align-items:center}
+ .native-stage .native-directions{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:5px}
+ .native-stage .native-quick-tools{gap:5px;width:128px}
+ .corridor-shell .native-stage .echo-stage-metrics>span{display:none}
+ .corridor-shell .native-stage #arc-reset{width:100%}
+ .corridor-shell .native-stage .arcade-feedback{font-size:11px;line-height:1.4}
+ .corridor-shell .native-stage .arcade-checkpoint-heading{flex-direction:row;align-items:baseline;justify-content:space-between}
+ .corridor-shell .native-stage .arcade-checkpoint-heading strong{font-size:15px}
+ .corridor-shell .native-stage .arcade-checkpoint-heading span{font-size:10px}
+ .corridor-shell .native-stage .arcade-checkpoint-actions{flex-wrap:nowrap;gap:6px}
+ .corridor-shell .native-stage #arc-checkpoint-return{width:auto;flex:1;min-height:40px;font-size:11px;padding:4px 6px}
+ .corridor-shell .native-stage #arc-checkpoint-continue{min-height:40px;font-size:10px;white-space:nowrap}
+}

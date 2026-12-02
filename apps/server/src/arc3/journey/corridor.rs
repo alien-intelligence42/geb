@@ -3,6 +3,12 @@
 use super::*;
 #[path = "camp.rs"]
 mod camp;
+#[path = "ferry.rs"]
+mod ferry;
+#[path = "motion.rs"]
+mod motion;
+#[path = "optics.rs"]
+mod optics;
 
 const SEALS: [(i32, i32); 3] = [(3, 8), (9, 7), (12, 3)];
 const GATES: [(i32, i32); 3] = [(5, 8), (9, 5), (13, 2)];
@@ -17,6 +23,10 @@ pub(super) struct Corridor {
     seq: u64,
     x: i32,
     y: i32,
+    #[serde(default)]
+    position: Option<motion::Point>,
+    #[serde(default)]
+    walk_distance: f64,
     seals: [bool; 3],
     active: Option<usize>,
     attempts: [u32; 3],
@@ -33,6 +43,10 @@ pub(super) struct Corridor {
     gifted: bool,
     #[serde(default)]
     projects: camp::Projects,
+    #[serde(default)]
+    optics: optics::Optics,
+    #[serde(default)]
+    ferry: ferry::Ferry,
 }
 fn first_day() -> u32 {
     1
@@ -49,6 +63,8 @@ impl Default for Corridor {
             seq: 0,
             x: 2,
             y: 9,
+            position: None,
+            walk_distance: 0.0,
             seals: [false; 3],
             active: None,
             attempts: [0; 3],
@@ -61,6 +77,8 @@ impl Default for Corridor {
             flowers: 0,
             gifted: false,
             projects: camp::Projects::default(),
+            optics: optics::Optics::default(),
+            ferry: ferry::Ferry::default(),
         }
     }
 }
@@ -109,7 +127,14 @@ pub(super) fn authorize_trial(
     Ok(())
 }
 fn near(c: &Corridor, p: (i32, i32)) -> bool {
-    (c.x - p.0).abs() + (c.y - p.1).abs() <= 1
+    if c.ferry.aboard {
+        return false;
+    }
+    let at = motion::position(c);
+    (at.x - p.0 as f64).hypot(at.y - p.1 as f64) <= 1.05
+}
+pub(super) fn at_voyage_shore(c: &Corridor) -> bool {
+    c.active.is_none() && near(c, (4, 9))
 }
 pub(super) fn can_enter(c: &Corridor, index: usize) -> Result<(), ApiError> {
     if c.active.is_some() || !near(c, GATES[index]) {
@@ -123,7 +148,7 @@ pub(super) fn at_bell(c: &Corridor) -> Result<(), ApiError> {
     }
     Ok(())
 }
-fn tiles(recovered: [bool; 3]) -> Vec<Vec<u8>> {
+fn tiles(recovered: [bool; 3], light_restored: bool) -> Vec<Vec<u8>> {
     let mut tiles = vec![vec![2; 16]; 12];
     for (x1, y1, x2, y2) in [(1, 6, 5, 10), (8, 5, 10, 9), (11, 1, 14, 4)] {
         for y in y1..=y2 {
@@ -131,6 +156,18 @@ fn tiles(recovered: [bool; 3]) -> Vec<Vec<u8>> {
                 tiles[y][x] = 3;
             }
         }
+    }
+    // A maintenance pier on the first island. It never reaches the next island.
+    for row in tiles.iter_mut().take(5).skip(1) {
+        for tile in row.iter_mut().take(6).skip(1) {
+            *tile = 3;
+        }
+    }
+    tiles[5][5] = 3;
+    tiles[6][5] = 3;
+    if light_restored {
+        tiles[2][0] = 3;
+        tiles[3][0] = 3;
     }
     // New shoreline tiles never obstruct positions from older saves.
     for (x, y) in [
@@ -146,7 +183,7 @@ fn tiles(recovered: [bool; 3]) -> Vec<Vec<u8>> {
     ] {
         tiles[y][x] = 3;
     }
-    for (x, y) in [(1, 5), (2, 5), (1, 6), (5, 6), (14, 5)] {
+    for (x, y) in [(1, 5), (2, 5), (1, 6), (14, 5)] {
         tiles[y][x] = 1;
     }
     if recovered[0] {
@@ -204,11 +241,14 @@ pub(super) fn public(c: &Corridor, id: &str, nodes: &[Value], restored: bool) ->
         entities.push(json!({"id":format!("gate-{i}"),"name":NODES[i].1,"kind":"gate","position":{"x":GATES[i].0,"y":GATES[i].1},"completed":recovered[i],"locked":locked}));
     }
     entities.extend(camp::entities(c, nodes));
+    entities.extend(optics::entities(&c.optics));
     let challenge=c.active.map(|i|json!({"id":format!("{id}:seal-v1:{i}"),"title":TITLES[i],"kind":"arc","pack":"geb-seals",
         "prompt":"这是一处可选的观察练习。比较两次变化，在空白石板上补出第三次变化；也可以暂时放下石板，直接探索回声门。",
         "data":puzzle(i).0,"state":{},"attempts":c.attempts[i],"evaluation_label":"GEB_NATIVE","hint_level":0}));
     let current = recovered.iter().position(|v| !*v);
     let objective = match current {
+        _ if !c.optics.restored => "北边检修栈桥的航灯熄了。打开光源，转动三面镜子，把光送进岸边的接收器。观察亮面和黑色背板，沿着光束找下一步。".into(),
+        _ if ferry::public(c)["phase"] != "returned" => "灯已修好。去西侧码头驾驶小艇，找到西北礁湾的勘测艇，减速系上拖缆，再带它回到航灯下靠泊。".into(),
         Some(2) => "进入归航核心，找回最后一段回声，再回营地敲响归航钟。".into(),
         Some(i) => format!(
             "走进{}，观察行动留下的变化。找回信标，就能接通下一段木桥；石碑可以留待闲暇时研究。",
@@ -217,8 +257,18 @@ pub(super) fn public(c: &Corridor, id: &str, nodes: &[Value], restored: bool) ->
         None if restored => "归航钟已经响起。远征完成，可以重访各岛继续深入。".into(),
         None => "三段回声已经齐备。沿接通的木桥回营地，敲响归航钟。".into(),
     };
-    json!({"seq":c.seq,"player":{"x":c.x,"y":c.y},"tiles":tiles(recovered),"entities":entities,
+    let player = if c.ferry.aboard {
+        let (x, y) = ferry::position(&c.ferry);
+        json!({"x":x,"y":y})
+    } else {
+        c.position
+            .map(|p| json!(p))
+            .unwrap_or_else(|| json!({"x":c.x,"y":c.y}))
+    };
+    json!({"seq":c.seq,"player":player,"tiles":tiles(recovered,c.optics.restored),"entities":entities,
         "seals":c.seals,"active":challenge,"journal":c.journal,"objective":objective,
+        "optics":optics::public(&c.optics),
+        "ferry":ferry::public(c),"navigation":ferry::navigation(),
         "bridges":[recovered[0],recovered[1]],"restored":restored,"community":camp::public(c,nodes),
         "life":{"day":c.day,"phase":if c.steps_today<18 {"morning"} else if c.steps_today<42 {"afternoon"} else {"evening"},
             "garden":c.garden,"flowers":c.flowers,"gifted":c.gifted,"improvements":c.projects.built,
@@ -274,14 +324,44 @@ struct Request {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum CorridorAction {
-    Move { dx: i32, dy: i32 },
-    Interact { entity_id: String },
-    Submit { answer: Value },
+    Move {
+        dx: i32,
+        dy: i32,
+    },
+    Walk {
+        dx: f64,
+        dy: f64,
+        dt_ms: u32,
+    },
+    Board,
+    Helm {
+        throttle: f64,
+        steer: f64,
+        dt_ms: u32,
+    },
+    Tow {
+        attach: bool,
+    },
+    Moor,
+    Interact {
+        entity_id: String,
+    },
+    Submit {
+        answer: Value,
+    },
     Leave,
-    Tend { task: String },
+    Tend {
+        task: String,
+    },
     Rest,
     Gift,
-    Build { project: usize },
+    Build {
+        project: usize,
+    },
+    Rotate {
+        mirror: usize,
+        delta: i32,
+    },
 }
 fn step(
     c: &mut Corridor,
@@ -289,19 +369,45 @@ fn step(
     nodes: &[Value],
     ready: bool,
 ) -> Result<(String, Option<String>), ApiError> {
+    if c.ferry.aboard
+        && !matches!(
+            action,
+            CorridorAction::Helm { .. } | CorridorAction::Tow { .. } | CorridorAction::Moor
+        )
+    {
+        return Err(ApiError(422, "先把船靠回码头，再下船探索".into()));
+    }
     let mut enter = None;
     let message = match action {
+        CorridorAction::Board => ferry::board(c)?,
+        CorridorAction::Helm {
+            throttle,
+            steer,
+            dt_ms,
+        } => ferry::helm(c, *throttle, *steer, *dt_ms)?,
+        CorridorAction::Tow { attach } => ferry::tow(c, *attach)?,
+        CorridorAction::Moor => ferry::moor(c)?,
+        CorridorAction::Walk { dx, dy, dt_ms } => {
+            motion::walk(c, nodes, *dx, *dy, *dt_ms)?;
+            String::new()
+        }
         CorridorAction::Move { dx, dy } => {
             if c.active.is_some() || !matches!((*dx, *dy), (0, 1) | (0, -1) | (1, 0) | (-1, 0)) {
                 return Err(ApiError(422, "请先离开石碑；每次只能移动一格".into()));
             }
+            if c.position.is_some() {
+                motion::legacy_step(c, nodes, *dx, *dy)?;
+                c.seq += 1;
+                return Ok((String::new(), None));
+            }
             let (x, y) = (c.x + dx, c.y + dy);
-            let map = tiles(recovered_nodes(nodes));
+            let map = tiles(recovered_nodes(nodes), c.optics.restored);
             let occupied = SEALS
                 .iter()
                 .chain(GATES.iter())
                 .chain(std::iter::once(&BELL))
                 .chain([GUIDE, GARDEN, CAMPFIRE].iter())
+                .chain(optics::POSITIONS.iter())
                 .any(|p| *p == (x, y));
             if !(0..16).contains(&x)
                 || !(0..12).contains(&y)
@@ -322,7 +428,9 @@ fn step(
             if c.active.is_some() {
                 return Err(ApiError(422, "先完成或离开当前石碑".into()));
             }
-            if let Some(index) = entity_id.strip_prefix("find-") {
+            if optics::owns(entity_id) {
+                optics::interact(c, entity_id)?
+            } else if let Some(index) = entity_id.strip_prefix("find-") {
                 let i = index
                     .parse::<usize>()
                     .map_err(|_| ApiError(422, "未知材料".into()))?;
@@ -468,6 +576,7 @@ fn step(
             }
         }
         CorridorAction::Build { project } => camp::build(c, nodes, *project)?,
+        CorridorAction::Rotate { mirror, delta } => optics::rotate(c, *mirror, *delta)?,
         CorridorAction::Gift => {
             if c.active.is_some() || !near(c, GUIDE) {
                 return Err(ApiError(422, "先走到艾琳身旁".into()));
@@ -551,6 +660,141 @@ mod tests {
             step(c, &CorridorAction::Move { dx, dy }, nodes, true).unwrap();
         }
     }
+    #[test]
+    fn maintenance_pier_light_is_physical_persistent_and_independent_of_native_progress() {
+        let mut c = Corridor::default();
+        let n = nodes(0);
+        let interact = |id: &str| CorridorAction::Interact {
+            entity_id: id.into(),
+        };
+        let initial = public(&c, "optics-fixture", &n, false);
+        assert_eq!(initial["optics"]["powered"], false);
+        assert_eq!(initial["optics"]["mirrors"], json!([0, 0, 2]));
+        assert_eq!(initial["tiles"][2][0], 2);
+        walk(&mut c, optics::SOURCE, &n);
+        step(&mut c, &interact("lamp-source"), &n, false).unwrap();
+        assert_eq!(
+            public(&c, "fixture", &n, false)["optics"]["hit"],
+            "mirror-0"
+        );
+        for (mirror, delta, times) in [(0, -1, 1), (1, 1, 2), (2, -1, 1)] {
+            walk(&mut c, optics::MIRRORS[mirror], &n);
+            for _ in 0..times {
+                step(&mut c, &CorridorAction::Rotate { mirror, delta }, &n, false).unwrap();
+            }
+        }
+        let solved = public(&c, "fixture", &n, false);
+        assert_eq!(solved["optics"]["lit"], true);
+        assert_eq!(solved["optics"]["restored"], true);
+        assert_eq!(solved["optics"]["turns"], 4);
+        assert_eq!(solved["optics"]["aligned"], 3);
+        assert_eq!(solved["tiles"][2][0], 3);
+        assert_eq!(solved["tiles"][3][0], 3);
+        assert_eq!(solved["seals"], json!([false, false, false]));
+        assert_eq!(solved["bridges"], json!([false, false]));
+        assert_eq!(solved["restored"], false);
+        assert_eq!(c.projects.built, [false; 3]);
+        assert_eq!(c.journal.len(), 2);
+        assert_ne!(solved["objective"], initial["objective"]);
+        assert!(solved["active"].is_null());
+
+        // A saved latch opens the pier, but a live broken beam goes dark.
+        step(&mut c, &interact("mirror-2"), &n, false).unwrap();
+        c = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        let dark = public(&c, "fixture", &n, false);
+        assert_eq!(dark["optics"]["lit"], false);
+        assert_eq!(dark["optics"]["restored"], true);
+        assert_eq!(dark["tiles"][2][0], 3);
+        step(
+            &mut c,
+            &CorridorAction::Rotate {
+                mirror: 2,
+                delta: -1,
+            },
+            &n,
+            false,
+        )
+        .unwrap();
+        assert_eq!(public(&c, "fixture", &n, false)["optics"]["lit"], true);
+        assert_eq!(c.journal.len(), 2);
+        walk(&mut c, optics::SOURCE, &n);
+        step(&mut c, &interact("lamp-source"), &n, false).unwrap();
+        let off = public(&c, "fixture", &n, false);
+        assert_eq!(off["optics"]["segments"], json!([]));
+        assert_eq!(off["optics"]["lit"], false);
+        assert_eq!(off["optics"]["restored"], true);
+        // Opening the local pier must not create a walkable shortcut to island two.
+        for y in 0..12 {
+            assert_ne!(off["tiles"][y][6], 3);
+        }
+    }
+
+    #[test]
+    fn optics_rejects_remote_invalid_and_stone_study_actions_without_mutating_state() {
+        let mut c = Corridor::default();
+        let n = nodes(0);
+        for action in [
+            CorridorAction::Interact {
+                entity_id: "lamp-source".into(),
+            },
+            CorridorAction::Interact {
+                entity_id: "dock-lamp".into(),
+            },
+            CorridorAction::Interact {
+                entity_id: "mirror-0".into(),
+            },
+            CorridorAction::Rotate {
+                mirror: 0,
+                delta: 1,
+            },
+            CorridorAction::Rotate {
+                mirror: 3,
+                delta: 1,
+            },
+            CorridorAction::Rotate {
+                mirror: usize::MAX,
+                delta: 1,
+            },
+            CorridorAction::Rotate {
+                mirror: 0,
+                delta: 0,
+            },
+            CorridorAction::Rotate {
+                mirror: 0,
+                delta: i32::MIN,
+            },
+        ] {
+            let before = serde_json::to_value(&c).unwrap();
+            assert!(step(&mut c, &action, &n, true).is_err());
+            assert_eq!(serde_json::to_value(&c).unwrap(), before);
+        }
+        walk(&mut c, optics::MIRRORS[0], &n);
+        let before = serde_json::to_value(&c).unwrap();
+        let into_mirror = CorridorAction::Move {
+            dx: optics::MIRRORS[0].0 - c.x,
+            dy: optics::MIRRORS[0].1 - c.y,
+        };
+        assert!(step(&mut c, &into_mirror, &n, true).is_err());
+        assert_eq!(serde_json::to_value(&c).unwrap(), before);
+        c.active = Some(0);
+        let before = serde_json::to_value(&c).unwrap();
+        assert!(step(
+            &mut c,
+            &CorridorAction::Rotate {
+                mirror: 0,
+                delta: -1
+            },
+            &n,
+            true
+        )
+        .is_err());
+        assert_eq!(serde_json::to_value(&c).unwrap(), before);
+        assert!(serde_json::from_value::<CorridorAction>(json!({
+            "type":"rotate","mirror":0,"delta":1,"restored":true
+        }))
+        .is_err());
+    }
+
     #[test]
     fn camp_projects_link_exploration_and_gardening_without_fabricating_signals() {
         let mut c = Corridor::default();
@@ -715,6 +959,7 @@ mod tests {
             "flowers",
             "gifted",
             "projects",
+            "optics",
         ] {
             obj.remove(field);
         }
@@ -727,6 +972,8 @@ mod tests {
         assert!(!c.garden.planted);
         assert!(!c.gifted);
         assert_eq!(c.projects.built, [false; 3]);
+        assert_eq!(optics::public(&c.optics)["mirrors"], json!([0, 0, 2]));
+        assert_eq!(optics::public(&c.optics)["restored"], false);
     }
     #[test]
     fn playable_route_keeps_optional_seals_separate_from_native_checkpoints() {

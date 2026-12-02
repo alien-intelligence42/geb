@@ -1,0 +1,102 @@
+/* The lake is a single-screen game. Optional camp pages retain their own flow. */
+body.corridor-open:has(.corridor-shell.lake-focused:not(.surveying)){overflow:hidden}
+.corridor-shell.lake-focused:not(.surveying){position:fixed;inset:0;min-height:0;height:100dvh;padding:0;overflow:hidden;background:#102026}
+.corridor-shell.lake-focused:not(.surveying)>.corridor-header,.corridor-shell.lake-focused:not(.surveying)>.corridor-title,.corridor-shell.lake-focused:not(.surveying)>.corridor-footer,.corridor-shell.lake-focused:not(.surveying) .corridor-map-bar,.corridor-shell.lake-focused:not(.surveying) .corridor-sidebar{display:none}
+.corridor-shell.lake-focused:not(.surveying) .corridor-layout{display:block;height:100%;min-height:0;margin:0}
+.corridor-shell.lake-focused:not(.surveying) .corridor-map-panel{height:100%;min-height:0;margin:0;border:0;border-radius:0;background:#102026}
+.corridor-shell .world-viewport.lake-play-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"guide tools" "scene scene" "dock dock" "touch touch";grid-template-rows:auto minmax(0,1fr) auto auto;width:100%;height:75dvh;min-height:0;aspect-ratio:auto;overflow:hidden;background:#112027}
+.corridor-shell.lake-focused:not(.surveying) .world-viewport.lake-play-layout{height:100%;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.corridor-shell .lake-play-layout>canvas{grid-area:scene;width:100%;height:100%;min-width:0;min-height:0;max-height:none;aspect-ratio:auto;align-self:stretch}
+.corridor-shell.lake-focused:not(.surveying) .world-viewport.lake-play-layout>canvas{height:100%;min-height:0;max-height:none;aspect-ratio:auto}
+.corridor-shell .lake-play-layout .world-crosshair{grid-area:scene;position:relative;align-self:center;justify-self:center;top:auto;left:auto;transform:none;width:12px;height:12px;opacity:.65}
+.corridor-shell .lake-play-layout .world-crosshair:before{left:5px;top:2px;width:1px;height:8px}
+.corridor-shell .lake-play-layout .world-crosshair:after{left:2px;top:5px;width:8px;height:1px}
+.corridor-shell .lake-play-layout .world-view-status{display:none}
+.corridor-shell .lake-play-layout .world-view-tooltip{grid-area:dock;position:static;transform:none;justify-self:stretch;max-width:none;margin:0;border:0;padding:8px;background:#112027}
+.lake-focused .world-view-tooltip,.lake-play-layout:has(#optics-controls:not([hidden])) .world-view-tooltip,.lake-play-layout:has(#ferry-helm:not([hidden])) .world-view-tooltip{display:none}
+
+/* One concise goal; extra explanation is a deliberate player choice. */
+#lake-guide{grid-area:guide;align-self:start;min-width:0;padding:8px 14px;margin:0;color:#eee6d3;background:transparent;border:0;pointer-events:auto}
+#lake-guide[hidden],#lake-guide-detail[hidden],#lake-guide-action[hidden],#lake-guide-alert[hidden],#lake-guide-error[hidden]{display:none}
+.lake-guide-heading{display:flex;align-items:center;gap:12px;min-height:40px}
+.lake-guide-copy{display:flex;align-items:flex-start;flex-direction:column;gap:1px;flex:1;min-width:0}
+[data-guide-stage]{flex:none;color:#94a79b;font-size:10px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
+#lake-route-open{font:inherit;font-size:12px;min-height:24px;padding:0 3px 0 0;border:0;border-radius:3px;color:#b1c8bd;background:transparent;text-align:left;cursor:pointer}
+#lake-route-open:hover,#lake-route-open:focus-visible{color:#f2dfb4;background:#ffffff0d}
+#lake-guide h2{font-size:15px;font-weight:500;line-height:1.4;margin:0;color:#ede4cf}
+#lake-guide-toggle{flex:none;align-self:center;min-height:40px;min-width:40px;padding:6px;border:0;border-radius:4px;background:transparent;color:#a2b5af;cursor:pointer;font-size:11px;font-family:inherit}
+#lake-guide-toggle:hover,#lake-guide-toggle:focus-visible{background:#ffffff0c;color:#efdbaf}
+#lake-guide-detail{margin:5px 0 2px;padding:7px 0 2px;border-top:1px solid #77908324;max-height:100px;overflow:auto;scrollbar-width:thin}
+#lake-guide [data-guide-detail]{font-size:12px;line-height:1.6;color:#b4c4be;margin:0 0 4px}
+[data-guide-control]{font-size:11px;color:#d6c69e;line-height:1.5}
+#lake-guide-action{flex:none;max-width:36%;background:#c9b181;border:1px solid #dec697;border-radius:4px;color:#18272a;font-size:12px;min-height:38px;padding:5px 12px;cursor:pointer;line-height:1.4}
+#lake-guide-action:hover{background:#efdbb6}
+#lake-guide[data-walking=true] #lake-guide-action{background:#223b3f;border-color:#8a9e94;color:#f0e3c7}
+#optics-controls[data-pending=true]::after{content:'操作中…';font-size:12px;color:#d7c492}
+#lake-context-action{font-size:13px!important}
+#lake-guide-alert{color:#e5bf7d;font-size:12px;line-height:1.5;margin:1px 0 2px;padding-left:40px}
+#lake-guide[data-expanded=true] #lake-guide-alert{display:none}
+#lake-guide-error{font-size:12px;line-height:1.5;margin:7px 0 0;padding:7px 9px;background:#65352c;color:#ffdfce;border-radius:3px;max-height:72px;overflow:auto}
+.guide-announcement{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.surveying #lake-guide,.surveying #lake-menu-open{display:none}
+.corridor-shell:has(#lake-guide) #optics-mobile-go{display:none}
+
+/* The bottom strip contains only the object the player can operate now. */
+.corridor-shell .lake-play-layout #optics-controls,.corridor-shell .lake-play-layout #ferry-helm{grid-area:dock;position:static;transform:none;align-self:stretch;justify-self:stretch;width:auto;max-width:none;margin:0;border:0;border-radius:0;padding:7px 14px;box-shadow:none;background:#112027;backdrop-filter:none;justify-content:center}
+.corridor-shell .lake-play-layout #optics-controls>div{padding-right:12px}
+.corridor-shell .lake-play-layout #optics-controls small{display:none}
+.corridor-shell .lake-play-layout #optics-controls strong{font-size:12px;color:#b4c5bb}
+.corridor-shell .lake-play-layout #optics-controls button{min-height:40px;padding:6px 15px;border-radius:4px;box-shadow:none}
+.corridor-shell .lake-play-layout .ferry-instruments{justify-content:center;gap:22px;font-size:11px}
+.corridor-shell .lake-play-layout .ferry-instruments strong{font-size:18px}
+.ferry-instruments [data-ferry-context]{background:#d9bf8c;border-color:#e2ca9d;color:#16272b}
+.ferry-instruments [data-ferry-context][hidden]{display:none}
+.lake-focused .corridor-controls,.lake-focused .corridor-touch{display:none}
+
+/* Chart is an explicit paused view of the same stage, never a second layer. */
+.corridor-shell .lake-play-layout .ferry-chart-overlay{grid-area:scene;position:relative;inset:auto;align-self:stretch;justify-self:stretch;width:auto;height:100%;min-height:0;max-height:none;overflow:hidden;box-sizing:border-box;margin:0;padding:14px;background:#152c35;border:0;border-radius:0;box-shadow:none;z-index:4}
+.corridor-shell .lake-play-layout .ferry-chart-overlay>button{font-size:13px;min-height:36px;padding:0 0 8px}
+.corridor-shell .lake-play-layout .ferry-chart-overlay>div{width:min(100%,500px);align-self:center;min-height:0}
+.corridor-shell .lake-play-layout .ferry-chart-goal{display:none}
+.corridor-shell .lake-play-layout:has(.ferry-chart-overlay:not([hidden])) #lake-guide{visibility:visible;pointer-events:auto}
+.corridor-shell .lake-play-layout:has(.ferry-chart-overlay:not([hidden]))>canvas{visibility:hidden!important}
+.lake-play-layout:has(.ferry-chart-overlay:not([hidden])) .world-guidance,.lake-play-layout:has(.ferry-chart-overlay:not([hidden])) .world-crosshair{display:none}
+.lake-play-layout:has(.ferry-chart-overlay:not([hidden])) .world-touch-controls{visibility:hidden}
+
+/* Same reachable touch deck in a browser window and fullscreen. */
+@media(max-width:900px),(pointer:coarse){
+ .corridor-shell.lake-focused .lake-play-layout .world-touch-controls,body .corridor-shell .lake-play-layout:fullscreen .world-touch-controls{grid-area:touch;position:static;inset:auto;display:flex;gap:12px;align-items:center;padding:7px 14px 10px;background:#112027;pointer-events:auto}
+ .corridor-shell.lake-focused .lake-play-layout .world-touch-controls>div,body .corridor-shell .lake-play-layout:fullscreen .world-touch-controls>div{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));grid-template-rows:46px;gap:8px;width:100%;max-width:560px;margin:auto}
+ .corridor-shell .lake-play-layout .world-touch-controls>div>button{grid-row:1;width:100%;min-width:44px;height:46px;min-height:44px;border:1px solid #82918555;border-radius:7px;background:#23373c;color:#d6ddc9;font-size:13px;box-shadow:none;touch-action:none}
+ .corridor-shell .lake-play-layout .world-touch-controls [data-step="-1,0"]{grid-column:1}
+ .corridor-shell .lake-play-layout .world-touch-controls [data-step="1,0"]{grid-column:2;margin-right:8px}
+ .corridor-shell .lake-play-layout .world-touch-controls [data-step="0,1"]{grid-column:3}
+ .corridor-shell .lake-play-layout .world-touch-controls [data-step="0,-1"]{grid-column:4;background:#344941;border-color:#9baf8566}
+ .corridor-shell .lake-play-layout .world-touch-controls button[data-held=true],.corridor-shell .lake-play-layout .world-touch-controls button:active{background:#d6be8e;border-color:#ead5aa;color:#18272b;box-shadow:inset 0 2px 6px #0002}
+ .corridor-shell.lake-focused .lake-play-layout .world-touch-controls>button{display:none}
+}
+@media(max-width:760px){
+ #lake-guide{padding:6px 8px 6px 12px}.lake-guide-heading{gap:5px;min-height:44px}.lake-guide-copy{gap:1px}
+ #lake-guide h2{font-size:13px}#lake-guide-toggle{min-width:34px;padding:4px;min-height:44px}
+ #lake-guide-action{min-height:38px;padding:5px 9px;font-size:11px}
+ #lake-guide-detail{max-height:92px}#lake-guide-alert{padding-left:30px;font-size:11px}
+ .corridor-shell .lake-play-layout .ferry-instruments{gap:14px;font-size:10px}
+ .corridor-shell .lake-play-layout #optics-controls,.corridor-shell .lake-play-layout #ferry-helm{padding:6px 12px}
+ .corridor-shell .lake-play-layout #optics-controls button,.corridor-shell .lake-play-layout .ferry-instruments>button{min-height:44px}
+}
+body .corridor-shell .lake-play-layout:fullscreen{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;height:100dvh;width:100vw;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+body .corridor-shell .lake-play-layout:fullscreen>canvas{height:100%;min-height:0;max-height:none;aspect-ratio:auto}
+@media(max-height:500px){
+ .lake-guide-copy{flex-direction:row;align-items:center;gap:10px}
+ #lake-guide{padding:4px 10px}.lake-guide-heading{min-height:32px}#lake-guide h2{font-size:13px}
+ #lake-guide-toggle,#lake-guide-action{min-height:32px}#lake-guide-detail{max-height:38px;margin:3px 0 0;padding:3px 0 0}
+ .corridor-shell .lake-play-layout #optics-controls,.corridor-shell .lake-play-layout #ferry-helm{padding:4px 10px}
+ .corridor-shell .lake-play-layout #optics-controls button,.corridor-shell .lake-play-layout .ferry-instruments>button{min-height:36px}
+ .corridor-shell.lake-focused .lake-play-layout .world-touch-controls,body .corridor-shell .lake-play-layout:fullscreen .world-touch-controls{padding:4px 12px}
+ .corridor-shell.lake-focused .lake-play-layout .world-touch-controls>div,body .corridor-shell .lake-play-layout:fullscreen .world-touch-controls>div{grid-template-rows:44px}
+ .corridor-shell .lake-play-layout .world-touch-controls>div>button{height:44px}
+}
+/* Preserve the small passive preview beside the optional native lens. */
+.corridor-shell.surveying .world-viewport.lake-play-layout{display:block;height:auto;aspect-ratio:4/3}
+.corridor-shell.surveying .lake-play-layout>canvas{width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:4/3}
+.corridor-shell.surveying .world-touch-controls{display:none!important}

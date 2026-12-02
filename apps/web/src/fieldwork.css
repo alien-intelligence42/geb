@@ -107,3 +107,57 @@
 .corridor-shell .arcade-embedded .arcade-notice,
 .corridor-shell .arcade-embedded .arcade-intro{color:#d0dbbd}
 @media(max-width:600px){.corridor-shell .arcade-embedded .arcade-brand span{font-size:10px}}
+
+/* The native task is the primary surface; lake activities are an opt-in tool. */
+.arcade-shell .arcade-stage-bar{height:auto;min-height:54px;gap:12px;padding:10px 16px;box-sizing:border-box}
+#arc-native-identity{min-width:0;display:flex;flex-direction:column;gap:4px}
+#arc-native-identity strong{font:600 12px/1.5 system-ui,sans-serif;color:#f2ead3}
+#arc-native-identity code{font:11px/1.5 monospace;color:#b8ccbc;overflow-wrap:anywhere}
+.arcade-native-progress{display:flex;flex-wrap:wrap;gap:12px 26px;padding:9px 16px;background:#202f34;color:#bdcbc1;font-size:12px;line-height:1.5;border-top:1px solid #64786d44}
+.arcade-native-progress strong{font:600 13px/1.5 monospace;color:#f0e5c9;margin-left:4px}
+.arcade-native-progress small{font-size:11px;font-weight:400;color:#a6b9ad}
+.arcade-native-objective{margin:0;padding:9px 16px;background:#dce5cf;color:#425d41;font-size:12px;line-height:1.7;border-bottom:1px solid #b8c7a6}
+.arcade-stage[aria-busy=true] .arcade-key[data-active=true]{background:#d5bd7c;color:#26382e;border-color:#a98d45;box-shadow:inset 0 -3px 0 #8c713955}
+.arcade-stage[aria-busy=true] .arcade-key[data-queued=true]{outline:2px solid #719a80;outline-offset:2px}
+.arcade-stage[aria-busy=true] .arcade-key[aria-disabled=true]{cursor:wait}
+.arcade-stage[aria-busy=true] #arc-feedback{color:#345f49;font-weight:600}
+.arcade-shell:not(.arcade-embedded) .arcade-stage[aria-busy=true] #arc-feedback{color:#c9dbbd}
+.arcade-native-objective[data-checkpoint=true]{background:#ecdfaa;border-color:#c3a660;color:#35492f;animation:native-checkpoint-arrive 650ms ease-out}
+.arcade-checkpoint-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;flex-wrap:wrap}
+.arcade-checkpoint-heading strong{font-size:17px;color:#304c31}
+.arcade-checkpoint-heading span{font-size:12px}
+.arcade-native-objective[data-checkpoint=true]>p{margin:3px 0 8px;font-size:12px;line-height:1.5}
+.arcade-checkpoint-actions{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+#arc-checkpoint-return{background:#34563b;border-color:#34563b;color:#f8f0d7;min-height:44px;font-size:13px}
+#arc-checkpoint-continue{color:#405b38;min-height:44px;font-size:12px}
+@keyframes native-checkpoint-arrive{from{background:#fff6c9;box-shadow:inset 0 0 0 3px #e0c064}to{background:#ecdfaa;box-shadow:inset 0 0 0 0 #e0c06400}}
+@media(prefers-reduced-motion:reduce){.arcade-native-objective[data-checkpoint=true]{animation:none}}
+.arcade-shell:not(.arcade-embedded) .echo-stage-metrics{border-color:#53665c;color:#b6c8ba}
+.arcade-shell:not(.arcade-embedded) .echo-stage-metrics #arc-reset{min-height:38px}
+#arc-optional-tools{min-width:0;border:1px solid #60776b66;border-radius:6px;color:#c6d4c5;background:#182a2b}
+#arc-optional-tools>summary{padding:12px 14px;cursor:pointer;line-height:1.6;font-size:12px}
+#arc-optional-tools>summary strong{font-weight:500;color:#e0dfc8}
+#arc-optional-tools>summary>span{display:block;font-size:11px;margin:3px 0 0 15px;color:#9db5a8}
+#arc-optional-tools>summary:focus-visible{outline:2px solid #d5bc83;outline-offset:2px}
+.arcade-optional-content{min-width:0;padding:12px;display:grid;gap:14px;border-top:1px solid #60776b44}
+#arc-optional-tools .voyage-panel,#arc-optional-tools .echo-hunt{margin:0;min-width:0}
+#arc-optional-tools .voyage-extra-hunt{order:0}
+#arc-optional-tools .voyage-extra-hunt>summary{padding:4px 0 10px}
+@media(max-width:600px){
+ .arcade-shell .arcade-stage-bar{padding:9px 12px;gap:8px}
+ #arc-native-identity strong{font-size:14px}#arc-native-identity code{font-size:12px}
+ .arcade-native-progress{padding:8px 12px;gap:20px}.arcade-native-objective{padding:9px 12px}
+ .arcade-optional-content{padding:10px;gap:12px}
+ #arc-optional-tools .echo-mobile-intro,#arc-optional-tools .echo-quick-tools,#arc-optional-tools .voyage-quick{border-radius:4px}
+}
+
+/* The ordinary camp lens keeps its existing document flow. */
+.native-console-flat,.native-control-deck,.native-quick-tools,.native-directions,.native-extra-actions{display:contents}
+#arc-peek{min-height:44px;touch-action:none;user-select:none}
+#arc-peek kbd{font:11px monospace;opacity:.65;margin-left:5px}
+.arcade-screen .arcade-board-wrap canvas{cursor:default}
+.arcade-screen .arcade-board-wrap[data-clickable=true] canvas,.arcade-screen .arcade-board-wrap.is-aiming canvas{cursor:crosshair}
+.arcade-screen .arcade-board-wrap canvas[data-peeking=true]{cursor:default}
+#arc-peek-label{position:absolute;top:8px;left:8px;max-width:calc(100% - 32px);padding:5px 8px;border-radius:4px;background:#15231eeb;color:#f0e9d0;font-size:12px;line-height:1.4;pointer-events:none}
+#arc-click-mark{position:absolute;width:14px;height:14px;border:2px solid #fff5cc;outline:1px solid #102019;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 3px #10201955}
+#arc-peek-label[hidden],#arc-click-mark[hidden],#arc-tools[hidden]{display:none!important}

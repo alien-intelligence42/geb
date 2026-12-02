@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { expectLiveWorld, lookAtWorld } from './world-helpers.js';
+import { expectLiveWorld, lookAtWorld, lakeMenuAction, closeLakeJourney } from './world-helpers.js';
+
+// These regressions exercise the optional camp and ARC routes; the new opening has its own suite.
+test.beforeEach(async ({page}) => {
+ await page.addInitScript(() => localStorage.setItem('geb.lake.explore', 'true'));
+});
 
 const auth=s=>({Authorization:`Bearer ${s.token}`});
 const base=s=>`/api/v1/arc3/journeys/${s.id}`;
@@ -7,6 +12,11 @@ const answer=[[[0,0,1],[0,1,0],[0,1,1]]];
 async function start(request){const r=await request.post('/api/v1/arc3/trials');expect(r.status()).toBe(200);return r.json();}
 async function action(request,s,seq,action){return request.post(`${base(s)}/corridor/actions`,{headers:auth(s),data:{observation_seq:seq,action}});}
 async function enter(page){await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();await expect(page.locator('#corridor-position')).toHaveText('2 : 9');}
+async function lakePose(page){return page.locator('#corridor-map').evaluate(canvas=>{const detail={};canvas.dispatchEvent(new CustomEvent('geb:pose',{detail}));return detail.result;});}
+async function settleMotion(page){
+ await page.waitForFunction(()=>{const detail={};document.querySelector('#corridor-map').dispatchEvent(new CustomEvent('geb:pose',{detail}));return detail.result.predicted===null;});
+ return (await lakePose(page)).authoritative;
+}
 async function solveFirst(page){
  await page.locator('[data-corridor-study="seal-0"]').click();await expect(page.locator('#corridor-puzzle')).toBeVisible();
  await page.getByRole('button',{name:'让石碑回应',exact:true}).click();await expect(page.locator('.corridor-puzzle-feedback')).toContainText('刻痕还没有呼应');
@@ -59,32 +69,38 @@ test('A player walks, solves a seal, enters native ARC and returns to the same i
   const state=await (await request.get(base(saved),{headers:auth(saved)})).json();
   const gate=state.corridor.entities.find(entity=>entity.id==='gate-0');
   await lookAtWorld(page.locator('#corridor-map'),gate.position.x,gate.position.y,.6);
-  await page.locator('.corridor-shell').getByRole('button',{name:'进入第一人称',exact:true}).click();
+  await lakeMenuAction(page,'进入第一人称');
   await expect.poll(()=>page.evaluate(()=>document.pointerLockElement?.id)).toBe('corridor-map');
-  await expect(page.locator('.corridor-shell').getByRole('button',{name:'进入第一人称',exact:true})).toHaveText('Esc 释放鼠标');
+  await expect(page.locator('.corridor-shell').getByRole('button',{name:'进入第一人称',exact:true,includeHidden:true})).toHaveText('Esc 释放鼠标');
   await page.keyboard.press('e');await expect(page.locator('#arc-board')).toBeVisible();await expect(page.locator('[data-arc-game]')).toHaveCount(0);
   await expect(page.locator('#arc-action-count')).toHaveText('0 / 500');
   await expect(page.locator('.corridor-map-panel')).toHaveAttribute('inert','');
   await expect.poll(()=>page.evaluate(()=>document.pointerLockElement)).toBeNull();
-  await expect(page.getByRole('heading',{name:'PAUSED',exact:true})).toBeHidden();
+  await expect(page.locator('#lake-menu')).toBeHidden();
   await page.locator('#arc-board').focus();await page.keyboard.press('ArrowRight');await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
   await page.locator('#arc-close').click();await expect(page.locator('#corridor-map')).toBeVisible();await expect(page.locator('#corridor-score')).toContainText('0 / 3');
   await page.locator('[data-corridor-target="gate-0"]').click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
   await page.locator('#arc-close').click();
  }
- await page.locator('#corridor-close').click();await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
+ await closeLakeJourney(page);await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
 });
 
 test('The 3D lake can reopen repeatedly without losing movement, saved position or camera controls',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await enter(page);
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')).id);
- for(const x of [3,2]){
+ for(const direction of [1,-1]){
   const canvas=page.locator('#corridor-map');await expectLiveWorld(canvas);
-  await expect(page.locator('.corridor-shell').getByRole('button',{name:'重置朝向',exact:true})).toHaveCount(1);
-  await canvas.focus();await page.keyboard.press(x===3?'d':'a');await expect(page.locator('#corridor-position')).toHaveText(`${x} : 9`);
-  await page.locator('#corridor-close').click();await expect(page.locator('#corridor-map')).toHaveCount(0);
+  await expect(page.locator('.corridor-shell').getByRole('button',{name:'重置朝向',exact:true,includeHidden:true})).toHaveCount(1);
+  const start=(await lakePose(page)).authoritative,key=direction===1?'d':'a';
+  await canvas.focus();await page.keyboard.down(key);
+  await page.waitForFunction(({x,direction})=>{const detail={};document.querySelector('#corridor-map').dispatchEvent(new CustomEvent('geb:pose',{detail}));return (detail.result.position.x-x)*direction>.22;},{x:start.x,direction});
+  await page.keyboard.up(key);const position=await settleMotion(page);
+  expect((position.x-start.x)*direction).toBeGreaterThan(.22);expect(position.y).toBe(9);
+  const label=await page.locator('#corridor-position').textContent();
+  await closeLakeJourney(page);await expect(page.locator('#corridor-map')).toHaveCount(0);
   await page.locator('[data-open-corridor]').click();
-  await expect(page.locator('#corridor-position')).toHaveText(`${x} : 9`);
+  await expect(page.locator('#corridor-position')).toHaveText(label);
+  expect((await lakePose(page)).authoritative).toEqual(position);
  }
  await expectLiveWorld(page.locator('#corridor-map'));
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('geb.corridor.trial')).id)).toBe(saved);
@@ -93,7 +109,11 @@ test('The 3D lake can reopen repeatedly without losing movement, saved position 
 
 test('390px touch play preserves the seal draft across refresh and has no horizontal overflow',async({page})=>{
  await page.setViewportSize({width:390,height:844});await enter(page);
- await page.getByRole('button',{name:'回廊向右',exact:true}).click();await expect(page.locator('#corridor-position')).toHaveText('3 : 9');
+ const right=page.getByRole('button',{name:'回廊向右',exact:true});await right.scrollIntoViewIfNeeded();const box=await right.boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+ await page.waitForFunction(()=>{const detail={};document.querySelector('#corridor-map').dispatchEvent(new CustomEvent('geb:pose',{detail}));return detail.result.position.x>2.9;});
+ await page.mouse.up();const position=await settleMotion(page);
+ expect(Math.hypot(position.x-3,position.y-8)).toBeLessThanOrEqual(1.05);
  await page.locator('#corridor-interact').click();await expect(page.locator('#corridor-puzzle')).toBeVisible();
  await page.locator('[data-arc-cell="2,0"]').click();
  await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-open-corridor]').click();
@@ -123,7 +143,7 @@ test('An unavailable native chamber keeps the lake and optional stone study usab
  await expect(page.locator('#corridor-puzzle')).toBeVisible();
  await page.getByRole('button',{name:'暂时离开',exact:true}).click();
  await page.locator('#camp-book-open').click();await expect(page.locator('#camp-book')).toBeVisible();
- await page.keyboard.press('Escape');await page.locator('#corridor-close').click();
+ await page.keyboard.press('Escape');await closeLakeJourney(page);
  await expect(page.locator('#panel')).toBeVisible();expect(errors).toEqual([]);
 });
 
@@ -155,7 +175,7 @@ for(const width of [1440,390])test(`Camp repair at ${width}px connects shore mat
  await page.locator('#camp-book-open').click();await expect(page.locator('#camp-book')).toBeVisible();
  await expect(page.locator('.camp-letter')).toContainText('留一盏回家的灯');
  await expect(page.locator('[data-book-target="find-1"]')).toBeDisabled();
- const pos=await page.locator('#corridor-position').textContent();await page.keyboard.press('d');await expect(page.locator('#corridor-position')).toHaveText(pos);
+ const pos=await page.locator('#corridor-position').textContent();await page.keyboard.down('d');await page.waitForTimeout(200);await page.keyboard.up('d');await expect(page.locator('#corridor-position')).toHaveText(pos);
  await page.screenshot({path:`test-results/camp-book-${width}.png`,fullPage:true});
  expect(await page.locator('#camp-book').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
  await page.locator('[data-book-target="find-0"]').click();await expect(page.locator('#camp-book')).not.toBeVisible();await expect(page.locator('#corridor-notice')).toContainText('找到了一包漂流木');

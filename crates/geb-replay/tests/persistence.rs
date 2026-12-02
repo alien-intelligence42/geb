@@ -23,6 +23,7 @@ fn frame() -> ReplayFrame {
                 height: 1,
                 tiles: vec![vec![0]],
                 player: Position { x: 0, y: 0 },
+                walk_position: None,
                 facing: "up".into(),
                 entities: vec![],
             },

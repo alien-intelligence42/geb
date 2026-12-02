@@ -1,0 +1,57 @@
+{
+  "title": "Fantozzi's Footsteps",
+  "author": "Fantozzi",
+  "submitted_by": "qubodup",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "original_source": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+  "repository": "https://github.com/WhiteTowerAI/ohmygame-examples",
+  "commit": "9ca81fbb7da947df8e25bcbdd51567e385b30105",
+  "license_evidence": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/CREDITS.md",
+  "modifications": "None; original MP3 bytes copied from the pinned example.",
+  "total_audio_bytes": 48521,
+  "files": [
+    {
+      "file": "footstep-grass-01.mp3",
+      "source_url": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/audio/environment/footstep-grass-01.mp3",
+      "license": "CC0-1.0",
+      "bytes": 9347,
+      "sha256": "0c51cd6d69d28d7eefd64176f4093e4e58a618db066b8430d7922830d2358508"
+    },
+    {
+      "file": "footstep-grass-02.mp3",
+      "source_url": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/audio/environment/footstep-grass-02.mp3",
+      "license": "CC0-1.0",
+      "bytes": 9088,
+      "sha256": "4925b5fc0b78d8ec6109d68fd7acdceb5151cfdaf1dce7c58e7f48534b701f3a"
+    },
+    {
+      "file": "footstep-grass-03.mp3",
+      "source_url": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/audio/environment/footstep-grass-03.mp3",
+      "license": "CC0-1.0",
+      "bytes": 7470,
+      "sha256": "24160629aea88854c3f6483c5c894d89d56027deb4d3b4d26a005ca93622e1ee"
+    },
+    {
+      "file": "footstep-stone-01.mp3",
+      "source_url": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/audio/environment/footstep-stone-01.mp3",
+      "license": "CC0-1.0",
+      "bytes": 7573,
+      "sha256": "eec2fe4101eb8f0913740f36f7321f1c2821e1a8fbd0eba699d1e125de6c47fd"
+    },
+    {
+      "file": "footstep-stone-02.mp3",
+      "source_url": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/audio/environment/footstep-stone-02.mp3",
+      "license": "CC0-1.0",
+      "bytes": 7678,
+      "sha256": "8e7851808bda9a589ff283da97e923224ad60ecccd6dc5b86338bf92c39a4660"
+    },
+    {
+      "file": "footstep-stone-03.mp3",
+      "source_url": "https://raw.githubusercontent.com/WhiteTowerAI/ohmygame-examples/9ca81fbb7da947df8e25bcbdd51567e385b30105/web-game/wetland-birdwatching/src/assets/audio/environment/footstep-stone-03.mp3",
+      "license": "CC0-1.0",
+      "bytes": 7365,
+      "sha256": "797802b5cf473df64f5b173a56b34517b1bab90cd003d9db7076039d311b56c6"
+    }
+  ]
+}

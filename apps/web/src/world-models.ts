@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { Entity, WorldScene } from './types';
+import { createLakeMaterial } from './lake-materials';
 
-// Original procedural environment props. One map unit represents roughly 3 m.
-// Each model owns its resources; geometry/material/texture disposal should be
-// deduplicated within a group. No people, weapons, or external image assets.
-type Surface = 'metal' | 'concrete' | 'wood' | 'soil' | 'plain';
+// Original environment geometry. One map unit represents roughly 3 m.
+// Models own geometry and materials; photography textures are shared by the lake.
+// Signs and needle silhouettes remain locally owned canvas textures.
+type Surface = 'metal' | 'concrete' | 'wood' | 'soil' | 'rock' | 'plain';
 const C = { steel: '#626d6d', dark: '#303938', concrete: '#a9a69a', trim: '#575e5a',
   orange: '#bd7442', timber: '#6f6250', green: '#40523d', glass: '#536c70' };
 
@@ -13,86 +14,34 @@ function random(seed: number) {
   return () => { n = (1664525 * n + 1013904223) >>> 0; return n / 4294967296; };
 }
 
-function surfaceTexture(surface: Exclude<Surface, 'plain'>): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const rand = random(surface === 'metal' ? 71 : surface === 'concrete' ? 13 : surface === 'wood' ? 29 : 47);
-  const pixels = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const index = (y * size + x) * 4;
-    const grain = surface === 'wood' ? Math.sin(y * .42 + Math.sin(x * .03) * 1.5) * 17 : 0;
-    const mottling = surface === 'concrete' || surface === 'soil'
-      ? Math.sin(x * .034 + Math.sin(y * .021) * 2) * 11 + Math.sin(y * .047 + x * .018) * 8 : 0;
-    const value = Math.round(220 + (rand() - .5) * (surface === 'concrete' || surface === 'soil' ? 31 : 21) + grain + mottling);
-    pixels.data[index] = pixels.data[index + 1] = pixels.data[index + 2] = value;
-    pixels.data[index + 3] = 255;
-  }
-  ctx.putImageData(pixels, 0, 0);
-  if (surface === 'concrete' || surface === 'soil') {
-    for (let i = 0; i < 55; i++) {
-      const x = rand() * size, y = rand() * size, radius = 4 + rand() * 40;
-      const fade = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      fade.addColorStop(0, 'rgba(55,51,44,.12)'); fade.addColorStop(1, 'rgba(55,51,44,0)');
-      ctx.fillStyle = fade; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-    }
-    if (surface === 'concrete') {
-      // Formwork seams, tie holes, aggregate, and gravity streaks operate at
-      // different scales so a nearby wall reads as a surface rather than noise.
-      for (const y of [2, 126, 254]) {
-        ctx.fillStyle = 'rgba(68,66,57,.22)'; ctx.fillRect(0, y, size, 1.3);
-        ctx.fillStyle = 'rgba(255,255,246,.22)'; ctx.fillRect(0, y + 2, size, 1);
-      }
-      ctx.fillStyle = 'rgba(66,64,54,.15)'; ctx.fillRect(126, 0, 1, 126); ctx.fillRect(66, 127, 1, 127);
-      for (const x of [32, 223]) for (const y of [29, 99, 155, 224]) {
-        ctx.fillStyle = 'rgba(76,72,62,.22)'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
-        const stain = ctx.createLinearGradient(0, y, 0, y + 27);
-        stain.addColorStop(0, 'rgba(89,79,59,.16)'); stain.addColorStop(1, 'rgba(89,79,59,0)');
-        ctx.fillStyle = stain; ctx.fillRect(x - .7, y + 1, 1.5, 27);
-      }
-      for (let i = 0; i < 240; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(82,79,65,.17)' : 'rgba(255,255,244,.3)';
-        ctx.fillRect(rand() * size, rand() * size, .7 + rand() * 1.8, .6 + rand() * 1.2);
-      }
-    }
-  } else if (surface === 'metal') {
-    ctx.strokeStyle = 'rgba(255,255,255,.19)'; ctx.lineWidth = .55;
-    for (let i = 0; i < 70; i++) {
-      const x = rand() * size, y = rand() * size;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5 + rand() * 55, y + rand() * 2); ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(20,24,22,.14)';
-    ctx.strokeRect(1, 1, size - 2, size - 2);
-  } else {
-    ctx.strokeStyle = 'rgba(35,29,22,.22)'; ctx.lineWidth = 1;
-    for (let y = 14; y < size; y += 40) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(84, y - 3, 173, y + 3, size, y); ctx.stroke();
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
+function boxSurfaceScale(mesh:THREE.Mesh,size:[number,number,number],density=1){
+ const uv=mesh.geometry.getAttribute('uv');
+ for(let i=0;i<uv.count;i++){
+  const face=Math.floor(i/4),width=face<2?size[2]:size[0],height=face<2?size[1]:face<4?size[2]:size[1];
+  uv.setXY(i,uv.getX(i)*width*density,uv.getY(i)*height*density);
+ }
+ uv.needsUpdate=true;
 }
 
 class Prop {
   readonly group = new THREE.Group();
   private materials = new Map<string, THREE.MeshStandardMaterial>();
-  private textures = new Map<Surface, THREE.CanvasTexture>();
   material(color: string, surface: Surface = 'plain', glow = false) {
     const key = `${color}:${surface}:${glow}`;
     let result = this.materials.get(key);
     if (!result) {
-      let texture: THREE.CanvasTexture | undefined;
-      if (surface !== 'plain') {
-        texture = this.textures.get(surface);
-        if (!texture) { texture = surfaceTexture(surface); this.textures.set(surface, texture); }
+      const parameters: THREE.MeshStandardMaterialParameters = {
+        color, roughness: surface === 'metal' ? .72 : .94,
+        metalness: surface === 'metal' ? .42 : 0,
+        ...(glow ? { emissive: color, emissiveIntensity: .7 } : {}),
+      };
+      if (surface === 'plain') result = new THREE.MeshStandardMaterial(parameters);
+      else {
+        // The photograph supplies the surface colour; a pale tint preserves
+        // it under the overcast sky instead of multiplying two dark colours.
+        parameters.color = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), surface === 'metal' ? .12 : surface === 'soil' ? .42 : .68);
+        result = createLakeMaterial(surface === 'soil' ? 'ground' : surface, parameters);
       }
-      result = new THREE.MeshStandardMaterial({ color, roughness: surface === 'metal' ? .58 : .94,
-        metalness: surface === 'metal' ? .52 : 0, map: texture,
-        ...(texture ? { bumpMap: texture, bumpScale: surface === 'concrete' ? .014 : .005 } : {}),
-        ...(glow ? { emissive: color, emissiveIntensity: .7 } : {}) });
       this.materials.set(key, result);
     }
     return result;
@@ -139,6 +88,8 @@ class Prop {
 
 export function createTree(seed: number): THREE.Group {
   const p = new Prop(), rand = random(seed * 977 + 83);
+  const profile=Math.floor(rand()*3),gapLevel=1+Math.floor(rand()*6),gapSide=rand()>.5?1:-1;
+  const crownWidth=profile===0?.76:profile===1?.92:1,lean=(rand()-.5)*.07;
   p.cylinder(.023, .082, 2.48, '#6c6050', 0, 1.24, 0, 'wood', 10);
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
@@ -153,7 +104,7 @@ export function createTree(seed: number): THREE.Group {
     for (let i = 0; i < density; i++) {
       const t = .08 + i / density * .92, x = ax + dx * t, y = ay + dy * t;
       for (const side of [-1, 1]) {
-        const needle = 6 + rand() * 11, green = 91 + Math.floor(rand() * 43);
+        const needle = 5 + rand() * (profile===1?8:12), green = 86 + Math.floor(rand() * 43);
         ctx.strokeStyle = `rgb(${Math.round(green * .79)},${green},${Math.round(green * .63)})`;
         ctx.lineWidth = 1.2 + rand() * .8;
         ctx.beginPath(); ctx.moveTo(x, y);
@@ -164,10 +115,11 @@ export function createTree(seed: number): THREE.Group {
   };
   twig(128, 246, 127, 15, 44);
   for (let level = 0; level < 10; level++) {
-    const y = 224 - level * 18.5, width = 101 - level * 8.3;
+    const y = 224 - level * 18.5+(rand()-.5)*7, width = (101 - level * 8.3)*(.75+rand()*.25);
     for (const side of [-1, 1]) {
+      if(side===gapSide&&(level===gapLevel||profile===1&&level===gapLevel+1))continue;
       const endX = 128 + side * width, endY = y - 17 - rand() * 14;
-      twig(128, y + 8, endX, endY, 18);
+      twig(128, y + 8, endX, endY, profile===1?12:18);
       for (let spray = 1; spray < 5; spray++) {
         const t = spray / 5, x = 128 + (endX - 128) * t, yy = y + 8 + (endY - y - 8) * t;
         twig(x, yy, x + side * (7 + rand() * 11), yy - 17 - rand() * 14, 8);
@@ -176,17 +128,21 @@ export function createTree(seed: number): THREE.Group {
   }
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  const needles = new THREE.MeshStandardMaterial({ map: texture, color: '#c2c7aa',
+  const needles = new THREE.MeshStandardMaterial({ map: texture, color: ['#c2c7aa','#b7c5ad','#c4c8b7'][profile],
     roughness: 1, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
     alphaTest: .42, alphaToCoverage: true, emissive: '#526144', emissiveIntensity: .06 });
-  // Fifteen cards and nine structural branches keep each tree at 25 meshes.
-  for (let tier = 0; tier < 5; tier++) {
-    const y = .63 + tier * .39, radius = .64 - tier * .105, height = .87 - tier * .045;
+  // Vary the silhouette within the old horizontal envelope, never adding to
+  // the previous ceiling of fifteen cards and nine structural branches.
+  const tiers=profile===1?4:5;
+  for (let tier = 0; tier < tiers; tier++) {
+    const fraction=tier/(tiers-1),y=.95+fraction*1.32+(rand()-.5)*.12;
+    const radius=(.62-fraction*.42)*crownWidth*(.87+rand()*.13),height=(.81-fraction*.16)*(.85+rand()*.15);
     for (let axis = 0; axis < 3; axis++) {
+      if(profile===1&&tier===1&&axis===1||profile===2&&tier===2&&axis===gapLevel%3)continue;
       const card = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.1, height, 1, 2), needles);
-      card.position.set((rand() - .5) * .06, y + height * .30, (rand() - .5) * .06);
-      card.rotation.set((axis - 1) * .30 + (rand() - .5) * .17,
-        axis * Math.PI / 3 + tier * .62, (rand() - .5) * .12);
+      card.position.set(lean*fraction+(rand()-.5)*.045,y+height*.37,(rand()-.5)*.045);
+      card.rotation.set((axis-1)*.19+(rand()-.5)*.23,
+        axis*Math.PI/3+tier*1.19+(rand()-.5)*.42,(rand()-.5)*.17);
       card.castShadow = true; card.receiveShadow = true;
       p.group.add(card);
       if (tier < 3) {
@@ -196,14 +152,15 @@ export function createTree(seed: number): THREE.Group {
       }
     }
   }
-  p.group.scale.setScalar(.88 + rand() * .28); p.group.rotation.y = rand() * Math.PI * 2;
+  const widthScale=.86+rand()*.10;
+  p.group.scale.set(widthScale,.83+rand()*.50,widthScale); p.group.rotation.y = rand() * Math.PI * 2;
   return p.group;
 }
 
 export function createCabin(roof = '#555b59'): THREE.Group {
   const p = new Prop();
   p.box([2.34, .09, 1.20], '#85867d', 0, .045, 0, 'concrete');
-  p.box([2.20, .95, 1.08], C.concrete, 0, .55, 0, 'concrete');
+  boxSurfaceScale(p.box([2.20, .95, 1.08], C.concrete, 0, .55, 0, 'wood'),[2.20,.95,1.08],1.25);
   p.box([2.25, .15, 1.12], '#73756c', 0, .17, 0, 'concrete');
   // Pitched sheet roof with standing seams and gutter.
   const shape = new THREE.Shape();
@@ -213,13 +170,21 @@ export function createCabin(roof = '#555b59'): THREE.Group {
     p.box([.018, .025, 1.29], '#727775', x, 1.28 - Math.abs(x) * .187, 0);
   }
   for (const x of [-1.12, 1.12]) p.box([.065, .065, 1.30], '#454e4c', x, 1.06);
+  for(const z of [-.61,.61])for(const side of [-1,1]){
+    const fascia=p.box([1.25,.045,.035],'#b2b1a3',side*.60,1.16,z,'wood');fascia.rotation.z=-side*.184;
+    boxSurfaceScale(fascia,[1.25,.045,.035],1.25);
+  }
+  for(const x of [-1.08,1.08])p.box([.055,.87,.065],'#9ca499',x,.58,.55,'wood');
   p.box([.34, .71, .025], '#2d3835', -.34, .455, .552);
-  p.box([.30, .65, .018], '#59615c', -.34, .45, .573);
-  p.box([.25, .27, .008], '#666e65', -.34, .59, .589);
-  p.box([.25, .22, .008], '#515b53', -.34, .28, .589);
+  boxSurfaceScale(p.box([.30, .65, .018], '#59615c', -.34, .45, .573, 'wood'),[.30,.65,.018],1.25);
+  p.box([.25, .27, .008], '#666e65', -.34, .59, .589, 'wood');
+  p.box([.25, .22, .008], '#515b53', -.34, .28, .589, 'wood');
   for (const y of [.24, .68]) p.box([.028, .055, .021], '#858a7a', -.49, y, .60);
   p.box([.018, .12, .027], '#a4a798', -.24, .43, .60);
   p.box([.36, .07, .16], '#93958b', -.34, .11, .62, 'concrete');
+  for(const x of [-.515,-.165])p.box([.025,.72,.045],'#aaa995',x,.455,.596,'wood');
+  p.box([.375,.03,.045],'#aaa995',-.34,.82,.596,'wood');
+  p.box([.32,.012,.075],'#a4a492',-.34,.151,.63,'metal');
   p.sign('FIELD STATION', .53, .13, -.34, .91, .557);
   for (const x of [-.82, .58]) {
     p.box([.36, .28, .045], '#343f3b', x, .68, .555);
@@ -231,6 +196,8 @@ export function createCabin(roof = '#555b59'): THREE.Group {
     reflection.castShadow = false;
     for (const dx of [-.105, 0, .105]) p.box([.014, .25, .025], C.trim, x + dx, .68, .617);
     p.box([.34, .018, .025], C.trim, x, .68, .619);
+    for(const dx of [-.185,.185])p.box([.027,.32,.06],'#a5ada1',x+dx,.68,.59,'wood');
+    for(const y of [.52,.84])p.box([.40,.027,.06],'#a5ada1',x,y,.59,'wood');
     p.box([.40, .03, .10], '#797c72', x, .52, .59, 'concrete');
   }
   p.box([.20, .19, .10], '#6b716c', 1.13, .69, .16);
@@ -278,6 +245,67 @@ function terminal(label: string, active: boolean, completed = false): THREE.Grou
   return p.group;
 }
 
+/** A radio left on a workbench: the person speaking is elsewhere on the lake. */
+function fieldRadio(): THREE.Group {
+  const p = new Prop();
+  p.box([.68, .055, .50], '#746957', 0, .37, 0, 'wood');
+  for (const x of [-.27, .27]) for (const z of [-.18, .18]) {
+    p.box([.045, .34, .045], '#4b5750', x, .18, z);
+  }
+  p.box([.57, .035, .035], '#4b5750', 0, .17, -.18);
+  p.box([.39, .24, .23], '#445d59', -.045, .52, -.045);
+  p.box([.35, .20, .014], '#283e3c', -.045, .52, .08);
+  for (let i = 0; i < 6; i++) p.box([.12, .008, .012], '#889587', -.12, .465 + i * .022, .092);
+  p.box([.135, .055, .014], '#192d2d', .055, .58, .098);
+  p.box([.105, .014, .007], '#e5bd72', .055, .58, .108, 'plain', true);
+  p.box([.007, .046, .009], '#e9dbc0', .079, .58, .111);
+  for (const x of [.015, .095]) {
+    const knob = p.cylinder(.023, .023, .028, '#929f8e', x, .49, .113, 'metal', 12);
+    knob.rotation.x = Math.PI / 2;
+  }
+  p.box([.27, .018, .035], '#9caa95', -.045, .68, -.045);
+  for (const x of [-.175, .085]) p.box([.018, .055, .035], '#9caa95', x, .65, -.045);
+  p.rod(new THREE.Vector3(-.20, .63, -.13), new THREE.Vector3(-.26, 1.03, -.16), .007, '#bdc3ab');
+  // A folded chart and pencil make the station feel used, without adding another control.
+  p.box([.18, .007, .24], '#c4bfa2', .21, .405, .07, 'plain');
+  for (let i = 0; i < 3; i++) p.box([.13 - i * .02, .003, .008], '#6e8277', .21, .411, .005 + i * .05, 'plain');
+  const pencil = p.cylinder(.005, .005, .16, '#bb8b45', .27, .418, .07, 'plain', 6);
+  pencil.rotation.x = Math.PI / 2;
+  p.sign('艾琳 · 无线电', .31, .065, -.045, .665, .085);
+  p.sign('灯站 →', .22, .065, .19, .31, .256);
+  p.group.userData.footprint = { halfWidth: .34, halfDepth: .25 };
+  return p.group;
+}
+
+/** The optional observation exercise is a stone artefact, not another computer. */
+function carvedSeal(entity: Entity): THREE.Group {
+  const p = new Prop();
+  p.box([.78, .065, .60], '#777d70', 0, .033, 0, 'concrete');
+  p.box([.50, .23, .36], '#616d65', 0, .18, -.04, 'concrete');
+  const reading = new THREE.Group(); reading.position.set(0, .51, -.02); reading.rotation.x = -.42;
+  p.group.add(reading);
+  const slab = new Prop();
+  slab.box([.74, .49, .075], '#82877b', 0, 0, 0, 'rock');
+  const index = Number(entity.id.split('-').at(-1)) || 0;
+  const examples = index === 0
+    ? [[1, 0, 0, 1, 1, 0, 0, 0, 0], [0, 0, 1, 0, 1, 1, 0, 0, 0]]
+    : index === 1
+      ? [[1, 1, 0, 0, 1, 0, 0, 0, 0], [0, 1, 1, 0, 0, 1, 0, 0, 0]]
+      : [[1, 1, 1, 1, 0, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1]];
+  for (let side = 0; side < 2; side++) {
+    const center = side === 0 ? -.19 : .19;
+    slab.box([.27, .27, .009], '#344b48', center, .035, .043, 'plain');
+    for (let cell = 0; cell < 9; cell++) slab.box([.065, .065, .009], examples[side][cell] ? '#bfac78' : '#53645b',
+      center + ((cell % 3) - 1) * .077, .112 - Math.floor(cell / 3) * .077, .050, 'plain', entity.completed && !!examples[side][cell]);
+  }
+  slab.box([.045, .009, .009], '#bfac78', 0, .035, .048, 'plain');
+  const arrow = slab.box([.020, .009, .009], '#bfac78', .018, .041, .048, 'plain'); arrow.rotation.z = -.55;
+  slab.sign(['镜面刻痕', '迁徙刻痕', '补全刻痕'][index] ?? '旧日刻痕', .45, .065, 0, -.175, .045);
+  reading.add(slab.group);
+  p.group.userData.footprint = { halfWidth: .39, halfDepth: .30 };
+  return p.group;
+}
+
 function portal(open: boolean, completed: boolean): THREE.Group {
   const p = new Prop(), signal = completed ? '#8cae9b' : open ? '#93aeb0' : '#5b6663';
   p.box([1.12, .08, .55], '#747d74', 0, .04, 0, 'concrete');
@@ -297,6 +325,62 @@ function portal(open: boolean, completed: boolean): THREE.Group {
   p.box([.57, .91, .04], '#223d3f', 0, .68, -.075, 'plain');
   for (let i = 0; i < 7; i++) p.box([.47, .012, .012], signal, 0, .32 + i * .12, -.04, 'plain', open);
   p.box([.57, .03, .045], '#bcc0a8', 0, 1.14, .02, 'plain', open);
+  return p.group;
+}
+
+/** A shore instrument, not a doorway that invites walking through its collider. */
+function relayStation(entity:Entity,locked:boolean):THREE.Group {
+  const p=new Prop(),index=Number(entity.id.split('-').at(-1));
+  const state=entity.completed?'recovered':locked?'locked':'available';
+  const accent=entity.completed?'#c4dfad':locked?'#4c5c58':'#ceab6b';
+  // Every solid part stays inside the server's existing .5-unit entity circle.
+  const foundation=p.box([.78,.08,.54],'#969f96',0,.04,0,'concrete');
+  boxSurfaceScale(foundation,[.78,.08,.54],1.5);
+  p.box([.55,.37,.40],'#536663',0,.265,-.035,'metal');
+  p.box([.58,.045,.43],'#77837b',0,.46,-.035,'metal');
+  for(const x of [-.20,.20])p.box([.025,.25,.016],'#354641',x,.26,.172,'metal');
+  for(let i=0;i<4;i++)p.box([.006,.015,.22],'#273b39',.280,.22+i*.042,-.03,'plain');
+  p.bolts(.43,.25,0,.265,.172);
+
+  // The eye-height lens and its brass focus wheel explain where to interact.
+  p.box([.44,.35,.25],'#374c4d',0,.665,-.04,'metal');
+  const barrel=p.cylinder(.205,.205,.23,'#7d806c',0,.665,.115,'metal',24);barrel.rotation.x=Math.PI/2;
+  const rim=p.mesh(new THREE.TorusGeometry(.177,.024,8,28),'#b5aa81',0,.665,.245,'metal');
+  rim.rotation.z=Math.PI/8;
+  const glass=p.mesh(new THREE.CircleGeometry(.151,28),locked?'#283936':'#567c80',0,.665,.255,'plain',!locked);
+  glass.material.roughness=locked?.82:.18;glass.material.metalness=locked?.25:.12;
+  glass.material.emissiveIntensity=entity.completed?.48:locked?0:.065;
+  glass.name='relay-lens';glass.userData.recoveryIndicator=true;
+  if(locked){
+   for(const y of [-.075,0,.075])p.box([.25,.018,.012],'#566663',0,.665+y,.265,'metal');
+  }else{
+   const ring=p.mesh(new THREE.TorusGeometry(.109,.006,6,24),'#99b4ab',0,.665,.260,'plain');
+   const center=p.mesh(new THREE.CircleGeometry(.048,20),'#142d35',0,.665,.262,'plain');
+   ring.userData.nativePreviewFallback=center.userData.nativePreviewFallback=true;
+   // A square fits wholly inside the round lens: all 64×64 native pixels stay
+   // visible. The relay presentation owns the optional texture, not this model.
+   const screen=new THREE.Mesh(new THREE.PlaneGeometry(.208,.208),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));
+   screen.name='relay-native-preview';screen.position.set(0,.665,.267);screen.visible=false;
+   p.group.add(screen);
+  }
+  const focus=p.cylinder(.067,.067,.041,'#aa9a70',.265,.57,.10,'metal',16);focus.rotation.z=Math.PI/2;
+  p.box([.16,.055,.09],'#a7aa96',-.12,.485,.17,'metal');
+
+  // Identity and completion are separate: an available instrument has not yet
+  // recovered its native signal, and never labels itself ONLINE prematurely.
+  p.box([.66,.16,.055],'#364e4e',0,.985,-.005,'metal');
+  p.sign(`${['Ⅰ','Ⅱ','Ⅲ'][index]??'·'}  ${entity.name}`,.62,.115,0,.986,.025);
+  p.sign(entity.completed?'信标已接通':locked?'等待上游信标':'透镜待探索',.49,.09,0,.32,.176);
+  p.cylinder(.014,.021,.58,'#7e8c81',-.275,.89,-.10,'metal',8);
+  p.cylinder(.065,.065,.025,'#2c4542',-.275,1.177,-.10,'metal',12);
+  const beacon=p.cylinder(.046,.046,.085,accent,-.275,1.23,-.10,'plain',16);
+  beacon.material.emissive.set(accent);beacon.material.emissiveIntensity=entity.completed?1.75:locked?0:.10;
+  beacon.material.roughness=.27;beacon.name='relay-beacon';beacon.userData.recoveryIndicator=true;
+  p.cylinder(.063,.063,.025,'#667a6c',-.275,1.283,-.10,'metal',12);
+  p.cylinder(.009,.015,.62,'#768780',.268,1.02,-.14,'metal',8);
+  p.rod(new THREE.Vector3(.17,1.21,-.14),new THREE.Vector3(.365,1.21,-.14),.007,'#a4aca0','metal');
+  p.group.userData.footprint={radius:.475};
+  p.group.userData.relay={index,state,interactionHeight:.665};
   return p.group;
 }
 
@@ -350,7 +434,7 @@ function campfire(): THREE.Group {
   const p = new Prop();
   for (let i = 0; i < 9; i++) {
     const angle = i * Math.PI * 2 / 9;
-    const rock = p.mesh(new THREE.IcosahedronGeometry(.086), '#77786c', Math.cos(angle) * .26, .05, Math.sin(angle) * .26, 'concrete');
+    const rock = p.mesh(new THREE.IcosahedronGeometry(.086), '#77786c', Math.cos(angle) * .26, .05, Math.sin(angle) * .26, 'rock');
     rock.scale.y = .65;
   }
   for (const angle of [-.6, .6]) {
@@ -395,16 +479,17 @@ export function createEntity(entity: Entity, scene: WorldScene): THREE.Group {
   const locked = entity.locked ?? (index >= 0 && order.slice(0, index).some(id => !scene.progress.completed.includes(id)));
   let group: THREE.Group;
   switch (entity.kind) {
-    case 'guide': group = terminal('EILEEN / COMMS', true); break;
+    case 'guide': group = fieldRadio(); break;
     case 'mentor': group = terminal('GUILD / COMMS', true); break;
     case 'engineer': group = terminal('ENGINEERING', !locked, entity.completed); break;
     case 'merchant': group = terminal('SUPPLY CONTROL', !locked, entity.completed); break;
     case 'portal': group = portal(scene.progress.portal_open || scene.world_view.entities.filter(e => e.challenge_id).every(e => e.completed), scene.progress.portal_open); break;
-    case 'gate': group = portal(!locked, entity.completed); break;
+    case 'gate': group = relayStation(entity,locked); break;
     case 'bell': group = bell(entity.completed); break;
     case 'garden': group = garden(scene); break;
     case 'campfire': group = campfire(); break;
     case 'find': group = supply(entity); break;
+    case 'seal': group = carvedSeal(entity); break;
     default: group = terminal(entity.kind === 'seal' ? 'ARCHIVE TERMINAL' : entity.kind === 'rune' ? 'RELAY CONTROL' : 'FIELD TERMINAL', !locked, entity.completed);
   }
   group.name = `entity-${entity.id}`; group.userData.entityId = entity.id;

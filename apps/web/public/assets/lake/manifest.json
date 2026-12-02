@@ -1,0 +1,207 @@
+{
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "retrieved": "2026-12-02",
+  "files": [
+    {
+      "file": "concrete-color.jpg",
+      "asset": "concrete_floor_worn_001",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+      "md5": "e35597cca586150b1ab2aa9a331a39c5",
+      "sha256": "6e40c0fc908f4d66431836f5abe203f3a4eb064e88824378a91a46a26e2f464c",
+      "bytes": 118806,
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      }
+    },
+    {
+      "file": "concrete-normal.jpg",
+      "asset": "concrete_floor_worn_001",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+      "md5": "9de6626758f8793b71182b892c110827",
+      "sha256": "523bd94a1be5dd2f11c2ae2b7d7c77445cf5bd9e41604db515a7c8364dcba067",
+      "bytes": 110906,
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      }
+    },
+    {
+      "file": "concrete-roughness.jpg",
+      "asset": "concrete_floor_worn_001",
+      "source": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_rough_1k.jpg",
+      "md5": "b158eae73029ac6a849481274a0e1b35",
+      "sha256": "069efe4ca018e0ef61fd8cc9964395ba8272284ae239da68d7f87988e2e9f488",
+      "bytes": 181942,
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      }
+    },
+    {
+      "file": "ground-color.jpg",
+      "asset": "brown_mud_leaves_01",
+      "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_diff_1k.jpg",
+      "md5": "5340848384f9bb19bfa6e7ac459683d7",
+      "sha256": "c598c555f13cd5328409fd5e2a45496a26e319e52299e3959042f1449c2f1b06",
+      "bytes": 1206953,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "ground-normal.jpg",
+      "asset": "brown_mud_leaves_01",
+      "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_1k.jpg",
+      "md5": "3698df51ef8262ddf2248ffca1e73196",
+      "sha256": "8dd5166ddcc293cefd331d491ce6b9162bc9202ddd999ac1e4141697560d38e0",
+      "bytes": 1486072,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "ground-roughness.jpg",
+      "asset": "brown_mud_leaves_01",
+      "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_leaves_01/brown_mud_leaves_01_rough_1k.jpg",
+      "md5": "3896f151d1b1de421a61c3c5d9a742b0",
+      "sha256": "9f84b7e7b5fdd2ff9798645fdec243b994fced05e543692761994b793211b5d0",
+      "bytes": 644332,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "wood-color.jpg",
+      "asset": "weathered_planks",
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_diff_1k.jpg",
+      "md5": "5d7c9e7088bfa54490ba03ba15b660d8",
+      "sha256": "01c9a372cfd7a7bf471b59c2458ed3ccecc93448aebf7ba0cc5b3b5b6ed24349",
+      "bytes": 599581,
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Dimitrios Savva": "Photography"
+      }
+    },
+    {
+      "file": "wood-normal.jpg",
+      "asset": "weathered_planks",
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_nor_gl_1k.jpg",
+      "md5": "119541f6b143f21f0a6e9774e9208905",
+      "sha256": "381d298f3194ec4961b04b4912b9b6efea4b2ff7b914dac57e24c8b6b0be6a25",
+      "bytes": 681552,
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Dimitrios Savva": "Photography"
+      }
+    },
+    {
+      "file": "wood-roughness.jpg",
+      "asset": "weathered_planks",
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_planks/weathered_planks_rough_1k.jpg",
+      "md5": "4ca50b076e1fc58f6862a5b039a7d5c9",
+      "sha256": "a017728183597417a350d1846a5a46db9702ee6d472a21c5da2f23015d606aa3",
+      "bytes": 218802,
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Dimitrios Savva": "Photography"
+      }
+    },
+    {
+      "file": "metal-color.jpg",
+      "asset": "rusty_metal_02",
+      "source": "https://polyhaven.com/a/rusty_metal_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg",
+      "md5": "476bff9959bc727bd4b83c0a9ac4aeaa",
+      "sha256": "adaf094391518b6afe787a123942110aa88ef521c844f970b124420f5ed5d3d9",
+      "bytes": 564932,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "metal-normal.jpg",
+      "asset": "rusty_metal_02",
+      "source": "https://polyhaven.com/a/rusty_metal_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_nor_gl_1k.jpg",
+      "md5": "8d6dc7e26f2708ec59e2a739711c612b",
+      "sha256": "995197a62cac6fbb000e6e6591a3330a3b77ef069c4ac58f505b586b9bdbd97b",
+      "bytes": 403156,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "metal-roughness.jpg",
+      "asset": "rusty_metal_02",
+      "source": "https://polyhaven.com/a/rusty_metal_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_rough_1k.jpg",
+      "md5": "75551ad404e29489f9b75876da95a13a",
+      "sha256": "178deb5896232f0498555676e55a3be1d6d197e2211d8d17cb8386a868bfd54a",
+      "bytes": 135023,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "overcast-sky.hdr",
+      "asset": "overcast_soil_puresky",
+      "source": "https://polyhaven.com/a/overcast_soil_puresky",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/overcast_soil_puresky_1k.hdr",
+      "md5": "7fbca6264f4618a787092b9e1679a578",
+      "sha256": "2dbbbbb1323a8e8989db2e8306bd13099b215539e5adba41b85738a250a7904e",
+      "bytes": 1195816,
+      "authors": {
+        "Jarod Guest": "Sky Edits",
+        "Sergej Majboroda": "Original"
+      }
+    },
+    {
+      "file": "rock-color.jpg",
+      "asset": "mossy_rock",
+      "source": "https://polyhaven.com/a/mossy_rock",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_diff_1k.jpg",
+      "md5": "a57fbbf55269eb64f8d40708fe3af26c",
+      "sha256": "4dbf37f1b0465c9c8914213163923be159716f5b97fb6946437b6c5e143ef540",
+      "bytes": 1124438,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "rock-normal.jpg",
+      "asset": "mossy_rock",
+      "source": "https://polyhaven.com/a/mossy_rock",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_nor_gl_1k.jpg",
+      "md5": "59370f9b3d068271c2bccfb414dc325b",
+      "sha256": "232cdd6a9fdfd01bb8bb1f8f604c53dbca79fa0d3d7995edf85c9945757aa8df",
+      "bytes": 995727,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    },
+    {
+      "file": "rock-roughness.jpg",
+      "asset": "mossy_rock",
+      "source": "https://polyhaven.com/a/mossy_rock",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_rock/mossy_rock_rough_1k.jpg",
+      "md5": "7eadb38815ad2569104d827ad8ac1572",
+      "sha256": "0a18bdeb08444b730170b0477f13940ce6cd4d82d06137df661f96d1e2a6a66e",
+      "bytes": 780918,
+      "authors": {
+        "Rob Tuytel": "All"
+      }
+    }
+  ]
+}

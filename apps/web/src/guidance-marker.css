@@ -1,0 +1,13 @@
+.world-guidance{position:absolute;z-index:3;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:176px;height:30px;padding:5px 8px;transform:translate(-50%,-50%);border:1px solid #d5c29666;border-radius:3px;background:#17252de8;color:#f0dfb8;box-shadow:0 2px 8px #0004;pointer-events:none;user-select:none;font-family:inherit}
+.world-guidance[hidden]{display:none}
+.world-guidance-copy{display:flex;align-items:center;justify-content:space-between;gap:7px;flex:1;min-width:0;line-height:1.2}
+.world-guidance-label{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;font-weight:600;letter-spacing:.02em}
+.world-guidance-distance{flex-shrink:0;white-space:nowrap;font-size:10px;font-variant-numeric:tabular-nums;color:#d1d6cc}
+/* Keep semantic detail in the DOM; the task guide already displays it. */
+.world-guidance-note{display:none}
+.world-guidance-glyph{position:relative;display:block;width:14px;height:14px;flex:0 0 14px}
+.world-guidance-glyph::before{content:"";position:absolute;inset:2px 3px 4px;border:solid #ead29a;border-width:2px 2px 0 0;transform:rotate(calc(var(--guidance-angle) - 45deg))}
+.world-guidance[data-state=occluded]{border-style:dashed}
+.world-guidance[data-size=arrow]{width:28px;height:28px;padding:6px;gap:0}
+.world-guidance[data-size=arrow] .world-guidance-copy{display:none}
+.surveying .world-guidance{display:none}

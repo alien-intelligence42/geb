@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 async function openWorlds(page) {
   await page.goto('/');
   await expect(page.locator('#connection')).toHaveText('本地核心已连接');
-  await page.getByRole('button', { name: '开始冒险', exact: true }).click();
+  await page.locator('#start-human').click();
   await page.getByRole('button', { name: /远征地图/ }).click();
 }
 

@@ -1,0 +1,77 @@
+/* The opening gives the scene room and keeps one immediate objective in view. */
+.lake-welcome .welcome-actions .primary{gap:13px;min-width:180px}
+.lake-welcome-divider{display:flex;align-items:center;gap:15px;margin:24px 0 12px;color:#8f9d9a;font-size:11px;letter-spacing:.12em}
+.lake-welcome-divider::before,.lake-welcome-divider::after{content:'';height:1px;flex:1;background:currentColor;opacity:.22}
+.lake-welcome .welcome-facts{font-size:11px;gap:18px}
+.lake-welcome .welcome-bottom{align-items:flex-start;gap:12px}.lake-welcome .welcome-resume{flex-wrap:wrap}
+.lake-header-actions{display:flex;align-items:center;gap:10px}
+.lake-header-actions .button{font-size:12px;min-height:36px}
+.lake-focused .corridor-sidebar>section:not(#optics-mission):not(#ferry-mission),
+.lake-focused .corridor-journal,.lake-focused .camp-toolbelt,
+.lake-focused #camp-actions,.lake-focused #voyage-ribbon,
+.lake-focused #corridor-score{display:none}
+.lake-focused .corridor-layout{grid-template-columns:minmax(0,1fr) 270px;gap:24px}
+.lake-focused .corridor-title{padding:22px 0 26px}
+.lake-focused .corridor-title h1{font-size:clamp(25px,3vw,38px);letter-spacing:.06em;margin:9px 0}
+.lake-focused .corridor-map-panel .world-viewport>canvas{aspect-ratio:16/11;max-height:68dvh;min-height:430px}
+.lake-focused .corridor-map-panel .world-viewport{aspect-ratio:auto}
+#optics-mobile-go{display:none}
+.lake-focused .corridor-map-bar{font-size:12px;letter-spacing:.05em}
+.lake-focused .corridor-controls{padding:12px 18px}
+.lake-focused .corridor-notice{font-size:13px;line-height:1.9;min-height:52px;color:#c2c9c8}
+.lake-focused .corridor-footer{margin-top:18px}
+.corridor-sidebar #optics-mission{padding:24px 20px;background:linear-gradient(155deg,#233038,#141e24);border:1px solid #526265;border-radius:3px;box-shadow:0 16px 35px #0002}
+.optics-kicker{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.16em;color:#cfb783}
+.optics-kicker>i{width:6px;height:6px;background:#708381;border-radius:50%;box-shadow:0 0 0 4px #70838115}
+.optics-kicker>i.lit{background:#ffe2a2;box-shadow:0 0 15px #ffd379}
+#optics-mission h2{font-size:23px;font-weight:500;line-height:1.5;letter-spacing:.03em;color:#f1e9d7;margin:20px 0 12px}
+#optics-mission>p{font-size:13px;line-height:2;color:#b5c5c9;margin:0 0 24px}
+.optics-circuit{display:flex;align-items:center;justify-content:space-between;gap:3px;margin:24px 0 27px;color:#7d959c}
+.optics-circuit span{font-size:10px;line-height:30px;text-align:center;min-width:27px;height:30px;border:1px solid #42565d;border-radius:2px}
+.optics-circuit span:first-child,.optics-circuit span:last-child{padding:0 5px}
+.optics-circuit i{height:1px;background:#42565d;flex:1}
+.optics-circuit .on{color:#ffdea0;border-color:#e4b867;background:#d0ad4b10;box-shadow:0 0 14px #ffd48512}
+.optics-circuit i.on{background:#e4b867}
+#optics-mission>.button{background:#e6c285;color:#172229;border:1px solid #e6c285;box-shadow:none;font-size:12px;min-height:43px;line-height:1.5}
+#optics-mission>.button:hover{background:#f6dba9}
+.optics-help{margin-top:23px;border-top:1px solid #84948c29;padding-top:16px}
+.optics-help summary{cursor:pointer;font-size:12px;color:#a6b6ba;list-style-position:inside}
+.optics-help p{font-size:12px;line-height:1.9;color:#a5b5ba;margin:14px 0 0}
+.optics-help kbd{background:#1b262d;border:1px solid #465b64;color:#dac9a6;padding:1px 4px;font-size:11px}
+#optics-more{font-size:12px;line-height:1.8;margin-top:22px;color:#e0c48c;text-align:left}
+.lake-lit #optics-mission{border-color:#9b8557;background:linear-gradient(150deg,#32372e,#15222a)}
+#optics-controls{position:absolute;z-index:4;bottom:66px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;width:max-content;max-width:calc(100% - 28px);padding:11px 13px;background:#0d1921ed;border:1px solid #96a49c77;border-radius:5px;box-shadow:0 10px 35px #0006;backdrop-filter:blur(10px)}
+#optics-controls[hidden]{display:none}
+#optics-controls>div{padding-right:12px;min-width:95px}
+#optics-controls small{display:block;font-size:10px;color:#91a9ad;letter-spacing:.12em;margin-bottom:5px}
+#optics-controls strong{font-size:13px;color:#eee2ca;font-weight:500}
+#optics-controls button{background:#d4bd8d;color:#19252a;border:1px solid #e7d5ac;border-radius:3px;padding:9px 12px;min-height:42px;cursor:pointer;font-size:17px;white-space:nowrap}
+#optics-controls button:hover{background:#ffe5ac}
+#optics-controls button:disabled{opacity:.55;cursor:wait}
+#optics-controls kbd{border:0;box-shadow:none;background:none;padding:0 3px;color:inherit;font:11px monospace}
+#optics-power{font-size:13px!important}
+.optics-receiver-status{font-size:12px;color:#ebcd8f;white-space:nowrap}
+.surveying #optics-controls{display:none}
+.lake-header-actions #lake-explore[aria-expanded=true]{border-color:#e1bb79;color:#e1bb79}
+@media(min-width:1600px){.lake-focused .corridor-map-panel .world-viewport>canvas{aspect-ratio:16/10}}
+@media(max-width:1000px){.lake-focused .corridor-layout{grid-template-columns:minmax(0,1fr) 240px;gap:16px}.corridor-sidebar #optics-mission{padding:20px 16px}#optics-mission h2{font-size:20px}}
+@media(max-width:760px){
+ .lake-header-actions{gap:6px}.lake-header-actions .button{font-size:10px;padding:6px 8px;min-height:34px}
+ .corridor-header{gap:8px}.corridor-brand{font-size:20px}
+ .lake-focused .corridor-layout{grid-template-columns:1fr;gap:16px}
+ .lake-focused .corridor-title{padding:18px 0}.lake-focused .corridor-title h1{font-size:26px}
+ .lake-focused .corridor-title p{font-size:12px}
+ .lake-focused .corridor-title{display:block}
+ .lake-focused #optics-mobile-go{display:inline-flex;font-size:12px;margin-top:13px;padding:8px 12px;min-height:36px;border-color:#a58e63;color:#ecd4a7}
+ .lake-focused .corridor-map-panel .world-viewport>canvas{aspect-ratio:4/5;min-height:350px;max-height:58dvh}
+ .lake-focused .corridor-controls{padding:11px}.lake-focused .corridor-controls>span{font-size:10px}
+ #optics-controls{bottom:53px;padding:8px 9px;gap:6px;max-width:calc(100% - 18px)}
+ #optics-controls>div{padding-right:4px;min-width:78px}#optics-controls strong{font-size:12px}
+ #optics-controls button{min-height:42px;padding:8px 10px}
+ #optics-mission h2{margin:12px 0;font-size:22px}
+ #optics-mission>p{margin-bottom:14px}.optics-circuit{margin:16px 0 20px}
+ .optics-help{margin-top:18px}
+ .lake-focused .corridor-touch{padding-bottom:12px}
+}
+.lake-focused .world-viewport:fullscreen>canvas{width:100%;height:100%;min-height:0;max-height:none;aspect-ratio:auto}
+@media(prefers-reduced-motion:reduce){#optics-controls{backdrop-filter:none}}

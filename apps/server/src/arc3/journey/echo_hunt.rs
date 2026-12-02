@@ -263,27 +263,8 @@ fn crop(frame: &[Vec<u8>], x: u8, y: u8) -> Vec<u8> {
 }
 
 fn at_voyage_shore(store: &Store, id: &str) -> Result<(), ApiError> {
-    // Read only the persisted map position; no native success or bridge changes.
-    #[derive(Deserialize)]
-    struct Position {
-        x: i32,
-        y: i32,
-        active: Option<usize>,
-    }
-    let raw: Option<String> = store
-        .conn
-        .query_row("SELECT state FROM corridors WHERE id=?1", [id], |row| {
-            row.get(0)
-        })
-        .optional()
-        .map_err(|_| internal())?;
-    let position = raw
-        .map(|raw| serde_json::from_str::<Position>(&raw))
-        .transpose()
-        .map_err(|_| internal())?;
-    if !position.is_some_and(|p| {
-        p.active.is_none() && (i64::from(p.x) - 4).abs() + (i64::from(p.y) - 9).abs() <= 1
-    }) {
+    // Use the same physical reach as on-foot interactions, including old saves.
+    if !corridor::load(store, id)?.is_some_and(|p| corridor::at_voyage_shore(&p)) {
         return Err(ApiError(
             422,
             "回到第一座岛的岸边，再决定这封信的去向".into(),

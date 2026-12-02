@@ -45,11 +45,11 @@ test('Real keyboard gameplay survives refresh and provides an immutable visual r
  await expect(page.locator('#arc-feedback')).toContainText('ACTION4');const after=await page.locator('#arc-board').evaluate(c=>c.toDataURL());expect(after).not.toBe(initial);
  await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.keyboard.press('Escape');await page.getByRole('button',{name:/远征地图/}).click();await page.locator('[data-open-arc]').click();await page.getByRole('button',{name:'继续探索',exact:true}).click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(after);
  await page.screenshot({path:'test-results/arc3-playing.png',fullPage:true});
- await page.getByRole('button',{name:'查看逐步回放',exact:true}).click();await expect(page.locator('#arc-frame-label')).toHaveText('1 / 2');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(initial);await expect(page.getByRole('button',{name:'动作 4',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'查看逐步回放',exact:true}).click();await expect(page.locator('#arc-frame-label')).toHaveText('1 / 2');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(initial);await expect(page.getByRole('button',{name:'→ · 原生动作 4',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'下一帧',exact:true}).click();expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(after);
  await page.getByRole('button',{name:'返回当前进度',exact:true}).click();await expect(page.locator('#arc-action-count')).toHaveText('1 / 500');
  await page.getByRole('button',{name:'重置环境',exact:true}).click();await expect(page.locator('#arc-action-count')).toHaveText('2 / 500');await expect(page.locator('#arc-feedback')).toContainText('环境已重置');expect(await page.locator('#arc-board').evaluate(c=>c.toDataURL())).toBe(initial);
- await page.getByRole('button',{name:'结束本次探索',exact:true}).click();await expect(page.locator('#arc-feedback')).toContainText('探索记录已保存');await expect(page.getByRole('button',{name:'动作 4',exact:true})).toBeDisabled();expect(errors).toEqual([]);
+ await page.getByRole('button',{name:'结束本次探索',exact:true}).click();await expect(page.locator('#arc-feedback')).toContainText('探索记录已保存');await expect(page.getByRole('button',{name:'→ · 原生动作 4',exact:true})).toBeDisabled();expect(errors).toEqual([]);
 });
 
 test('Mobile pointer input uses native 64 by 64 coordinates and exports source evidence',async({page})=>{

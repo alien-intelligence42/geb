@@ -6,6 +6,7 @@ pub const VERSION: &str = "1";
 #[serde(tag = "type", content = "params", rename_all = "snake_case")]
 pub enum Action {
     Move { dx: i8, dy: i8 },
+    Walk { dx: f64, dy: f64, dt_ms: u32 },
     Interact { entity_id: String },
     SubmitAnswer { answer: Value },
     TaskAction { name: String, args: Value },
@@ -26,6 +27,17 @@ impl Position {
         (self.x - other.x).abs() + (self.y - other.y).abs()
     }
 }
+/// Feet position in tile units. Integer coordinates coincide with legacy tile centres.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct WalkPosition {
+    pub x: f64,
+    pub y: f64,
+}
+impl From<Position> for WalkPosition {
+    fn from(value: Position) -> Self {
+        Self { x: f64::from(value.x), y: f64::from(value.y) }
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Entity {
     pub id: String,
@@ -43,6 +55,8 @@ pub struct WorldView {
     pub height: usize,
     pub tiles: Vec<Vec<u8>>,
     pub player: Position,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walk_position: Option<WalkPosition>,
     pub facing: String,
     pub entities: Vec<Entity>,
     #[serde(default)]

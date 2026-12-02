@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// These regressions exercise the optional camp and ARC routes; the new opening has its own suite.
+test.beforeEach(async ({page}) => {
+ await page.addInitScript(() => localStorage.setItem('geb.lake.explore', 'true'));
+});
+
 const auth = session => ({ Authorization: `Bearer ${session.token}` });
 const journeyUrl = session => `/api/v1/arc3/journeys/${session.id}`;
 const runUrl = run => `/api/v1/arc3/runs/${run.run.run_id}`;
@@ -189,6 +194,10 @@ async function enter(page) {
   await page.locator('[data-open-corridor]').click();
   await page.locator('[data-corridor-target="gate-0"]').click();
   await expect(page.locator('#arc-board')).toBeVisible();
+  const optional = page.locator('#arc-optional-tools');
+  await expect(optional).not.toHaveAttribute('open', '');
+  await optional.locator(':scope > summary').click();
+  await expect(optional).toHaveAttribute('open', '');
   await expect(page.locator('#echo-spirit')).toBeVisible();
 }
 

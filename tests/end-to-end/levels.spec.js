@@ -9,7 +9,7 @@ const call = (page, suffix) => page.evaluate(async suffix => {
 }, suffix);
 async function enter(page, zone) {
  await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');
- await page.getByRole('button',{name:'开始冒险',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();
+ await page.locator('#start-human').click();await expect(page.locator('#panel')).not.toBeVisible();
  await page.getByRole('button',{name:/远征地图/}).click();await expect(page.locator('.world-card')).toHaveCount(10);
  await page.locator(`[data-zone="${zone}"]`).click();await page.getByRole('button',{name:'亲自探索',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();
  await clickWorld(page.locator('#world'),7,8,.6);await expect(page.locator('#event-log')).toContainText('艾琳：');await page.getByRole('button',{name:'接受委托',exact:true}).click();
@@ -24,7 +24,7 @@ async function passed(page, count, metric) {
 const sandboxReady = async request => (await (await request.get('/api/v1/health')).json()).code_sandbox_ready;
 
 test('Regions state what they reproduce and BFCL calls are judged by the AST checker',async({page})=>{
- await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.getByRole('button',{name:'开始冒险',exact:true}).click();
+ await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('#start-human').click();
  await page.getByRole('button',{name:/远征地图/}).click();
  const card=page.locator('.world-card',{has:page.locator('[data-zone="bfcl"]')});
  await expect(card.locator('.native-badge')).toHaveText('真实原题');await expect(card.locator('.stage-list li')).toHaveCount(3);await expect(card).toContainText('与官方的差别');

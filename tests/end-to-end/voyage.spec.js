@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+// These regressions exercise the optional camp and ARC routes; the new opening has its own suite.
+test.beforeEach(async ({page}) => {
+ await page.addInitScript(() => localStorage.setItem('geb.lake.explore', 'true'));
+});
+
 const auth = value => ({ Authorization: `Bearer ${value.token}` });
 const journeyUrl = value => `/api/v1/arc3/journeys/${value.id}`;
 const runUrl = value => `/api/v1/arc3/runs/${value.run.run_id}`;
@@ -205,6 +210,9 @@ for (const path of [
   await expect(page.locator('#camp-voyage')).toContainText('雾里，有一只纸船');
   // The shore-story entry also works when the boat is outside the first-person view.
   await page.locator('#voyage-go').click();
+  const optional = page.locator('#arc-optional-tools');
+  await expect(optional).not.toHaveAttribute('open', '');
+  await optional.locator(':scope > summary').click();
   await expect(page.locator('#voyage-panel')).toBeVisible();
   await expect(page.locator('#arc-board')).toBeVisible();
   const journey = await page.evaluate(() => JSON.parse(localStorage.getItem('geb.corridor.trial')));

@@ -1,5 +1,9 @@
 export interface CampLife { improvements:boolean[]; day:number; phase:"morning"|"afternoon"|"evening"; garden:{planted:boolean;watered:boolean;growth:number}; flowers:number; gifted:boolean; objective:string }
 export interface Position { x: number; y: number }
+export interface OpticsState {
+ powered:boolean; mirrors:[number,number,number]; restored:boolean; lit:boolean;
+ segments:{from:Position;to:Position}[]; hit:string|null; aligned:number; turns:number;
+}
 export interface LakeVoyage { status:'idle'|'sailing'|'failed'|'ready'|'complete'; step:number; color:number; ending:'harbor'|'faraway'|null; celebrate_until:number }
 export interface LakeCompanion { name:string; colors:number[]; playful_until:number }
 export interface Entity { id: string; name: string; kind: string; position: Position; challenge_id: string | null; completed: boolean; locked?: boolean }
@@ -7,7 +11,7 @@ export interface Challenge { id: string; title: string; pack: string; kind: stri
 export interface Observation {
  evaluation_label: string; task: { id: string; title: string; pack: string; provenance: { source_url: string; upstream_version: string; license: string; split: string; origin: string }; task_sha256: string } | null;
  protocol_version: string; run_id: string; seq: number; status: string; actor: string; mode: string; message: string;
- world_view: { id: string; name: string; width: number; height: number; tiles: number[][]; player: Position; facing: string; entities: Entity[]; camp?: CampLife; companion?:LakeCompanion; voyage?:LakeVoyage; field_notes?:{palette:number[]}[]; quest_order?: string[]; area?: string; version?: string };
+ world_view: { id: string; name: string; width: number; height: number; tiles: number[][]; player: Position; walk_position?: Position | null; facing: string; entities: Entity[]; camp?: CampLife; optics?:OpticsState; ferry?:FerryState; navigation?:FerryNavigation; companion?:LakeCompanion; voyage?:LakeVoyage; field_notes?:{palette:number[]}[]; quest_order?: string[]; area?: string; version?: string };
  challenge: Challenge | null; available_actions: string[];
  progress: { quest_started: boolean; completed: string[]; inventory: string[]; xp: number; coins: number; portal_open: boolean; assisted: boolean };
  remaining_budget: { actions: number; max_actions: number; submissions: number; max_submissions: number; tool_calls: number; max_tools: number; max_seconds: number };
@@ -22,3 +26,4 @@ export interface ImportedTask { id: string; pack: string; title: string; kind: s
 export interface TaskSource { pack: string; status: 'complete' | 'native' | 'blocked' | 'failed' | 'partial'; imported: number; playable: number; reason?: string; source_url: string }
 export interface TaskPage { tasks: ImportedTask[]; total: number; catalog_total: number; offset: number; limit: number; worker_ready: boolean; import_errors: number; splits: {split:string; count:number}[]; sources?: TaskSource[] }
 export interface TaskDetail { task: ImportedTask; prompt: string; public_data: unknown }
+import type {FerryNavigation,FerryState} from './ferry-types';
