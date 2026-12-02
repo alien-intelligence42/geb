@@ -4,13 +4,14 @@
 // Each action taken on the surface is a game action sent to the Rust core.
 import '../bench.css';
 import type { Challenge, GameEvent, Observation } from '../types';
-import { draft, esc, resetBenchDrafts, rich, setDraft, type Bench, type BenchCtx } from './shared';
+import { draft, esc, resetBenchDrafts, rich, setDraft, setBenchRun, type Bench, type BenchCtx } from './shared';
 import { arc, ledger, math } from './answers';
 import { probe } from './probe';
 import { tools } from './tools';
 import { research } from './research';
 import { code, repo } from './code';
 import { desktop, web } from './sim';
+import { FARM_QUESTS } from '../farm-quests';
 
 const benches: Record<string, Bench> = { ledger, math, arc, probe, tools, research, code, repo, web, desktop };
 export const isBench = (c: Challenge) => c.kind in benches && (c.kind !== 'arc' || Array.isArray(c.data.inputs));
@@ -18,6 +19,14 @@ export const isBench = (c: Challenge) => c.kind in benches && (c.kind !== 'arc' 
 // One action at a time: a click made while the previous action is still on its
 // way to the core is queued, not dropped.
 let tail: Promise<unknown> = Promise.resolve();
+/** Finish in-flight saves and tool sequences before changing the active task. */
+export async function flushBenchActions(): Promise<void> {
+  for (;;) {
+    const observed = tail;
+    await observed;
+    if (observed === tail) return;
+  }
+}
 function queued<T>(job: () => Promise<T>): Promise<T> {
   const run = tail.then(job, job);
   tail = run.catch(() => undefined);
@@ -28,6 +37,7 @@ export interface ShellHooks {
   icon(name: string): string;
   hint(): void;
   leave(): void;
+  home?(): void;
   pause(): void;
   /** Unqueued senders and the facts of the current render. */
   ctx: Omit<BenchCtx, 'sequence'>;
@@ -73,17 +83,25 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   const bench = benches[c.kind], { icon } = hooks, raw = { act: hooks.ctx.act, submit: hooks.ctx.submit };
   const ctx: BenchCtx = { ...hooks.ctx, act: (name, args) => queued(() => raw.act(name, args)), submit: answer => queued(() => raw.submit(answer)), sequence: job => queued(() => job(raw)) };
   const o = ctx.observation;
+  setBenchRun(o.run_id,ctx.readOnly);
   const restore = remember(document.querySelector<HTMLElement>('.bench'));
   const brief = c.data.brief;
   const verdict = c.state?.verdict;
   const budget = o.remaining_budget;
   const adventure = o.mode === 'adventure' && !o.task;
-  const html = `<form id="challenge-form" class="bench" data-kind="${esc(c.kind)}" novalidate>
+  const quest = adventure ? FARM_QUESTS[c.pack] : undefined;
+  const stage = Number(c.id.match(/-s(\d+)$/)?.[1] ?? 0);
+  const outcome = quest?.outcomes[stage - 1];
+  const previousForm = document.querySelector<HTMLFormElement>('.bench');
+  const view = previousForm?.dataset.challenge === `${o.run_id}:${c.id}` ? previousForm.dataset.benchView ?? 'work' : 'work';
+  const originalBrief = brief ? `<section class="bench-npc"><span class="npc-mark" aria-hidden="true">${esc(String(brief.from).slice(0, 1))}</span><div><strong>${esc(brief.from)}</strong><small>${esc(brief.role)}</small></div><p>${esc(brief.text)}</p></section>` : '';
+  const html = `<form id="challenge-form" class="bench" data-kind="${esc(c.kind)}" data-challenge="${esc(`${o.run_id}:${c.id}`)}" data-bench-view="${view}" novalidate>
    <header class="bench-head"><div><div class="eyebrow">${esc(c.data.source?.benchmark ?? c.pack.toUpperCase())}${c.data.tier ? ` · ${esc(c.data.tier)}` : ''}</div><h2>${esc(c.title)}</h2></div>
     <div class="bench-badges">${origin(c)}<span class="native-badge">${esc(c.evaluation_label)}</span>${ctx.readOnly ? '<span class="tiny-tag">只读观察</span>' : ''}</div>
-    <button type="button" class="icon-button" data-close aria-label="收起工作台">${icon('close')}</button></header>
+    <div class="bench-exits">${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span></button></div></header>
+   <nav class="bench-view-tabs" aria-label="工作台视图"><button type="button" data-bench-tab="brief" aria-pressed="${view === 'brief'}">题目与线索</button><button type="button" data-bench-tab="work" aria-pressed="${view === 'work'}">操作工作台</button></nav>
    <div class="bench-grid"><aside class="bench-brief" data-scroll="brief">
-     ${brief ? `<section class="bench-npc"><span class="npc-mark" aria-hidden="true">${esc(String(brief.from).slice(0, 1))}</span><div><strong>${esc(brief.from)}</strong><small>${esc(brief.role)}</small></div><p>${esc(brief.text)}</p></section>` : ''}
+     ${quest ? `<section class="bench-npc farm-commission"><span class="npc-mark" aria-hidden="true">${esc(quest.resident.slice(0, 1))}</span><div><strong>${esc(quest.resident)}</strong><small>${esc(quest.role)}</small></div><p>${esc(quest.request)}</p>${outcome ? `<p class="farm-commission-outcome">完成这项委托可带回：<strong>${esc(outcome)}</strong></p>` : ''}</section>${originalBrief ? `<details class="bench-rule"><summary>任务原有背景</summary>${originalBrief}</details>` : ''}` : originalBrief}
      <section class="bench-task"><h3>${c.kind === 'repo' ? `Issue #${esc(c.data.issue?.number ?? '')}` : c.kind === 'probe' ? '环境' : '任务原文'}</h3><div class="bench-prompt">${rich(c.prompt, c.kind === 'math' || c.pack === 'math')}</div></section>
      ${c.data.scoring ? `<details class="bench-rule" open><summary>评测规则</summary><p>${esc(c.data.scoring)}</p></details>` : ''}${actionSpace(c)}${sourceDetail(c)}
     </aside>
@@ -92,7 +110,6 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
     <div class="bench-budget"><span title="每个任务动作消耗一次行动">行动 <b>${budget.actions}</b> / ${budget.max_actions}</span><span>提交 <b>${budget.submissions}</b> / ${budget.max_submissions}</span>${c.attempts ? `<span>已评测 ${c.attempts} 次</span>` : ''}</div>
     <div class="bench-buttons">${o.actor === 'agent' && ['RUNNING', 'PAUSED'].includes(o.status) ? `<button type="button" class="text-button" id="challenge-pause">${o.status === 'PAUSED' ? '继续 Agent' : '暂停 Agent'}</button>` : ''}
      <button type="button" class="text-button" id="hint" ${ctx.readOnly || !adventure ? 'disabled' : ''}>${icon('book')} 提示 (${budget.tool_calls}/${budget.max_tools})</button>
-     ${!ctx.readOnly && adventure ? '<button type="button" class="text-button" id="leave-challenge">离开，稍后重来</button>' : ''}
      ${bench.noSubmit ? '' : `<button class="button primary" type="submit" ${ctx.readOnly || ctx.busy ? 'disabled' : ''}>${icon('check')} ${esc(bench.submitLabel?.(c) ?? '提交评测')}</button>`}</div></footer></form>`;
   const root = hooks.show(html);
   const form = root.querySelector<HTMLFormElement>('#challenge-form')!;
@@ -105,6 +122,11 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   bench.mount(form, c, ctx);
   form.querySelector('#hint')?.addEventListener('click', hooks.hint);
   form.querySelector('#leave-challenge')?.addEventListener('click', hooks.leave);
+  if(hooks.home)form.querySelector('[data-task-home]')?.addEventListener('click', hooks.home);
+  form.querySelectorAll<HTMLButtonElement>('[data-bench-tab]').forEach(button=>button.onclick=()=>{
+    form.dataset.benchView=button.dataset.benchTab;
+    form.querySelectorAll<HTMLButtonElement>('[data-bench-tab]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
+  });
   form.querySelector('#challenge-pause')?.addEventListener('click', hooks.pause);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -120,10 +142,20 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   restore(form);
 }
 /** What the evaluator said, in the benchmark's own terms, once a level is solved. */
-export function levelResult(event: GameEvent, icon: (name: string) => string): string | null {
+export interface LevelResultHooks {
+ home?: () => void;
+ next?: () => void;
+ outcome?: string;
+}
+export function levelResult(event: GameEvent, icon: (name: string) => string, hooks: LevelResultHooks = {}): string | null {
   const metric: string | undefined = event.data?.verdict?.summary || event.data?.metric;
   if (!event.data?.success || !metric) return null;
-  return `<div class="bench-result"><div class="result-emblem">${icon('gem')}</div><div class="eyebrow">EVALUATOR VERDICT</div><h2>通过</h2><p class="bench-metric">${esc(metric)}</p><p class="result-message">${esc(event.message)}</p><p class="bench-fine">${event.data.evaluation_label === 'UNVERIFIED' ? '真实原题，按官方规则的本地移植判定；不是官方排行榜成绩。' : 'GEB 原创任务，按该 Benchmark 的协议与判定规则运行；不是官方成绩。'}</p><button class="button primary full" data-close autofocus>回到地图</button></div>`;
+  return `<div class="bench-result"><div class="result-emblem">${icon('gem')}</div><div class="eyebrow">EVALUATOR VERDICT</div><h2>通过</h2><p class="bench-metric">${esc(metric)}</p><p class="result-message">${esc(event.message)}</p>${hooks.outcome ? `<div class="farm-result-outcome"><small>居民为你准备的谢礼</small><p><strong>${esc(hooks.outcome)}</strong></p><span>带回农场，可用于公告板上的共建计划。</span></div>` : ''}<p class="bench-fine">${event.data.evaluation_label === 'UNVERIFIED' ? '真实原题，按官方规则的本地移植判定；不是官方排行榜成绩。' : 'GEB 原创任务，按该 Benchmark 的协议与判定规则运行；不是官方成绩。'}</p>${hooks.home ? '<button type="button" class="button primary full" data-farm-result-home autofocus>带回农场</button>' : ''}${hooks.next ? '<button type="button" class="button full" data-farm-result-next>继续委托</button>' : ''}<button type="button" class="${hooks.home ? 'text-button' : 'button primary full'}" data-close ${hooks.home ? '' : 'autofocus'}>回到地图</button></div>`;
+}
+/** Bind after the result markup is mounted; rendering never performs navigation. */
+export function mountLevelResult(root: ParentNode, hooks: LevelResultHooks): void {
+  if (hooks.home) root.querySelector('[data-farm-result-home]')?.addEventListener('click', hooks.home);
+  if (hooks.next) root.querySelector('[data-farm-result-next]')?.addEventListener('click', hooks.next);
 }
 export { resetBenchDrafts };
 export type { Bench, BenchCtx };

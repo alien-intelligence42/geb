@@ -371,15 +371,23 @@ fn challenge_attempts_and_hints_cannot_be_reset() {
         })
         .unwrap();
     }
-    assert!(g
-        .step(ActionRequest {
-            observation_seq: g.seq,
-            action: Action::TaskAction {
-                name: "leave".into(),
-                args: json!({})
-            }
-        })
-        .is_err());
+    let challenge_id = g.observe().challenge.unwrap().id;
+    g.step(ActionRequest {
+        observation_seq: g.seq,
+        action: Action::TaskAction {
+            name: "leave".into(),
+            args: json!({}),
+        },
+    })
+    .unwrap();
+    assert!(g.observe().challenge.is_none());
+    g.step(ActionRequest {
+        observation_seq: g.seq,
+        action: Action::Interact {
+            entity_id: challenge_id,
+        },
+    })
+    .unwrap();
     assert!(g
         .step(ActionRequest {
             observation_seq: g.seq,

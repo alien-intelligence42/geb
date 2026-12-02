@@ -12,7 +12,8 @@ async function enter(page, zone) {
  await page.locator('#start-human').click();await expect(page.locator('#panel')).not.toBeVisible();
  await page.getByRole('button',{name:/远征地图/}).click();await expect(page.locator('.world-card')).toHaveCount(10);
  await page.locator(`[data-zone="${zone}"]`).click();await page.getByRole('button',{name:'亲自探索',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();
- await clickWorld(page.locator('#world'),7,8,.6);await expect(page.locator('#event-log')).toContainText('艾琳：');await page.getByRole('button',{name:'接受委托',exact:true}).click();
+ const resident=(await call(page,'observation')).world_view.entities.find(entity=>entity.id==='mentor');
+ await clickWorld(page.locator('#world'),resident.position.x,resident.position.y,.6);await expect(page.locator('#event-log')).toContainText(`${resident.name.split('·').at(-1).trim()}：`);await page.getByRole('button',{name:'接受委托',exact:true}).click();
 }
 async function open(page, id, kind) {
  await page.locator(`[data-quest-entity="${id}"]`).click();await expect(page.locator(`.bench[data-kind="${kind}"]`)).toBeVisible();
@@ -30,16 +31,16 @@ test('Regions state what they reproduce and BFCL calls are judged by the AST che
  await expect(card.locator('.native-badge')).toHaveText('真实原题');await expect(card.locator('.stage-list li')).toHaveCount(3);await expect(card).toContainText('与官方的差别');
  await expect(page.locator('.world-card',{has:page.locator('[data-zone="swebench"]')}).locator('.native-badge')).toHaveText('同协议原创');
  await page.locator('[data-close]').click();
- await enter(page,'bfcl');await expect(page.locator('#world-title')).toContainText('Tool Sanctum');await expect(page.locator('[data-quest-entity="bfcl-s2"]')).toBeDisabled();
+ await enter(page,'bfcl');await expect(page.locator('#world-title')).toContainText('工具谷仓');await expect(page.locator('[data-quest-entity="bfcl-s2"]')).toBeDisabled();
  await expect(page.locator('#quest-list')).toContainText('simple');
  await open(page,'bfcl-s1','tools');
- await expect(page.locator('.bench-origin')).toContainText('真实原题 · BFCL v4');await expect(page.locator('.bench .native-badge')).toHaveText('UNVERIFIED');await expect(page.locator('.bench-npc')).toBeVisible();await expect(page.locator('.bench-rule').first()).toContainText('AST');
+ await expect(page.locator('.bench-origin')).toContainText('真实原题 · BFCL v4');await expect(page.locator('.bench .native-badge')).toHaveText('UNVERIFIED');await expect(page.locator('.farm-commission')).toBeVisible();await expect(page.locator('.bench-rule',{has:page.locator('summary',{hasText:'评测规则'})})).toContainText('AST');
  await expect(page.getByRole('button',{name:'提交：不调用任何函数',exact:true})).toBeVisible();
  await page.locator('[data-add="0"]').click();await page.locator('#call-0-x').fill('4');await page.locator('#call-0-y').fill('five');
  await page.getByRole('button',{name:'提交 1 个调用',exact:true}).click();await expect(page.locator('#toast')).toContainText('y 需要整数');
  await page.locator('#call-0-y').fill('6');await page.getByRole('button',{name:'提交 1 个调用',exact:true}).click();await expect(page.locator('.challenge-feedback')).toContainText('AST 检查未通过');await expect(page.locator('.challenge-feedback')).not.toContainText('5');
  await page.locator('#call-0-y').fill('5');await page.getByRole('button',{name:'提交 1 个调用',exact:true}).click();await passed(page,1,'AST · simple');
- await page.reload();await page.getByRole('button',{name:'继续上次远征',exact:true}).click();await expect(page.locator('[data-quest-entity="bfcl-s2"]')).toBeEnabled();await expect(page.locator('[data-quest-entity="bfcl-s3"]')).toBeDisabled();
+ await page.reload();await expect(page.locator('#connection')).toHaveText('本地核心已连接');await page.locator('[data-farm-resume]').click();await expect(page.locator('[data-quest-entity="bfcl-s2"]')).toBeEnabled();await expect(page.locator('[data-quest-entity="bfcl-s3"]')).toBeDisabled();
  await open(page,'bfcl-s2','tools');await expect(page.locator('.doc')).toHaveCount(3);
  await page.locator('.doc',{hasText:'european_history.battle_details'}).getByRole('button').click();await page.locator('#call-0-battle').fill('Stalingrad');await page.getByRole('button',{name:'提交 1 个调用',exact:true}).click();await passed(page,2,'AST · multiple');
  await open(page,'bfcl-s3','tools');
@@ -116,7 +117,9 @@ test('LiveCodeBench runs a real program on public and hidden tests',async({page,
 test('SWE-bench on a 390px screen: reproduce, patch, and resolve against hidden tests',async({page,request})=>{
  test.skip(!await sandboxReady(request),'no python3 for the code sandbox');
  await page.setViewportSize({width:390,height:844});await enter(page,'swebench');await open(page,'swebench-s1','repo');
+ await page.locator('[data-bench-tab="brief"]').click();await expect(page.locator('.bench-task')).toBeVisible();
  await expect(page.locator('.bench-task h3')).toHaveText('Issue #41');await expect(page.locator('.bench-prompt pre').first()).toContainText('merged = a.merge(b)');
+ await page.locator('[data-bench-tab="work"]').click();await expect(page.locator('#repo-editor')).toBeVisible();
  await page.getByRole('button',{name:'运行可见测试',exact:true}).click();await expect(page.locator('.run-summary')).toContainText('14 / 14');
  await page.locator('#repo-new').fill('repro.py');await page.getByRole('button',{name:'新建',exact:true}).click();await expect(page.locator('#repo-editor')).toHaveValue('');
  await page.locator('#repo-editor').fill('from caravan import Manifest\na = Manifest()\na.add("potion crate", 40, 12)\nb = Manifest()\nb.add("potion crate", 100, 12)\nprint(a.merge(b).count("potion crate"))\n');

@@ -29,7 +29,17 @@ function lookup(c: Challenge): Lookup {
 }
 // Text typed but not yet sent, by element signature. It is flushed, in order, before the next action.
 const pending = new Map<string, Map<string, string>>();
-const typed = (c: Challenge) => { let map = pending.get(c.id); if (!map) pending.set(c.id, map = new Map()); return map; };
+const typed = (c: Challenge, ctx: BenchCtx) => {
+  const scope=`${ctx.readOnly?'view':'live'}:${ctx.observation.run_id}:${c.id}`;
+  let map=pending.get(scope);
+  if(!map){
+    map=new Map();
+    try{const entries=JSON.parse(draft(c,'sim-inputs','[]'));if(Array.isArray(entries))for(const entry of entries)if(Array.isArray(entry)&&entry.length===2&&entry.every(v=>typeof v==='string'))map.set(entry[0],entry[1]);}catch{/* A malformed local draft must not block the environment. */}
+    pending.set(scope,map);
+  }
+  return map;
+};
+const saveTyped=(c:Challenge,map:Map<string,string>)=>setDraft(c,'sim-inputs',JSON.stringify([...map]));
 
 function render(n: UiNode, o: Options): string {
   const kids = () => (n.children ?? []).map(child => render(child, o)).join('');
@@ -76,21 +86,21 @@ type Act = BenchCtx['act'];
 /** Send typed-but-unsent text. A web textbox takes its whole value; a desktop
  *  textbox has no cursor, so text is appended, or the field is selected and retyped. */
 async function flush(c: Challenge, ctx: BenchCtx, act: Act, desktop: boolean): Promise<boolean> {
-  const map = typed(c);
+  const map = typed(c,ctx);
   for (const [signature, text] of [...map]) {
-    map.delete(signature);
     // Compare with what the environment holds now, not with what was on screen when typing began.
     const now = lookup(ctx.latest() ?? c), id = now.bySignature.get(signature), original = now.values.get(signature) ?? '';
-    if (id === undefined || text === original) continue;
+    if (id === undefined || text === original) {map.delete(signature);saveTyped(c,map);continue;}
     if (!desktop) { if (!await act('type', { id, text })) return false; }
     else if (text.startsWith(original)) { if (!await act('type', { id, text: text.slice(original.length) })) return false; }
     else if (!(await act('click', { id }) && await act('key', { keys: 'ctrl+a' }) && await act(text ? 'type' : 'key', text ? { text } : { keys: 'backspace' }))) return false;
+    if(map.get(signature)===text){map.delete(signature);saveTyped(c,map);}
   }
   return true;
 }
 function wire(root: HTMLElement, c: Challenge, ctx: BenchCtx, desktop: boolean) {
   if (ctx.readOnly) return;
-  const map = typed(c), drawn = lookup(c);
+  const map = typed(c,ctx), drawn = lookup(c);
   /** As one turn: flush pending text, then act on the element the person pointed
    *  at, located again by signature because earlier actions may have renumbered it. */
   const send = (name: string, id: number, args: Record<string, unknown> = {}) => {
@@ -105,12 +115,12 @@ function wire(root: HTMLElement, c: Challenge, ctx: BenchCtx, desktop: boolean) 
     const signature = drawn.byId.get(Number(field.dataset.type))!;
     // Kept until flushed: a sequence in flight can pass through states that happen to match.
     if (map.has(signature)) field.value = map.get(signature)!;
-    field.addEventListener('input', () => map.set(signature, field.value));
+    field.addEventListener('input', () => {map.set(signature, field.value);saveTyped(c,map);});
     if (field instanceof HTMLInputElement) field.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
       if (desktop) { void ctx.sequence(async raw => await flush(c, ctx, raw.act, true) && raw.act('key', { keys: 'enter' })); return; }
-      map.delete(signature);
+      map.delete(signature);saveTyped(c,map);
       void send('type', Number(field.dataset.type), { text: field.value, press_enter: true });
     });
   });
@@ -156,7 +166,7 @@ export const web: Bench = {
     wire($in(root, '.browser-page')!, c, ctx, false);
     if (ctx.readOnly) return;
     const url = $in<HTMLInputElement>(root, '#web-url')!;
-    const leave = (name: string, args: Record<string, unknown>) => { typed(c).clear(); void ctx.act(name, args); };
+    const leave = (name: string, args: Record<string, unknown>) => { const map=typed(c,ctx);map.clear();saveTyped(c,map);void ctx.act(name,args); };
     const go = () => { if (url.value.trim()) leave('goto', { url: url.value.trim() }); };
     $in(root, '#web-go')!.onclick = go;
     url.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };

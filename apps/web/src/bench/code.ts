@@ -35,7 +35,7 @@ export const code: Bench = {
     const editor = $in<HTMLTextAreaElement>(root, '#code-editor');
     if (!editor) return;
     indent(editor);
-    $in(root, '#code-run')!.onclick = async () => { if (await ctx.act('write', { code: editor.value })) await ctx.act('run', {}); };
+    $in(root, '#code-run')!.onclick = () => { const code=editor.value;void ctx.sequence(async raw => { if(await raw.act('write',{code}))await raw.act('run',{}); }); };
   },
   answer(root, c) {
     if (c.data.scenario === 'execution') {
@@ -57,8 +57,10 @@ const dirty = (c: Challenge) => Object.keys(c.state.files).filter(path => hasDra
 /** Write every unsaved buffer to the working tree, one `edit` action each. */
 async function saveAll(c: Challenge, ctx: BenchCtx): Promise<boolean> {
   for (const path of dirty(c)) {
-    if (!await ctx.act('edit', { path, content: draft(c, fileKey(path)) })) return false;
-    clearDraft(c, fileKey(path));
+    const source=draft(c,fileKey(path));
+    if (!await ctx.act('edit', { path, content: source })) return false;
+    // Typing can continue while a save is in flight; keep any newer buffer.
+    if(draft(c,fileKey(path))===source)clearDraft(c,fileKey(path));
   }
   return true;
 }
@@ -100,9 +102,9 @@ export const repo: Bench = {
     root.querySelectorAll<HTMLButtonElement>('[data-path]').forEach(b => b.onclick = () => { setDraft(c, 'open', b.dataset.path!); ctx.redraw(); });
     root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b => b.onclick = () => { setDraft(c, 'tab', b.dataset.tab!); ctx.redraw(); });
     const show = (tab: string) => setDraft(c, 'tab', tab);
-    $in(root, '#repo-save')!.onclick = async () => { if (dirty(c).length) { show('patch'); await saveAll(c, ctx); } else ctx.toast('没有未保存的修改'); };
-    $in(root, '#repo-tests')!.onclick = async () => { show('run'); if (await saveAll(c, ctx)) await ctx.act('run_tests', {}); };
-    $in(root, '#repo-run')!.onclick = async () => { show('run'); if (await saveAll(c, ctx)) await ctx.act('run', { path }); };
+    $in(root, '#repo-save')!.onclick = () => { if (dirty(c).length) { show('patch');void ctx.sequence(raw => saveAll(c,{...ctx,...raw})); } else ctx.toast('没有未保存的修改'); };
+    $in(root, '#repo-tests')!.onclick = () => { show('run');void ctx.sequence(async raw => { if(await saveAll(c,{...ctx,...raw}))await raw.act('run_tests',{}); }); };
+    $in(root, '#repo-run')!.onclick = () => { show('run');void ctx.sequence(async raw => { if(await saveAll(c,{...ctx,...raw}))await raw.act('run',{path}); }); };
     $in(root, '#repo-create')!.onclick = async () => {
       const name = $in<HTMLInputElement>(root, '#repo-new')!.value.trim();
       if (!/^[\w./-]+\.py$/.test(name)) { ctx.toast('文件名需要以 .py 结尾，例如 repro.py'); return; }

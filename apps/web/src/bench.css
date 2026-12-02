@@ -140,3 +140,59 @@ dialog.bench-dialog #panel-content{height:100%}
  .bench{display:block;height:100%;overflow:auto}.bench-grid{display:block}.bench-brief{border-right:0;border-bottom:1px solid var(--edge);overflow:visible;padding:14px 16px}.bench-env{overflow:visible;padding:14px 16px}
  .bench-head{padding:12px 16px;flex-wrap:wrap}.bench-badges{justify-content:flex-start;order:3;flex-basis:100%}.bench-foot{grid-template-columns:1fr;padding:12px 16px;position:sticky;bottom:0}.bench-buttons{justify-content:flex-start}
  .toolbar,.repo-body,.case-grid{grid-template-columns:1fr}.tree{max-height:170px}.browser-page,.desk{max-height:none}.trace,.run{max-height:none}}
+
+/* The workbench always keeps its exits and primary actions in the viewport. */
+dialog.bench-dialog{inset:0;margin:auto;width:min(1380px,calc(100vw - 24px));max-width:min(1380px,calc(100vw - 24px));height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);padding:0!important;overflow:hidden;border:3px solid #765637;border-radius:5px;box-shadow:0 12px 50px #17231c66}
+dialog.bench-dialog #panel-content{height:100%;min-height:0;overflow:hidden}
+.bench{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.bench-head{padding:11px 17px;gap:12px;min-width:0;background:#f0d7aa;color:#513e29;border-bottom:2px solid #a17b4c}
+.bench-head h2{font-family:"Songti SC",Georgia,serif;font-size:21px;line-height:1.3;margin:2px 0 0;letter-spacing:0}
+#panel .bench-head .eyebrow{color:#876c46;font-size:11px;letter-spacing:.8px}
+.bench-badges{gap:5px;max-width:36%}.bench-head .bench-origin{color:#685432;border-color:#b59a68;background:#fff0c9;border-radius:3px;white-space:normal;line-height:1.3;font-size:11px}
+.bench-head .bench-origin.real{color:#745021;border-color:#b99b61;background:#ffebbd}.bench-head .native-badge{background:#e5e9cc;border-color:#b6c28d;color:#536645;font-size:10px}
+.bench-exits{display:flex;align-items:center;gap:6px;flex:none}
+.bench-exits button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:6px 10px;border:1px solid #a17b4c;background:#fff0cb;border-radius:3px;color:#62492f;white-space:nowrap;font-size:13px;line-height:1.2}
+.bench-exits button[data-leave-task]{background:#e3bf88;border-color:#8f693f}.bench-exits button svg{width:15px;height:15px}.bench-exits button:hover{background:#ffe7ac}.bench-exits button:focus-visible{outline:2px solid #4f7243;outline-offset:1px}
+.bench-view-tabs{display:none}
+.bench-grid{min-height:0;min-width:0;overflow:hidden;grid-template-columns:minmax(260px,330px) minmax(0,1fr)}
+.bench-brief,.bench-env{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:15px 17px}
+.bench-foot{position:relative;min-height:0;grid-template-columns:minmax(0,1fr) auto;gap:7px 15px;padding:9px 16px;background:#20261f;border-top-color:#697650}
+.bench-foot .challenge-feedback{grid-column:1;grid-row:1 / span 2;max-height:5.5em;overflow:auto;overscroll-behavior:contain;padding:7px 10px;font-size:12px;line-height:1.5;scrollbar-width:thin}
+.bench-budget{grid-column:2;grid-row:1;justify-content:flex-end;font-size:11px;gap:10px}.bench-buttons{grid-column:2;grid-row:2;gap:10px;justify-content:flex-end}.bench-buttons .button{min-height:37px;padding:8px 13px;font-size:13px}.bench-buttons .text-button{font-size:12px}
+.bench[data-kind=probe] .probe-screen{width:min(100%,420px,calc(100dvh - 310px))}.bench[data-kind=probe] .probe{gap:9px}.bench[data-kind=probe] .probe-actions{gap:5px}.bench[data-kind=probe] .probe-actions .button{min-height:33px;padding:6px 8px}
+.bench .editor{min-height:180px;max-height:42dvh;resize:vertical}.bench .browser-page,.bench .desk{min-height:200px;max-height:45dvh}.bench .trace,.bench .run{max-height:270px;overflow:auto}.bench .repo-body .tree{max-height:45dvh;overflow:auto}
+@media(max-width:900px){
+ dialog.bench-dialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-width:2px}
+ .bench{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;overflow:hidden}
+ .bench-head{padding:9px 11px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
+ .bench-head h2{font-size:18px;line-height:1.2}.bench-head>.bench-badges{grid-column:1/-1;order:0;max-width:none;justify-content:flex-start;flex-wrap:nowrap;overflow:hidden}.bench-head .bench-origin{font-size:10px;white-space:nowrap;max-width:calc(100% - 105px);overflow:hidden;text-overflow:ellipsis;padding:2px 6px}.bench-head .native-badge{font-size:9px;padding:2px 5px}.bench-head .eyebrow{font-size:10px!important}
+ .bench-exits{gap:5px}.bench-exits button{min-height:34px;font-size:12px;padding:5px 7px}.bench-exits button svg{display:none}
+ .bench-view-tabs{display:flex;gap:5px;padding:5px 9px;background:#2b352a;border-bottom:1px solid #56634b}
+ .bench-view-tabs button{flex:1;min-height:33px;padding:6px 10px;border:1px solid #58674d;border-radius:3px;color:#c6d2bd;font-size:13px;background:#20291f}
+ .bench-view-tabs button[aria-pressed=true]{color:#263820;background:#b9cda0;border-color:#d0dda8;box-shadow:inset 0 1px #e7edcf}
+ .bench-view-tabs button:focus-visible{outline:2px solid #efd8a7;outline-offset:-2px}
+ .bench-grid{display:block;height:100%;min-height:0;overflow:hidden}
+ .bench-brief,.bench-env{height:100%;min-height:0;padding:12px 13px;overflow:auto;border:0;overscroll-behavior:contain}
+ .bench[data-bench-view=brief] .bench-env,.bench[data-bench-view=work] .bench-brief{display:none}
+ .bench-foot{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:8px 10px;flex:none}
+ .bench-foot .challenge-feedback{grid-column:1/-1;grid-row:1;max-height:3em;padding:5px 8px;font-size:11px;line-height:1.4}
+ .bench-budget{grid-column:1;grid-row:2;justify-content:flex-start;align-self:center;font-size:10px;gap:5px;flex-wrap:wrap;white-space:normal;line-height:1.35}
+ .bench-buttons{grid-column:2;grid-row:2;gap:8px;justify-content:flex-end;flex-wrap:nowrap}.bench-buttons .button{min-height:35px;padding:7px 10px;font-size:12px;gap:4px}.bench-buttons .button svg{display:none}.bench-buttons .text-button{font-size:11px;white-space:nowrap}.bench-buttons .text-button svg{display:none}
+ .bench .bench-npc p,.bench .bench-prompt{font-size:14px;line-height:1.65}.bench .bench-rule{font-size:12px}.bench .field-label{font-size:13px}.bench .surface>h3{font-size:14px}.bench .surface>h3 small{font-size:11px;line-height:1.4}
+ .bench .toolbar,.bench .repo-body,.bench .case-grid{grid-template-columns:1fr}.bench .repo-body .tree{max-height:125px}.bench .editor{min-height:180px;max-height:45dvh}.bench .browser-page,.bench .desk{min-height:200px;max-height:48dvh}.bench .trace,.bench .run{max-height:250px}.bench .tape{max-height:180px}
+ .bench[data-kind=probe] .probe-screen{width:min(100%,390px,calc(100dvh - 310px))}.bench[data-kind=probe] .probe-status{font-size:11px;gap:7px}.bench[data-kind=probe] .probe-actions .button{font-size:11px;min-height:32px;padding:5px 6px}.bench[data-kind=probe] .probe-actions kbd{font-size:11px}
+}
+@media(max-height:560px){
+ .bench-head{padding-top:6px;padding-bottom:6px}.bench-head h2{font-size:17px}.bench-head .bench-badges{display:none}.bench-foot{padding-top:5px;padding-bottom:5px}.bench-foot .challenge-feedback{max-height:2.8em}.bench .probe-screen{width:min(100%,280px,calc(100dvh - 200px))!important}.bench .editor{min-height:120px;max-height:37dvh}
+}
+.bench{gap:0}.bench-foot{margin:0}
+@media(max-width:900px){
+ .bench-head>div:first-child{grid-column:1;grid-row:1}.bench-head .bench-exits{grid-column:2;grid-row:1}.bench-head .bench-badges{grid-column:1/-1;grid-row:2}
+}
+dialog[data-leaving=true] .bench-env,dialog[data-leaving=true] .bench-foot{pointer-events:none;opacity:.65}
+dialog[data-leaving=true] .bench-exits button{opacity:.6;cursor:progress}
+@media(max-height:500px){
+ .bench[data-kind=ledger] .surface>h3{margin-bottom:5px;font-size:12px}.bench[data-kind=ledger] .surface>h3 small{display:none}
+ .bench[data-kind=ledger] .bench-env{padding:7px 12px}.bench[data-kind=ledger] .tape{max-height:36px}.bench[data-kind=ledger] .tape li{padding:5px 9px}
+ .bench[data-kind=ledger] .tape-entry{margin-top:6px}.bench[data-kind=ledger] .field-label{margin:6px 0 3px}.bench[data-kind=ledger] input{padding:6px 9px}
+}

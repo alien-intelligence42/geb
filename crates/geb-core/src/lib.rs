@@ -3,6 +3,7 @@ use serde_json::Value;
 use geb_protocol::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::BTreeMap;
 mod walking;
 
 #[derive(Debug, thiserror::Error)]
@@ -35,6 +36,9 @@ pub struct Game {
     progress: Progress,
     budget: BudgetView,
     active: Option<NativeChallenge>,
+    /// Leaving a workbench parks its exact state; returning never grants a reset.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    suspended: BTreeMap<String, NativeChallenge>,
     #[serde(default)]
     external_definition: Option<geb_challenge::Definition>,
     #[serde(default)]
@@ -51,6 +55,23 @@ struct Region {
     portal: Position,
     stations: Vec<Position>,
 }
+
+fn regional_resident(world: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    Some(match world {
+        "gsm8k" => ("米洛", "杂货铺掌柜", "小摊要重新开张，账房却忙不过来。帮我核对几份订单练习，我把备好的招牌、价目牌和铜铃交给你。"),
+        "arc12" => ("芙萝", "花园管护人", "花圃需要一位看得懂图案的帮手。观察输入和输出，自己找出变化规律；复原第一幅后，我会交给你一份花圃纹样。这里也保存着旧航路的三段拓印。"),
+        "webarena" => ("柯拉", "河畔集市账房", "集市要添一个花种摊。先到示例店铺查查畅销榜、理清订单，再把我准备好的清单和陈列用品带回去。"),
+        "bfcl" => ("阿榛", "谷仓工具管理员", "水渠要修，工具总得交给会用的人。读一读这些调用样例，选对工具、填好参数，我就放心把工具箱交给你。"),
+        "swebench" => ("布兰", "修补工坊师傅", "工坊在清点修水渠用的备件。先修好清单项目的故障，通过测试后，我备一箱水泵零件交给你。修补时记得保留原本正常的功能。"),
+        "livecodebench" => ("阿禾", "风车看守人", "风车工房在找细心的学徒。先读懂一段程序，再尝试编写和修补。第一项完成后，我把留好的风车传动带送给你，用来带动水泵。"),
+        "math" => ("星禾", "观测塔守望人", "星灯、桌布和风铃都备好了，就等聚会开场。来试试塔里的数学练习吧，每解出一题，就带一份布置回去。"),
+        "osworld" => ("诺瓦", "温室记录员", "春日照片散得满桌都是。先在这台练习桌面上试试查找和归档，完成后，带上我准备好的相册和记录用品。"),
+        "gaia" => ("知秋", "林间图书管理员", "聚会还缺一面欢迎旗。先沿着档案线索找出任务要的答案，完成第一项后，旗子就交给你。档案里的记录要如实查证，别只凭猜测。"),
+        "arc3" => ("艾琳", "矿洞探索向导", "矿洞里有几台没有说明书的装置。先观察，再尝试，从变化里找规则；弄懂第一台后，我会送你一盏矿晶灯，为聚会照明。"),
+        _ => return None,
+    })
+}
+
 impl Game {
     pub fn new(id: String, config: SessionConfig) -> Result<Self, CoreError> {
         if !["human", "agent"].contains(&config.actor.as_str()) {
@@ -156,6 +177,7 @@ impl Game {
             },
             config,
             active: None,
+            suspended: BTreeMap::new(),
             external_definition: None,
             native_definitions: vec![],
             message: "欢迎来到公会。走近导师，按 E 接受任务。".into(),
@@ -174,6 +196,9 @@ impl Game {
             game.world.version = "0.5.0".into();
             game.world.player = region.spawn;
             game.world.entities[0].position = region.mentor;
+            if let Some((resident, role, _)) = regional_resident(&game.config.world) {
+                game.world.entities[0].name = format!("{role} · {resident}");
+            }
             game.world.entities[1].position = region.portal;
             game.world.entities.truncate(2);
             for (def, pos) in game.native_definitions.iter().zip(region.stations) {
@@ -187,10 +212,8 @@ impl Game {
                     Some(&def.id),
                 ));
             }
-            game.message = format!(
-                "欢迎来到{}。先与导师交谈，再依次接下三项委托。",
-                game.world.area
-            );
+            let resident = regional_resident(&game.config.world).map(|(name, _, _)| name).unwrap_or("居民");
+            game.message = format!("{resident}正在门口等你。聊聊这里需要什么帮助，完成委托后把成果带回农场。");
         }
         Ok(game)
     }
@@ -526,11 +549,14 @@ impl Game {
                     self.message=if self.config.world=="guild"{"艾琳：远征队的回讯中断了，传送门也失去了能量。先帮米洛筹齐补给，解读研究台的镜像符文，再让诺瓦的设备恢复运转。集齐三枚符文，重启传送门，我们才能追查失联的航路。"}else{"艾琳：完成本区域的原创试炼，获得符文，然后激活传送门结束远征。"}.into();
                     if self.external_definition.is_some() {
                         self.message="艾琳：这次挑战使用已导入的源任务。前往试炼站提交答案；结果由独立 Worker 验证，来源和证据会随运行保存。".into();
+                    } else if !self.world.quest_order.is_empty() && self.config.mode == "adventure" {
+                        if let Some((resident, _, request)) = regional_resident(&self.config.world) {
+                            self.message = format!("{resident}：{request} 每项委托都要通过对应工作台的判定；完成一项后下一项才开放。你可以先把已经获得的成果带回农场，也可以留下继续帮忙。");
+                        }
                     } else if !self.world.quest_order.is_empty() {
-                        self.message = format!("艾琳：欢迎来到{}。这里的三项委托都按真实评测的方式进行：委托人说的话就是任务本身，你在工作台上的每一步都会被记录，结果由评测规则判定。完成一项，下一项才会解锁；三项都完成后去激活传送门。", self.world.area);
-                    }
-                    if self.config.world == "arc12" && self.external_definition.is_none() {
-                        self.message = "艾琳：这座遗迹保存着失联航路的三段拓印。石上只有输入与输出的刻痕，没有文字规则，规律要你自己看出来。依次复原三段拓印，再激活传送门，把完整拓印带回公会。它能标出信标的位置，却不能替你解开门后的规则。".into();
+                        if let Some((resident, _, _)) = regional_resident(&self.config.world) {
+                            self.message = format!("{resident}：这是限次挑战。依次完成这里的三项任务，通过工作台判定后前往出口，保存本次挑战结果。");
+                        }
                     }
                     kind = "quest.started";
                 } else if e.id == "guild_portal" {
@@ -555,7 +581,11 @@ impl Game {
                     kind = "run.finished";
                 } else {
                     if !self.progress.quest_started {
-                        return Err(invalid("请先与公会导师交谈并接受任务"));
+                        return Err(invalid(if self.world.quest_order.is_empty() {
+                            "请先与公会导师交谈并接受任务"
+                        } else {
+                            "请先与这里的居民交谈并接受委托"
+                        }));
                     }
                     if e.completed {
                         return Err(invalid("这个挑战已经完成"));
@@ -573,21 +603,29 @@ impl Game {
                             return Err(invalid("这处试炼尚未解锁，请先完成任务列表中的前置试炼"));
                         }
                     }
-                    let def = self
-                        .external_definition
-                        .clone()
-                        .or_else(|| {
-                            self.native_definitions
-                                .iter()
-                                .find(|d| Some(&d.id) == e.challenge_id.as_ref())
-                                .cloned()
-                        })
-                        .or_else(|| definition(e.challenge_id.as_deref().unwrap_or("")))
-                        .ok_or_else(|| invalid("挑战不存在"))?;
-                    self.message = format!("开始挑战：{}", def.title);
-                    data = json!({"challenge_id":def.id});
-                    self.active = Some(NativeChallenge::new(def, self.config.seed));
-                    kind = "challenge.started";
+                    let challenge_id = e.challenge_id.as_deref().unwrap_or("");
+                    if let Some(challenge) = self.suspended.remove(challenge_id) {
+                        self.message = format!("继续任务：{}。此前的操作与尝试次数已保留。", challenge.definition().title);
+                        data = json!({"challenge_id":challenge_id});
+                        self.active = Some(challenge);
+                        kind = "challenge.resumed";
+                    } else {
+                        let def = self
+                            .external_definition
+                            .clone()
+                            .or_else(|| {
+                                self.native_definitions
+                                    .iter()
+                                    .find(|d| Some(&d.id) == e.challenge_id.as_ref())
+                                    .cloned()
+                            })
+                            .or_else(|| definition(challenge_id))
+                            .ok_or_else(|| invalid("挑战不存在"))?;
+                        self.message = format!("开始挑战：{}", def.title);
+                        data = json!({"challenge_id":def.id});
+                        self.active = Some(NativeChallenge::new(def, self.config.seed));
+                        kind = "challenge.started";
+                    }
                 }
             }
             Action::SubmitAnswer { answer } => {
@@ -629,19 +667,18 @@ impl Game {
                 }
             }
             Action::TaskAction { name, args } => {
-                let c = self
-                    .active
-                    .as_mut()
-                    .ok_or_else(|| invalid("当前没有挑战"))?;
                 if name == "leave" {
-                    if self.config.mode != "adventure" || self.external_definition.is_some() {
-                        return Err(invalid("Challenge 模式不能重置挑战"));
-                    }
-                    c.close();
-                    self.active = None;
-                    self.message = "已返回地图，稍后可重新挑战。".into();
-                    kind = "task.updated";
+                    let challenge = self.active.take().ok_or_else(|| invalid("当前没有挑战"))?;
+                    let id = challenge.definition().id.clone();
+                    data = json!({"challenge_id":id});
+                    self.suspended.insert(id, challenge);
+                    self.message = "已离开任务，可以继续探索。回到这里会保留此前的操作与尝试次数。".into();
+                    kind = "challenge.left";
                 } else {
+                    let c = self
+                        .active
+                        .as_mut()
+                        .ok_or_else(|| invalid("当前没有挑战"))?;
                     self.message = match &outside {
                         Outside::Report(report) => c.step_executed(&name, &args, report),
                         _ => c.step(&name, &args),

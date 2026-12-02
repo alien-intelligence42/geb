@@ -5,12 +5,16 @@ import { CorridorView } from './corridor';
 import { arcMarkup, mountArc, arcAnswer, resetArcDrafts, restoreArcSubmission } from './arc';
 import { WorldRenderer } from './pixel-world';
 import { FarmView } from './farm';
+import { FARM_LOCATIONS } from './farm-art';
+import { FARM_QUESTS } from './farm-quests';
+import { FarmProgress } from './farm-progress';
 import { isWalkInputTarget } from './walk-input';
 import { ContinuousWalk, type WalkWorld } from './continuous-walk';
 import { advancePixelWalk, pixelWalkRoute, PIXEL_WALK_SPEED } from './pixel-walk';
 import { TaskCatalog } from './catalog';
-import { benchPanel, isBench, levelResult, resetBenchDrafts } from './bench';
+import { benchPanel, flushBenchActions, isBench, levelResult, mountLevelResult, resetBenchDrafts } from './bench';
 import type { Action, Challenge, Entity, Frame, Observation, Pack, Position, ImportedTask } from './types';
+import './game-screen.css';
 
 const icons: Record<string,string> = {
  compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-3 5-5 3 3-5z"/>',
@@ -46,25 +50,38 @@ app.innerHTML=`
  <footer><span><span class="footer-dot"></span> RUST CORE <i>/</i> DETERMINISTIC WORLD</span><span>一个世界，无限可能。</span><button class="text-button" id="end-run" hidden>结束本次运行</button></footer></main></div>
  <dialog id="panel"><div id="panel-content"></div></dialog><div id="toast" role="status" aria-live="polite"></div>`;
 
+const hud=$('.hud');hud.dataset.hudView='quest';
+hud.prepend(Object.assign(document.createElement('nav'),{className:'game-hud-tabs',innerHTML:'<button data-hud-tab="quest" role="tab" aria-selected="true">委托</button><button data-hud-tab="log" role="tab" aria-selected="false">记录</button><button data-hud-tab="agent" role="tab" aria-selected="false">操作者</button>'}));
+hud.querySelector('nav')!.setAttribute('role','tablist');hud.querySelector('nav')!.setAttribute('aria-label','探索信息');
+hud.append($('.activity-panel'));$('.agent-panel').append($('#end-run'));
+document.querySelectorAll<HTMLButtonElement>('[data-hud-tab]').forEach(button=>button.onclick=()=>{hud.dataset.hudView=button.dataset.hudTab!;hud.querySelectorAll('[data-hud-tab]').forEach(tab=>tab.setAttribute('aria-selected',String(tab===button)));});
+
 let observation:Observation|null=null, packs:Pack[]=[], ready=false, arcReady=false, modelConfigured=false, modelId='', busy=false, auto=false, generation=0, walkGeneration=0;
 let liveSessionId=localStorage.getItem('geb.lastRun')??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null, sound=false;
 let frames:Frame[]=[], seenSeq=new Set<number>(), replayFrames:Frame[]=[], replayIndex=0, isReplay=false;
 let grid:number[][]=[], gridId='', panelType='', resultsShown=false, audioContext:AudioContext|null=null;
 let farmPause:Promise<void>=Promise.resolve();
+let farmRecovery:Promise<void>=Promise.resolve();
+let navigation=0;
+let taskExit:{run:string;target:'region'|'farm'}|null=null,exitingTask=false,dismissedChallenge='';
+let exitArmed=false,exitRun='';
+const REGION_EXIT:Position={x:7,y:10.25};
 let credentials:Record<string,string>={};try{credentials=JSON.parse(localStorage.getItem('geb.credentials')??'{}');}catch{ /* Empty local credential store. */ }
 const renderer=new WorldRenderer($('#world'));
 const dialog=$<HTMLDialogElement>('#panel');let dialogFocus:HTMLElement|null=null;
 const journey=new JourneyLog({credentials:()=>credentials,show:html=>showPanel('journey',html,true),start:world=>{selectedWorld=world;void start('human');},resume:id=>void restoreLast(id),enter:context=>void openCorridor(context),error:toast});
 const corridor=new CorridorView({chamber:(context,game,host)=>arcade.open(context,game,host,context=>corridor.updateFieldwork(context)),close:story=>{if(story)void journey.open();else home();}});
 const arcade=new ArcadeView(story=>{if(corridor.isOpen)void corridor.resume();else if(story)void journey.open();else home();});
-const farm=new FarmView({
- enter:async id=>{await farmPause;selectedWorld=id;if(observation?.world_view.id===id&&!isReplay&&['RUNNING','PAUSED'].includes(observation.status)){farm.hide();closePanel();if(observation.status==='PAUSED')await control('resume');render();}else await start('human');},
+let farm:FarmView;
+const farmProgress=new FarmProgress(()=>farm?.syncProgress());
+farm=new FarmView({
+ enter:async id=>{const ticket=++navigation;await farmPause;await farmRecovery;if(ticket!==navigation)return;selectedWorld=id;if(observation?.world_view.id===id&&observation.mode==='adventure'&&!observation.task&&!isReplay&&observation.actor==='human'&&['RUNNING','PAUSED'].includes(observation.status)){farm.hide();closePanel();if(observation.status==='PAUSED')await control('resume');if(ticket===navigation)render();}else{const saved=farmProgress.resumeId(id);if(saved)await restoreLast(saved);else await start('human');}},
  catalog:id=>taskCatalog(id??''),history:()=>void library(),guild:()=>{selectedWorld='guild';void start('human');},
  native:()=>{farm.hide();void openArcade();},resume:()=>void restoreLast(),hasResume:()=>!!localStorage.getItem('geb.lastRun'),
-});
-document.querySelector<HTMLButtonElement>('[data-farm-home]')!.onclick=home;
-async function openCorridor(context?:JourneyContext,route?:'harbor'|'benchmark'){farm.hide();auto=false;generation++;walkGeneration++;if(observation?.status==='RUNNING'&&!isReplay)await control('pause');closePanel();await corridor.open(context,route);}
-async function openArcade(context:JourneyContext|null=null){farm.hide();auto=false;generation++;walkGeneration++;if(observation?.status==='RUNNING'&&!isReplay)await control('pause');closePanel();await arcade.open(context);}
+},farmProgress);
+document.querySelector<HTMLButtonElement>('[data-farm-home]')!.onclick=()=>{if(observation?.challenge&&!isReplay)void leaveTask('farm');else home();};
+async function openCorridor(context?:JourneyContext,route?:'harbor'|'benchmark'){const ticket=++navigation;farm.hide();auto=false;generation++;walkGeneration++;if(observation?.status==='RUNNING'&&!isReplay)await control('pause');if(ticket!==navigation)return;closePanel();await corridor.open(context,route);}
+async function openArcade(context:JourneyContext|null=null){const ticket=++navigation;farm.hide();auto=false;generation++;walkGeneration++;if(observation?.status==='RUNNING'&&!isReplay)await control('pause');if(ticket!==navigation)return;closePanel();await arcade.open(context);}
 document.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-open-arc]'))void openArcade();if((e.target as HTMLElement).closest('[data-open-journey]'))void journey.open();if((e.target as HTMLElement).closest('[data-open-corridor]'))void openCorridor();});
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 function toast(message:string){$('#toast').textContent=message;$('#toast').classList.add('visible');window.clearTimeout((toast as any).timer);(toast as any).timer=window.setTimeout(()=>$('#toast').classList.remove('visible'),4500);}
@@ -82,36 +99,53 @@ function showPanel(type:string,html:string,wide=false){
 }
 function closePanel(){dialog.close();panelType='';if(dialogFocus?.isConnected)dialogFocus.focus();else $('#world').focus();}
 const panelHeader=(eyebrow:string,title:string)=>`<div class="modal-heading"><div><div class="eyebrow">${eyebrow}</div><h2>${title}</h2></div><button class="icon-button" data-close aria-label="关闭">${icon('close')}</button></div>`;
-dialog.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-close]'))closePanel();if(e.target===dialog){const r=dialog.getBoundingClientRect();const m=e as MouseEvent;if(m.clientX<r.left||m.clientX>r.right||m.clientY<r.top||m.clientY>r.bottom)closePanel();}});
-dialog.addEventListener('cancel',()=>{panelType='';});
+dialog.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-close]')){if(panelType==='challenge')void leaveTask();else closePanel();}if(e.target===dialog){const r=dialog.getBoundingClientRect();const m=e as MouseEvent;if(m.clientX<r.left||m.clientX>r.right||m.clientY<r.top||m.clientY>r.bottom){if(panelType==='challenge')void leaveTask();else closePanel();}}});
+dialog.addEventListener('cancel',e=>{if(panelType==='challenge'){e.preventDefault();void leaveTask();}else panelType='';});
 function home(){
- auto=false;generation++;walkGeneration++;walking.cancel();closePanel();farm.show();
+ navigation++;exitRun='';exitArmed=false;taskExit=null;auto=false;generation++;walkGeneration++;walking.cancel();closePanel();farm.show();
  farmPause=(async()=>{await walking.flush();if(observation?.status==='RUNNING'&&!isReplay)await control('pause');})();
 }
 
 async function start(actor:string,options:Record<string,unknown>={}){
+ const ticket=++navigation,world=selectedWorld;
  await farmPause;await walking.flush();
+ if(ticket!==navigation)return;
  if(!ready){toast('游戏服务尚未连接，请先启动 Rust 后端。');return;}
- generation++;walkGeneration++;auto=false;isReplay=false;
+ generation++;walkGeneration++;auto=false;
  try{
-  if(liveSessionId&&credentials[liveSessionId]){try{const old=await api(`/sessions/${liveSessionId}/observation`,'GET',undefined,{Authorization:`Bearer ${credentials[liveSessionId]}`});if(['RUNNING','PAUSED'].includes(old.status))await api(`/sessions/${liveSessionId}/cancel`,'POST',{}, {Authorization:`Bearer ${credentials[liveSessionId]}`});}catch(e){if((e as {status?:number}).status!==404)throw e;}}
-  const v=await api('/sessions','POST',{actor,world:selectedWorld,mode:'adventure',model:'builtin',seed:42,...budgetFor(selectedWorld),max_cost_usd:1,...options});
-  liveSessionId=v.run_id;currentToken=v.token;credentials[v.run_id]=v.token;localStorage.setItem('geb.credentials',JSON.stringify(credentials));localStorage.setItem('geb.lastRun',v.run_id);
+  const previousId=liveSessionId;
+  if(previousId&&credentials[previousId]){try{const headers={Authorization:`Bearer ${credentials[previousId]}`},old=await api(`/sessions/${previousId}/observation`,'GET',undefined,headers);if(ticket!==navigation)return;if(old.status==='RUNNING'){const paused=await api(`/sessions/${previousId}/pause`,'POST',{},headers);if(ticket!==navigation)return;farmProgress.ingest(paused.observation);}else farmProgress.ingest(old);}catch(e){if((e as {status?:number}).status!==404)throw e;}}
+  if(ticket!==navigation)return;
+  const v=await api('/sessions','POST',{actor,world,mode:'adventure',model:'builtin',seed:42,...budgetFor(world),max_cost_usd:1,...options});
+  // A cancelled navigation can still have created a server-side run. Keep its
+  // credentials and park it, without replacing the session the user chose next.
+  credentials[v.run_id]=v.token;localStorage.setItem('geb.credentials',JSON.stringify(credentials));
+  if(ticket!==navigation){if(v.observation.status==='RUNNING')await api(`/sessions/${v.run_id}/pause`,'POST',{}, {Authorization:`Bearer ${v.token}`});return;}
+  isReplay=false;liveSessionId=v.run_id;currentToken=v.token;selectedWorld=world;localStorage.setItem('geb.lastRun',v.run_id);
   frames=[];seenSeq.clear();startedAt=Date.now();elapsedFinal=null;resultsShown=false;gridId='';resetArcDrafts();resetBenchDrafts();farm.hide();closePanel();accept(v.observation,[]);if(actor==='agent')void runAgent();
- }catch(e){toast((e as Error).message);}
+ }catch(e){if(ticket===navigation)toast((e as Error).message);}
 }
 function accept(o:Observation,events:Frame['events'],action:Action|null=null){
- observation=o;if(!isReplay)journey.observe(o);renderer.set(o);walking.sync();
+ observation=o;const newStages=farmProgress.ingest(o,isReplay);if(!isReplay)journey.observe(o);renderer.set(o);walking.sync();
  if(!seenSeq.has(o.seq)){seenSeq.add(o.seq);frames.push({seq:o.seq,timestamp_ms:Date.now(),observation:o,events,action});if(events.some(e=>e.kind==='challenge.finished'||e.kind==='run.finished'))beep();}
  render();
  const solved=events.find(e=>e.kind==='challenge.finished');
- if(solved&&!farm.isOpen&&!isReplay&&o.actor==='human'&&o.status==='RUNNING'&&panelType===''){const card=levelResult(solved,icon);if(card)showPanel('level',card);}
- if(!farm.isOpen&&!isReplay&&o.actor==='human'&&events.some(e=>e.kind==='quest.started')){showPanel('dialogue',`${panelHeader('THE GUILD · QUEST','公会导师 · 艾琳')}<p class="challenge-prompt">${esc(o.message)}</p><button id="accept-quest" class="button primary full">接受委托</button>`);$('#accept-quest').onclick=()=>{closePanel();$('#world').focus();};}
+ if(solved&&!farm.isOpen&&!isReplay&&o.actor==='human'&&o.status==='RUNNING'&&panelType===''){
+  const commission=o.mode==='adventure'&&!o.task?FARM_QUESTS[o.world_view.id]:undefined,stage=o.world_view.quest_order?.indexOf(solved.data.challenge_id)??-1;
+  const next=o.world_view.entities.find(e=>e.challenge_id&&!o.progress.completed.includes(e.challenge_id));
+  const hooks=commission&&stage>=0?{outcome:newStages.includes(solved.data.challenge_id)?commission.outcomes[stage]:`已经带回过${commission.outcomes[stage]}，这次练习也通过了。`,home, next:next?()=>{closePanel();renderer.onEntity(next.id);}:undefined}:{};
+  const card=levelResult(solved,icon,hooks);if(card){showPanel('level',card);mountLevelResult(dialog,hooks);}
+ }
+ if(!farm.isOpen&&!isReplay&&o.actor==='human'&&events.some(e=>e.kind==='quest.started')){const commission=o.mode==='adventure'&&!o.task?FARM_QUESTS[o.world_view.id]:undefined;showPanel('dialogue',`${panelHeader(commission?'田野之间 · 村民委托':'THE GUILD · QUEST',commission?`${commission.role} · ${commission.resident}`:'公会导师 · 艾琳')}<p class="challenge-prompt">${esc(o.message)}</p><button id="accept-quest" class="button primary full">接受委托</button>`);$('#accept-quest').onclick=()=>{closePanel();$('#world').focus();};}
 }
 function render(){
+ const farmQuest=observation?.mode==='adventure'&&!observation.task?FARM_QUESTS[observation.world_view.id]:undefined;
+ const farmLocation=farmQuest?FARM_LOCATIONS.find(l=>l.id===observation!.world_view.id):undefined;
+ document.body.dataset.region=observation?.world_view.id??'guild';
+ syncRegionExit();
  const o=observation;$('.provenance-note p').innerHTML=o?.task?'<strong>源任务 · 本地验证</strong><br>保留来源版本与 Worker 证据。UNVERIFIED 不代表官方兼容成绩。':o?.evaluation_label==='UNVERIFIED'?'<strong>真实原题 · 本地判定</strong><br>题目来自公开数据集，按官方规则的本地移植判定；不是官方成绩。':chain0(o)?'<strong>同协议 · GEB 原创任务</strong><br>交互方式与判定规则同该 Benchmark，任务内容为原创；不是官方成绩。':'<strong>探索，不止于分数。</strong><br>当前为 GEB 原创冒险。官方 Benchmark 与游戏奖励独立记录。';const required=o?o.world_view.entities.filter(e=>e.challenge_id).length:3;const chain=o?.world_view.quest_order??[];const done=o?.progress.completed.length??0;
- $('#world-title').innerHTML=`${esc(o?.world_view.name??'The Guild')} <span>${o?.world_view.id==='guild'||!o?'公会大厅':esc(packs.find(p=>p.id===o.world_view.id)?.name??'区域试炼')}</span>`;
- $('#world-subtitle').textContent=o?.task?`源任务 · ${o.task.provenance.split} · UNVERIFIED`:isReplay?'重看每个选择，理解每次前进。':'每一次探索，都让未知变得清晰。';
+ $('#world-title').innerHTML=`${esc(farmLocation?.name??o?.world_view.name??'The Guild')} <span>${o?.world_view.id==='guild'||!o?'公会大厅':esc(packs.find(p=>p.id===o.world_view.id)?.name??'区域试炼')}</span>`;
+ $('#world-subtitle').textContent=o?.task?`源任务 · ${o.task.provenance.split} · UNVERIFIED`:isReplay?'重看每个选择，理解每次前进。':farmQuest?`${farmQuest.resident}在等你。每完成一份委托，都能把成果带回农场。`:'每一次探索，都让未知变得清晰。';
  $('#map-label').textContent=(o?.world_view.name??'THE GUILD').toUpperCase();$('#map-area').textContent=o?.world_view.area||(o?.world_view.id==='guild'||!o?'晨光庭院':'远征营地');$('.quest-kicker').textContent=chain.length?'REGIONAL EXPEDITION':o?.task?'SOURCE TASK':'CHAPTER 01';
  $('.location-label .small-muted').textContent=chain.length?'/ EXPEDITION':o?.task?'/ SOURCE TASK':'/ CHAPTER 01';
  $('.scene-label').style.display=chain.length?'none':'';
@@ -121,11 +155,22 @@ function render(){
  $('#coordinates').textContent=`${String(o?.world_view.player.x??7).padStart(2,'0')} : ${String(o?.world_view.player.y??9).padStart(2,'0')}`;
  const portal=o?.progress.portal_open;$('#quest-title').textContent=o?.task?o.task.title:chain.length?(o?.world_view.id==='arc12'?'复原失联航路的拓印':`${o?.world_view.area} · ${packs.find(p=>p.id===o?.world_view.id)?.name??''} 三项委托`):o?.world_view.id==='guild'||!o?'重启公会传送门':packs.find(p=>p.id===o?.world_view.id)?.challenge_title??'区域试炼';
  $('#quest-description').textContent=o?.task?'完成源任务，获取独立 Worker 的验证记录，再激活传送门。':chain.length?(o?.world_view.id==='arc12'?'从示例中复原三段拓印，激活传送门后回主线日志交给艾琳。拓印将标出未知迷宫的入口。':'三项委托按这个 Benchmark 的真实方式进行：读委托人的原话，在工作台上操作，由评测规则判定。'):o?.world_view.id==='guild'||!o?'收集散落的三枚能量符文，让沉睡的传送门再次苏醒。':'与导师交谈，完成本区域的委托，然后激活传送门。';
+ if(farmQuest){$('#quest-title').textContent=`${farmQuest.resident}的委托`;$('#quest-description').textContent=done>=required?farmQuest.thanks:farmQuest.request;$('.quest-kicker').textContent=farmQuest.role;}
+ let resident=$<HTMLButtonElement>('[data-farm-resident]');
+ if(!resident){resident=document.createElement('button');resident.className='button compact full';resident.dataset.farmResident='';$('#quest-description').after(resident);}
+ resident.hidden=!farmQuest||!!o?.progress.quest_started;
+ resident.textContent=farmQuest?`找${farmQuest.resident}接委托`:'';
+ resident.disabled=!o||o.actor!=='human'||o.status!=='RUNNING'||isReplay||!!o.challenge||busy;
+ resident.onclick=()=>renderer.onEntity('mentor');
  $('#quest-progress-label').textContent=`${done+(portal?1:0)} / ${required+1}`;$('#quest-progress-bar').style.width=`${(done+(portal?1:0))/(required+1)*100}%`;
  const tasks=o?o.world_view.entities.filter(e=>e.challenge_id).map(e=>[e.challenge_id!,e.name,e.id]):[['supply','为远征队筹集补给','supply'],['runes','解读镜中的符文','runes'],['control','唤醒传送网络','control']];
- const navigable=!!o&&o.actor==='human'&&o.status==='RUNNING'&&!isReplay&&!o.challenge;
+ const navigable=!!o&&o.actor==='human'&&o.status==='RUNNING'&&!isReplay&&!o.challenge&&(!farmQuest||o.progress.quest_started);
  $('#quest-list').innerHTML=tasks.map(([id,title,entity],i)=>{const complete=o?.progress.completed.includes(id),locked=chain.slice(0,chain.indexOf(id)).some(key=>!o?.progress.completed.includes(key));return `<li class="${complete?'done':locked?'locked':i===done?'current':''}"><span class="quest-check">${complete?icon('check'):icon('gem')}</span><div><button class="quest-link" data-quest-entity="${esc(entity)}" ${!navigable||locked||complete?'disabled':''}>${esc(title)}</button><small>${complete?'已通过评测':locked?'完成前一项委托后解锁':chain.length?`${esc(stageTier(o,i))} · 点击前往`:'点击前往'}</small></div></li>`;}).join('')+`<li class="${portal?'done':done===required?'current':''}"><span class="quest-check">${portal?icon('check'):icon('compass')}</span><div><button class="quest-link" data-quest-entity="guild_portal" ${!navigable||done<required||portal?'disabled':''}>激活公会传送门</button><small>${done<required?'收集全部符文后解锁':'点击前往传送门'}</small></div></li>`;
  document.querySelectorAll<HTMLButtonElement>('[data-quest-entity]').forEach(b=>b.onclick=()=>renderer.onEntity(b.dataset.questEntity!));
+ if(farmQuest){
+  $('#quest-progress-label').textContent=`${done} / ${required}`;$('#quest-progress-bar').style.width=`${done/required*100}%`;
+  $('#quest-list').querySelectorAll<HTMLButtonElement>('[data-quest-entity]').forEach((button,index)=>{const caption=button.nextElementSibling;if(index<required&&caption)caption.textContent=`${farmQuest.outcomes[index]} · ${stageTier(o,index)} · ${index<done?'已带回':index===done?'完成后获得':'后续委托'}`;});
+ }
  $('#actor-label').textContent=isReplay?'只读观战':o?.actor==='agent'?'AGENT':o?.actor==='human'?'HUMAN':'待选择';
  $('#agent-name').textContent=isReplay?'运行回放':o?.actor==='agent'?$('#agent-name').dataset.model??'演示基线':o?.actor==='human'?'人类冒险者':'你的冒险者';
  $('#agent-detail').textContent=isReplay?`第 ${replayIndex+1} / ${replayFrames.length} 帧`:o?.actor==='agent'?'仅使用公开 Observation / Action 接口':o?.actor==='human'?'键盘、鼠标或触控操作':'人类与 Agent，共享同一个世界';
@@ -136,7 +181,7 @@ function render(){
  $('#pause').innerHTML=icon(auto||!isReplay&&o?.status==='RUNNING'&&o.actor==='human'?'pause':'play')+(auto||!isReplay&&o?.status==='RUNNING'&&o.actor==='human'?' 暂停':' 继续');
  $('#takeover').hidden=!o||o.actor!=='agent'||isReplay||!canControl;$('#end-run').hidden=!canControl||isReplay;
  renderLog();
- if(o?.challenge&&!farm.isOpen){if(panelType===''||panelType==='challenge')challengePanel(o.challenge);}
+ if(o?.challenge&&!farm.isOpen&&dismissedChallenge!==`${o.run_id}:${o.challenge.id}`){if(panelType===''||panelType==='challenge')challengePanel(o.challenge);}
  else if(panelType==='challenge')closePanel();
  if(o&&!farm.isOpen&&!['RUNNING','PAUSED'].includes(o.status)&&!isReplay){auto=false;elapsedFinal??=Date.now()-startedAt;if(!resultsShown){resultsShown=true;void showResults();}}
 }
@@ -149,10 +194,10 @@ async function act(action:Action){
  if(action.type!=='walk'&&!await walking.flush())return false;
  if(busy||!observation||isReplay)return false;if(observation.actor!=='human'){toast('当前由 Agent 操作，可在检查点接管。');return false;}
  busy=true;if(observation.challenge&&['code','repo'].includes(observation.challenge.kind)&&panelType==='challenge')render();const id=observation.run_id;try{const r=await api(`/sessions/${id}/actions`,'POST',{observation_seq:observation.seq,action},{'Idempotency-Key':crypto.randomUUID()});if(!isReplay&&observation?.run_id===id&&r.observation.seq>=observation.seq)accept(r.observation,r.events,action);return !isReplay&&observation?.run_id===id;}catch(e){
- if(!isReplay&&observation?.run_id===id){toast((e as Error).message);beep(false);try{const fresh=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id&&fresh.seq>=observation.seq){observation=fresh;renderer.set(fresh);render();}}catch{}}return false;
- }finally{busy=false;render();}
+ if(!isReplay&&observation?.run_id===id){toast((e as Error).message);beep(false);try{const fresh=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id&&fresh.seq>=observation.seq)accept(fresh,[]);}catch{}}return false;
+ }finally{busy=false;render();drainTaskExit();}
 }
-async function agentStep(){if(busy||!observation||isReplay)return;busy=true;render();const id=observation.run_id;try{const r=await api(`/sessions/${id}/agent-step`,'POST',{});if(observation?.run_id===id)accept(r.observation,r.events);}catch(e){auto=false;toast((e as Error).message);}finally{busy=false;render();}}
+async function agentStep(){if(busy||!observation||isReplay)return;busy=true;render();const id=observation.run_id;try{const r=await api(`/sessions/${id}/agent-step`,'POST',{});if(observation?.run_id===id)accept(r.observation,r.events);}catch(e){auto=false;toast((e as Error).message);}finally{busy=false;render();drainTaskExit();}}
 async function runAgent(){auto=true;const g=++generation;render();while(auto&&g===generation&&observation?.status==='RUNNING'&&!isReplay){await agentStep();await sleep(Number($<HTMLSelectElement>('#speed').value));}if(g===generation){auto=false;render();}}
 async function control(op:string){if(!observation||isReplay)return;await walking.flush();try{if(op==='pause'||op==='cancel'){auto=false;generation++;walkGeneration++;}const id=observation.run_id,r=await api(`/sessions/${id}/${op}`,'POST',{});if(isReplay||observation?.run_id!==id||r.observation.seq<observation.seq)return;accept(r.observation,r.events);if(op==='resume'&&observation.actor==='agent')void runAgent();}catch(e){toast((e as Error).message);}}
 function walkingWorld():WalkWorld|null {
@@ -173,6 +218,7 @@ async function walk(target:Position,entity?:Entity){
 async function interact(){
  if(!observation){home();return;}if(!await walking.flush())return;
  const p=observation.world_view.walk_position??observation.world_view.player;
+ if(!observation.challenge&&!isReplay&&observation.actor==='human'&&Math.hypot(p.x-REGION_EXIT.x,p.y-REGION_EXIT.y)<.8){home();return;}
  const nearby=observation.world_view.entities.filter(e=>Math.hypot(p.x-e.position.x,p.y-e.position.y)<=1.1).sort((a,b)=>Math.hypot(p.x-a.position.x,p.y-a.position.y)-Math.hypot(p.x-b.position.x,p.y-b.position.y));
  const target=nearby.find(e=>e.id===renderer.focusedEntity)??nearby[0];
  if(target)await act({type:'interact',params:{entity_id:target.id}});else toast('走到伙伴或门口旁，再按 E 交互。');
@@ -183,15 +229,50 @@ const walking=new ContinuousWalk({
  busy:()=>busy,toWorld:(dx,dy)=>({dx,dy}),predict:p=>renderer.setLocalPosition(p),
  advance:advancePixelWalk,speed:PIXEL_WALK_SPEED,batchMs:160,
  send:async action=>await act({type:'walk',params:{dx:action.dx,dy:action.dy,dt_ms:action.dt_ms}})?walkingWorld():null,
- onStart:()=>{walkGeneration++;},onAck:()=>{},
+ onStart:()=>{walkGeneration++;},onAck:()=>checkRegionExit(),
 });
 renderer.onMove=(dx,dy)=>walking.tap(dx,dy);renderer.onInteract=()=>void interact();
-renderer.onEntity=id=>{const e=observation?.world_view.entities.find(e=>e.id===id);if(e)void walk(e.position,e);else if(!observation)home();};renderer.onTile=p=>{if(!observation)home();else void walk(p);};
+renderer.onEntity=id=>{const e=observation?.world_view.entities.find(e=>e.id===id);if(e&&observation?.challenge?.id===e.challenge_id&&dismissedChallenge){dismissedChallenge='';challengePanel(observation.challenge);return;}if(e)void walk(e.position,e);else if(!observation)home();};renderer.onTile=p=>{if(!observation)home();else void walk(p);};
+renderer.onExit=()=>{void(async()=>{await walk({x:REGION_EXIT.x,y:Math.floor(REGION_EXIT.y)});if(!farm.isOpen&&observation&&!observation.challenge){const p=observation.world_view.walk_position??observation.world_view.player;if(Math.hypot(p.x-REGION_EXIT.x,p.y-REGION_EXIT.y)<.36)home();}})();};
+
+function syncRegionExit(){
+ const o=observation,enabled=!!o&&!farm.isOpen&&!isReplay&&o.actor==='human'&&o.status==='RUNNING'&&!o.challenge&&!arcade.isOpen&&!corridor.isOpen;
+ renderer.setExit(enabled?REGION_EXIT:null);
+ if(!enabled||!o)return;
+ const p=o.world_view.walk_position??o.world_view.player,distance=Math.hypot(p.x-REGION_EXIT.x,p.y-REGION_EXIT.y);
+ if(exitRun!==o.run_id){exitRun=o.run_id;exitArmed=distance>.6;}
+ if(distance>.6)exitArmed=true;
+}
+function checkRegionExit(){
+ if(!exitArmed||farm.isOpen||dialog.open||!observation||isReplay||observation.challenge||observation.actor!=='human'||observation.status!=='RUNNING')return;
+ const p=observation.world_view.walk_position??observation.world_view.player;
+ if(Math.hypot(p.x-REGION_EXIT.x,p.y-REGION_EXIT.y)<.30){exitArmed=false;home();}
+}
+function drainTaskExit(){
+ if(busy||exitingTask||!taskExit)return;const pending=taskExit;taskExit=null;
+ if(observation?.run_id===pending.run)void leaveTask(pending.target);
+}
+async function leaveTask(target:'region'|'farm'='region'){
+ if(exitingTask)return;
+ const o=observation;
+ if(!o?.challenge){closePanel();if(target==='farm')home();else $('#world').focus({preventScroll:true});return;}
+ if(busy){taskExit={run:o.run_id,target};toast('正在保存当前操作，完成后离开。');return;}
+ if(isReplay||o.actor!=='human'||!['RUNNING','PAUSED'].includes(o.status)){dismissedChallenge=`${o.run_id}:${o.challenge.id}`;closePanel();if(target==='farm'||!['RUNNING','PAUSED'].includes(o.status))home();else $('#world').focus({preventScroll:true});return;}
+ exitingTask=true;dialog.dataset.leaving='true';walking.cancel();
+ try{
+  await flushBenchActions();
+  if(observation?.run_id!==o.run_id||isReplay)return;
+  if(observation.status==='PAUSED')await control('resume');
+  if(observation?.run_id!==o.run_id||isReplay)return;
+  if(observation?.challenge&&!await act({type:'task_action',params:{name:'leave',args:{}}})&&busy)taskExit={run:o.run_id,target};
+  if(observation?.run_id===o.run_id&&!observation.challenge){dismissedChallenge='';closePanel();if(target==='farm')home();else{$('#world').focus({preventScroll:true});toast('已离开任务。进度已保留，南侧出口通往农场。');}}
+ }finally{delete dialog.dataset.leaving;exitingTask=false;drainTaskExit();}
+}
 
 function gridHtml(matrix:number[][],editable=false){return `<div class="pixel-grid" style="--cols:${matrix[0].length}">${matrix.flatMap((row,y)=>row.map((v,x)=>editable?`<button type="button" class="grid-cell color-${v}" data-cell="${x},${y}" aria-label="第 ${y+1} 行第 ${x+1} 列" aria-pressed="${v===1}"></button>`:`<span class="grid-cell color-${v}"></span>`)).join('')}</div>`;}
 function challengePanel(c:Challenge){
  const readOnly=isReplay||observation?.actor!=='human'||observation.status!=='RUNNING';
- if(isBench(c)&&observation){benchPanel(c,{icon,show:html=>{showPanel('challenge',html,true);dialog.classList.add('bench-dialog');return $('#panel-content');},hint:()=>void act({type:'use_tool',params:{tool_id:'hint',args:{}}}),leave:()=>void act({type:'task_action',params:{name:'leave',args:{}}}),pause:()=>void control(observation?.status==='PAUSED'?'resume':'pause'),ctx:{readOnly,busy,observation,toast,latest:()=>observation?.challenge??null,redraw:()=>challengePanel(c),act:(name,args={})=>act({type:'task_action',params:{name,args}}),submit:answer=>act({type:'submit_answer',params:{answer}})}});return;}
+ if(isBench(c)&&observation){benchPanel(c,{icon,show:html=>{showPanel('challenge',html,true);dialog.classList.add('bench-dialog');return $('#panel-content');},hint:()=>void act({type:'use_tool',params:{tool_id:'hint',args:{}}}),leave:()=>void leaveTask(),home:()=>void leaveTask('farm'),pause:()=>void control(observation?.status==='PAUSED'?'resume':'pause'),ctx:{readOnly,busy,observation,toast,latest:()=>observation?.challenge??null,redraw:()=>challengePanel(c),act:(name,args={})=>act({type:'task_action',params:{name,args}}),submit:answer=>act({type:'submit_answer',params:{answer}})}});return;}
  if(gridId!==c.id){gridId=c.id;grid=Array.from({length:c.data.height??3},()=>Array(c.data.width??3).fill(0));}
  // Preserve user edits when a failed request updates the same challenge.
  const previous=panelType==='challenge'?dialog.querySelector<HTMLTextAreaElement|HTMLInputElement>('[name=answer]')?.value:undefined;
@@ -213,7 +294,7 @@ function challengePanel(c:Challenge){
  dialog.querySelectorAll<HTMLButtonElement>('[data-navigate]').forEach(b=>b.onclick=()=>void act({type:'task_action',params:{name:'navigate',args:{direction:b.dataset.navigate}}}));
  dialog.querySelector<HTMLButtonElement>('#clear-cart')?.addEventListener('click',()=>void act({type:'task_action',params:{name:'clear_cart',args:{}}}));
  dialog.querySelector('#challenge-pause')?.addEventListener('click',()=>void control(observation?.status==='PAUSED'?'resume':'pause'));
- $('#hint').onclick=()=>void act({type:'use_tool',params:{tool_id:'hint',args:{}}});dialog.querySelector('#leave-challenge')?.addEventListener('click',()=>void act({type:'task_action',params:{name:'leave',args:{}}}));
+ $('#hint').onclick=()=>void act({type:'use_tool',params:{tool_id:'hint',args:{}}});dialog.querySelector('#leave-challenge')?.addEventListener('click',()=>void leaveTask());
  $('#challenge-form').onsubmit=e=>{e.preventDefault();if(readOnly)return;let answer:unknown=null;try{if(c.kind==='arc')answer=arcAnswer(c);else if(c.kind==='grid')answer=grid;else if(c.kind==='tool')answer=JSON.parse($<HTMLTextAreaElement>('#tool-json').value);else if(c.kind==='choice')answer=(new FormData($('#challenge-form') as HTMLFormElement)).get('answer');else if(c.kind==='number'||c.kind==='text')answer=$<HTMLInputElement>('#answer-input').value;void act({type:'submit_answer',params:{answer}});}catch{toast('请填写有效的 JSON 工具调用。');}};
 }
 function setup(){showPanel('setup',`${panelHeader('AGENT SETUP','选择你的冒险伙伴')}<p class="modal-intro">Agent 与真人使用相同的地图、动作和验证器。这里展示的是公开行动，不展示内部思维链。</p><form id="setup-form"><label class="field-label" for="model">操作者</label><select id="model"><option value="builtin">演示基线 · 规则行走与参考解回放 / $0</option><option value="configured" ${modelConfigured?'':'disabled'}>${modelConfigured?esc(modelId):'外部模型 · 服务端尚未配置'}</option></select><div class="setup-note">演示基线按规则在地图上行走，并在每一关回放预置的参考操作序列。它走的是和你完全相同的动作接口，用来展示这一关怎么做，不是模型，也不代表任何模型的能力。</div><div class="form-grid"><label>运行模式<select id="run-mode"><option value="adventure">Adventure · 可重试与提示</option><option value="challenge">Challenge · 仅 3 次提交</option></select></label><label>最大行动数<input id="max-actions" type="number" min="10" max="5000" value="${budgetFor(selectedWorld).max_actions}" required></label><label>时间预算（秒）<input id="max-seconds" type="number" min="30" max="7200" value="${budgetFor(selectedWorld).max_seconds}" required></label><label>费用上限（USD）<input id="max-cost" type="number" min="0.01" max="100" step="0.01" value="1.00" required></label><label>随机种子<input id="seed" type="number" min="0" max="4294967295" value="42" required></label><label>区域<select id="setup-world"><option value="guild">The Guild · 首章</option>${packs.map(p=>`<option value="${p.id}" ${selectedWorld===p.id?'selected':''}>${esc(p.zone)}</option>`).join('')}</select></label></div><div class="setup-note">允许工具：Adventure 模式下最多 3 次提示。模型密钥只从服务端环境变量读取。</div><button type="submit" class="button primary full">${icon('play')} 启动 Agent 远征</button></form>`);
@@ -237,16 +318,36 @@ function inventory(){const p=observation?.progress;showPanel('inventory',`${pane
 async function showResults(){if(!observation||isReplay)return;try{const r=await api(`/sessions/${observation.run_id}/results`);$('#metric-cost').textContent=`$${r.metrics.cost_usd.toFixed(3)}`;const win=r.status==='FINISHED';showPanel('results',`${panelHeader('EXPEDITION COMPLETE',win?'传送门，再次点亮。':'每一步探索，都有价值。')}<div class="result-emblem ${win?'':'muted'}">${icon(win?'gem':'flag')}</div><p class="result-message">${win?(observation.world_view.id==='guild'?'传送门恢复了能量，远征队的回声却没有回来。艾琳正在等待你，一起查明失联航路的去向。':observation.world_view.id==='arc12'?'三段拓印已经复原。把它们交给艾琳，找出失联信标的位置；门后的规则，需要你亲自探索。':'你完成了这次远征。新的世界正在传送门另一端等待。'):r.status==='FAILED'?'本次运行已达到预算限制。调整策略，开启下一场远征。':'本次运行已结束，完整行动记录已保存。'}</p><div class="challenge-meta"><span class="native-badge">${esc(r.evaluation_label)}</span><span>${r.provenance.assisted?'有人工接管或提示辅助':'无额外辅助'}</span></div><div class="result-grid"><div><span>获得经验</span><strong>${r.game_score.xp} <small>XP</small></strong></div><div><span>行动数</span><strong>${r.metrics.game_actions}</strong></div><div><span>耗时</span><strong>${formatTime(r.metrics.latency_ms)}</strong></div><div><span>模型费用</span><strong>$${r.metrics.cost_usd.toFixed(4)}</strong></div></div><p class="result-provenance">验证器 ${esc(r.provenance.evaluator_version)} · ${esc(r.provenance.model)}<br>${r.evaluation_label==='UNVERIFIED'?'源任务的本地协议结果，未认证为官方兼容成绩。':'原创冒险结果，不计入官方 Benchmark 排名。'}</p><div class="welcome-actions">${win&&['guild','arc12'].includes(observation.world_view.id)&&!observation.task?'<button class="button primary" data-open-journey>回公会推进主线</button>':''}<button class="button" id="results-worlds">${icon('map')} 继续探索</button><button class="button" id="results-replay">${icon('history')} 回看远征</button><button class="icon-button" id="result-export" title="导出结果 JSON">${icon('download')}</button></div>`);$('#results-worlds').onclick=home;$('#results-replay').onclick=()=>void loadReplay(observation!.run_id);$('#result-export').onclick=()=>download(r,`${r.run_id}-result.json`);}catch(e){toast((e as Error).message);}}
 async function library(){try{const runs=await api('/runs');showPanel('library',`${panelHeader('RUN LIBRARY','每一场远征，都有迹可循')}<label class="sr-only" for="run-search">搜索运行记录</label><input id="run-search" placeholder="搜索区域、操作者或运行 ID"><div id="run-list" class="run-list"></div>`,true);
  const draw=()=>{const q=$<HTMLInputElement>('#run-search').value.toLowerCase();$('#run-list').innerHTML=runs.filter((r:any)=>`${r.world} ${r.actor} ${r.run_id}`.toLowerCase().includes(q)).map((r:any)=>`<article class="run-row"><span class="run-icon">${icon(r.actor==='agent'?'robot':'user')}</span><div><strong>${esc(r.world==='guild'?'The Guild':packs.find(p=>p.id===r.world)?.zone??r.world)}</strong><small>${new Date(r.started_at).toLocaleString('zh-CN')} · ${r.actions} 步 · ${esc(r.status)}</small><small>${esc(r.run_id.slice(0,20))}…</small></div><span class="native-badge">${esc(r.evaluation_label)}</span><button class="button compact" data-replay="${r.run_id}" ${credentials[r.run_id]?'':'disabled'}>${icon('history')} 回放</button><button class="icon-button" data-export="${r.run_id}" title="导出回放" ${credentials[r.run_id]?'':'disabled'}>${icon('download')}</button></article>`).join('')||'<div class="empty-state">还没有匹配的运行记录。</div>';dialog.querySelectorAll<HTMLButtonElement>('[data-replay]').forEach(b=>b.onclick=()=>void loadReplay(b.dataset.replay!));dialog.querySelectorAll<HTMLButtonElement>('[data-export]').forEach(b=>b.onclick=async()=>{try{const r=await api(`/sessions/${b.dataset.export}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[b.dataset.export!]}`});download(r,`${b.dataset.export}-replay.json`);}catch(e){toast((e as Error).message);}});};draw();$('#run-search').oninput=draw;}catch(e){toast((e as Error).message);}}
-async function loadReplay(id:string){await walking.flush();try{auto=false;generation++;walkGeneration++;const data=await api(`/sessions/${id}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[id]}`});replayFrames=data.frames;if(!replayFrames.length){toast('该运行还没有可回放事件。');return;}if(observation&&!isReplay&&['RUNNING'].includes(observation.status))await control('pause');isReplay=true;currentToken=credentials[id];resetArcDrafts();gridId='';replayIndex=0;frames=[];seenSeq.clear();elapsedFinal=0;farm.hide();closePanel();replayFrame();toast('回放已加载，通过继续 / 单步按钮控制播放。');}catch(e){toast((e as Error).message);}}
+async function loadReplay(id:string){
+ const ticket=++navigation,token=credentials[id];
+ await walking.flush();if(ticket!==navigation)return;
+ try{
+  auto=false;generation++;walkGeneration++;
+  const data=await api(`/sessions/${id}/replay`,'GET',undefined,{Authorization:`Bearer ${token}`});
+  if(ticket!==navigation)return;
+  if(!data.frames.length){toast('该运行还没有可回放事件。');return;}
+  if(observation&&!isReplay&&observation.status==='RUNNING')await control('pause');
+  if(ticket!==navigation)return;
+  replayFrames=data.frames;isReplay=true;currentToken=token;resetArcDrafts();gridId='';replayIndex=0;frames=[];seenSeq.clear();elapsedFinal=0;farm.hide();closePanel();replayFrame();toast('回放已加载，通过继续 / 单步按钮控制播放。');
+ }catch(e){if(ticket===navigation)toast((e as Error).message);}
+}
 async function restoreLast(requestedId?:string){
+ const ticket=++navigation,id=requestedId??localStorage.getItem('geb.lastRun');
+ const token=id?credentials[id]:undefined;
+ if(!id||!token){toast('此浏览器没有可恢复的会话凭据。');return;}
  await farmPause;await walking.flush();
- const id=requestedId??localStorage.getItem('geb.lastRun');if(!id||!credentials[id]){toast('此浏览器没有可恢复的会话凭据。');return;}
+ if(ticket!==navigation)return;
  auto=false;generation++;walkGeneration++;
- try{currentToken=credentials[id];const [o,r,replay]=await Promise.all([api(`/sessions/${id}/observation`),api(`/sessions/${id}/results`),api(`/sessions/${id}/replay`)]);
-  isReplay=false;liveSessionId=id;localStorage.setItem('geb.lastRun',id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
+ try{
+  const headers={Authorization:`Bearer ${token}`};
+  const [o,r,replay]=await Promise.all([api(`/sessions/${id}/observation`,'GET',undefined,headers),api(`/sessions/${id}/results`,'GET',undefined,headers),api(`/sessions/${id}/replay`,'GET',undefined,headers)]);
+  if(ticket!==navigation)return;
+  // Commit the credential and its observation together only after all recovery
+  // reads succeed; failed or superseded requests leave the active session alone.
+  currentToken=token;isReplay=false;liveSessionId=id;selectedWorld=o.world_view.id;localStorage.setItem('geb.lastRun',id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
   $('#agent-name').dataset.model=['builtin-rule-agent-v1','demonstration-baseline-v2'].includes(r.provenance.model)?'演示基线':r.provenance.model;
-  farm.hide();closePanel();accept(o,[]);if(o.actor==='human'&&o.status==='PAUSED')await control('resume');toast(o.status==='RUNNING'?'已恢复上次远征。Agent 需点击继续才会执行。':'已载入上次运行。');
- }catch(e){toast((e as Error).message);}
+  farm.hide();closePanel();accept(o,[]);if(o.actor==='human'&&o.status==='PAUSED')await control('resume');if(ticket===navigation)toast(o.actor==='human'&&['RUNNING','PAUSED'].includes(o.status)?'已回到这份委托，之前的进度都在。':o.status==='RUNNING'?'已恢复上次远征。Agent 需点击继续才会执行。':'已载入上次运行。');
+ }catch(e){if(ticket===navigation)toast((e as Error).message);}
 }
 function replayFrame(){const f=replayFrames[replayIndex];if(!f)return;
  const challenge=f.observation.challenge;
@@ -270,4 +371,12 @@ setInterval(()=>{$('#metric-time').textContent=formatTime(elapsedFinal??(started
 // Refresh expiry/status and cost without replacing fields while the player is editing.
 setInterval(async()=>{if(arcade.isOpen||corridor.isOpen||!observation||isReplay||busy||!currentToken)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation?.run_id!==id)return;$('#metric-cost').textContent=`$${r.metrics.cost_usd.toFixed(3)}`;if(r.evidence.last_seq>observation.seq){const o=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id)accept(o,[]);}}catch{}},4000);
 render();home();
-void(async()=>{try{const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);ready=true;arcReady=health.arc3_ready;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;$('#connection').textContent='本地核心已连接';$('#connection').classList.add('online');farm.setPacks(packs,true);}catch{farm.setPacks([],false);$('#connection').textContent='核心未连接';$('#connection').classList.add('offline');const status=document.querySelector('#welcome-status');if(status)status.textContent='未连接后端 · 请运行 cargo run -p geb-server';}})();
+void(async()=>{
+ try{
+  const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);
+  ready=true;arcReady=health.arc3_ready;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;
+  farmProgress.setPacks(packs);farm.setPacks(packs,true);
+  farmRecovery=farmProgress.hydrate(credentials,(id,token)=>api(`/sessions/${id}/observation`,'GET',undefined,{Authorization:`Bearer ${token}`}));
+  $('#connection').textContent='本地核心已连接';$('#connection').classList.add('online');
+ }catch{farm.setPacks([],false);$('#connection').textContent='核心未连接';$('#connection').classList.add('offline');const status=document.querySelector('#welcome-status');if(status)status.textContent='未连接后端 · 请运行 cargo run -p geb-server';}
+})();

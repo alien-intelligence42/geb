@@ -243,7 +243,13 @@ function buildings(ctx: CanvasRenderingContext2D) {
   let p = byId('gsm8k'); cottage(ctx,p,'#b94f38','#f28a4a');
   crate(ctx, p.x - 14, p.y + p.height - 12, true); crate(ctx, p.x + p.width + 3, p.y + p.height - 12, true);
   rect(ctx, '#684d31', p.x + 36, p.y + 40, 24, 12); rect(ctx, '#d2aa5d', p.x + 38, p.y + 42, 20, 8);
-  crop(ctx, p.x + 42, p.y + 41, 0);
+  // Produce awnings and a brass balance identify the trading cottage at a glance.
+  for(const offset of [11,p.width-34])for(let stripe=0;stripe<4;stripe++){
+    rect(ctx,stripe%2?'#f5d696':'#c77f47',p.x+offset+stripe*6,p.y+43,6,7);
+    rect(ctx,stripe%2?'#d8b876':'#a96539',p.x+offset+stripe*6,p.y+50,6,3);
+  }
+  rect(ctx,'#6b5136',p.x+39,p.y+44,18,2);rect(ctx,'#8e662f',p.x+47,p.y+42,2,10);
+  for(const offset of [41,54]){rect(ctx,'#80603c',p.x+offset,p.y+45,1,5);rect(ctx,'#f5d99b',p.x+offset-2,p.y+49,6,2);}
 
   p = byId('math');
   oval(ctx,'#244d3738',p.x+46,p.y+90,39,8);
@@ -281,12 +287,21 @@ function buildings(ctx: CanvasRenderingContext2D) {
   for(let n=0;n<4;n++)rect(ctx,'#9c6d35',p.x+36,p.y+71+n*6,32,2);
   for(const [dx,dy]of [[5,77],[92,79],[12,35]]){oval(ctx,'#286d39',p.x+dx,p.y+dy,7,4);rect(ctx,'#7eb734',p.x+dx-2,p.y+dy-3,4,2);}
 
-  p = byId('swebench'); cottage(ctx,p,'#267f78','#64b4a0','#e5c38b');
+  p = byId('swebench'); cottage(ctx,p,'#267f78','#64b4a0','#a9b6a4');
+  // Folded metal roof panels and a gear badge distinguish the repair shed from timber homes.
+  for(let panel=0;panel<7;panel++){
+    const px=p.x+8+panel*13,top=p.y+20-Math.min(panel,6-panel)*3;
+    rect(ctx,'#367f80',px,top,11,p.y+40-top);rect(ctx,'#96c3ac',px,top,2,p.y+40-top);
+    rect(ctx,'#245c66',px+11,top+1,1,p.y+40-top);
+  }
+  for(const side of [11,p.width-11])for(let row=0;row<4;row++)rect(ctx,'#57766e',p.x+side,p.y+47+row*9,2,2);
   rect(ctx, '#6c6a5a', p.x + 77, p.y - 1, 13, 29); rect(ctx, '#a9a489', p.x + 76, p.y - 3, 15, 5);
   crate(ctx, p.x + 109, p.y + 72); crate(ctx, p.x + 111, p.y + 58);
   rect(ctx, '#644b34', p.x - 16, p.y + 70, 24, 5); rect(ctx, '#ac8557', p.x - 16, p.y + 67, 26, 5);
   rect(ctx, '#625b4b', p.x - 5, p.y + 57, 5, 11); rect(ctx, '#b0b4a4', p.x - 11, p.y + 55, 16, 5);
   rect(ctx, '#ceaf78', p.x + 44, p.y + 45, 17, 7); rect(ctx, '#746c5b', p.x + 49, p.y + 43, 5, 12);
+  for(let tooth=0;tooth<8;tooth++){const angle=tooth*Math.PI/4;rect(ctx,'#5c5b48',p.x+52+Math.cos(angle)*9-2,p.y+49+Math.sin(angle)*9-2,4,4);}
+  oval(ctx,'#d6b66a',p.x+52,p.y+49,8,8);oval(ctx,'#8d743f',p.x+52,p.y+49,5,5);rect(ctx,'#ecdb9c',p.x+50,p.y+47,4,4);
 
   p = byId('livecodebench');
   rect(ctx,'#597d4966',p.x+12,p.y+92,76,12);
@@ -334,6 +349,12 @@ function buildings(ctx: CanvasRenderingContext2D) {
   for(const dx of [8,24,40,72,88,104]){rect(ctx,'#557a67',p.x+dx,p.y+31,1,51);rect(ctx,'#f3e2a6',p.x+dx+2,p.y+31,1,51);}
 
   p=byId('gaia'); cottage(ctx,p,'#3b7651','#7ba552','#efdba2');
+  // An open bookcase fills the left bay, while the right bay keeps its reading light.
+  rect(ctx,'#4d5840',p.x+12,p.y+60,22,28);rect(ctx,'#80633e',p.x+14,p.y+61,18,25);
+  for(let shelf=0;shelf<2;shelf++){
+    for(let book=0;book<5;book++){const bx=p.x+15+book*3,by=p.y+72+shelf*12,h=7+book%3;rect(ctx,['#b76b4c','#829d79','#d4b468','#7e91a3','#b98e82'][book],bx,by-h,2,h);rect(ctx,'#efcf89',bx,by-h+2,2,1);}
+    rect(ctx,'#d5ae71',p.x+14,p.y+73+shelf*12,18,2);
+  }
   rect(ctx,'#6b5c40',p.x+42,p.y+43,28,13);rect(ctx,'#ead29b',p.x+46,p.y+45,9,8);rect(ctx,'#e0bf86',p.x+57,p.y+45,9,8);rect(ctx,'#745b3f',p.x+55,p.y+44,2,11);
   for(let i=0;i<3;i++){rect(ctx,'#596f45',p.x+5,p.y+47+i*10,9,8);rect(ctx,'#81a656',p.x+8,p.y+43+i*10,8,9);}
   rect(ctx,'#93734e',p.x-18,p.y+78,23,5);rect(ctx,'#c9a16a',p.x-19,p.y+75,25,5);rect(ctx,'#795b3e',p.x-15,p.y+81,4,9);rect(ctx,'#795b3e',p.x+1,p.y+81,4,9);
@@ -464,8 +485,8 @@ export function drawFarm(ctx:CanvasRenderingContext2D,time:number){
 
 let foregroundMask:HTMLCanvasElement|null=null;
 
-/** Restore the exact cached pixels only within silhouettes in front of the farmer. */
-export function drawFarmForeground(ctx:CanvasRenderingContext2D,player:{x:number;y:number}){
+/** Restore the scene only within silhouettes in front of the farmer. */
+export function drawFarmForeground(ctx:CanvasRenderingContext2D,player:{x:number;y:number},paintOverlay?:(ctx:CanvasRenderingContext2D)=>void){
   const left=Math.round(player.x)-12,right=left+24,top=Math.round(player.y)-44,bottom=top+46;
   const objects=depthItems.filter(item=>item.y>player.y&&item.x<right&&item.x+item.width>left&&item.y>top&&item.y-item.height<bottom);
   if(!objects.length||!cached)return;
@@ -476,6 +497,10 @@ export function drawFarmForeground(ctx:CanvasRenderingContext2D,player:{x:number
   objects.forEach(item=>item.paint(mask));
   // Overlapping tree crowns retain the static composition: repainting the trees
   // themselves in a different order would reveal seams around the moving farmer.
-  mask.globalCompositeOperation='source-in';mask.drawImage(cached,0,0);mask.restore();
+  mask.globalCompositeOperation='source-in';mask.drawImage(cached,0,0);
+  // Construction decorations must match the scene drawn before the farmer.
+  // Source-atop keeps the original silhouette alpha, including its empty gaps.
+  if(paintOverlay){mask.globalCompositeOperation='source-atop';paintOverlay(mask);}
+  mask.restore();
   ctx.drawImage(foregroundMask,left,top);
 }

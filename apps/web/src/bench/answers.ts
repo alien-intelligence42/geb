@@ -1,7 +1,8 @@
 // Surfaces for the three benchmarks answered with one final artefact:
 // GSM8K (a number), MATH (a LaTeX expression), ARC-AGI-1/2 (output grids).
-import { arcAnswer, arcMarkup, mountArc } from '../arc';
-import { $in, clearDraft, draft, esc, latex, setDraft, type Bench } from './shared';
+import { arcAnswer, arcDraft, arcMarkup, mountArc, restoreArcDraft } from '../arc';
+import type { Challenge } from '../types';
+import { $in, clearDraft, draft, esc, latex, setDraft, type Bench, type BenchCtx } from './shared';
 
 function answerField(label: string, placeholder: string, readOnly: boolean, attributes = ''): string {
   return `<label class="field-label" for="answer-input">${label}</label><div class="answer-wrap"><input id="answer-input" name="answer" data-draft="answer" data-keep="answer" autocomplete="off" placeholder="${placeholder}" ${attributes} ${readOnly ? 'disabled' : ''}></div>`;
@@ -52,13 +53,21 @@ export const math: Bench = {
   answer: typed,
   submitLabel: () => '提交答案',
 };
+// Live boards have a run-specific memory key; replay keeps the original key
+// populated by restoreArcSubmission, so it can never display a live draft.
+const arcBoard=(c:Challenge,ctx:BenchCtx):Challenge=>ctx.readOnly?c:{...c,id:`bench:${ctx.observation.run_id}:${c.id}`};
 export const arc: Bench = {
   body(c, ctx) {
+    const board=arcBoard(c,ctx);
+    if(!ctx.readOnly){let saved:unknown=null;try{saved=JSON.parse(draft(c,'arc-board','null'));}catch{/* Discard a malformed local draft. */}restoreArcDraft(board,saved);}
     const tests: { attempts: number; solved: boolean }[] = c.state.tests ?? [];
     const limit = c.state.max_attempts ?? 2;
-    return `<div class="surface arc-surface">${tests.length ? `<div class="arc-attempts">${tests.map((t, i) => `<span class="${t.solved ? 'solved' : t.attempts >= limit ? 'spent' : ''}">测试 ${i + 1} · ${t.solved ? '已吻合' : `尝试 ${t.attempts} / ${limit}`}</span>`).join('')}</div>` : ''}${arcMarkup(c, ctx.readOnly)}</div>`;
+    return `<div class="surface arc-surface">${tests.length ? `<div class="arc-attempts">${tests.map((t, i) => `<span class="${t.solved ? 'solved' : t.attempts >= limit ? 'spent' : ''}">测试 ${i + 1} · ${t.solved ? '已吻合' : `尝试 ${t.attempts} / ${limit}`}</span>`).join('')}</div>` : ''}${arcMarkup(board, ctx.readOnly)}</div>`;
   },
-  mount(root, c, ctx) { mountArc(c, root, ctx.redraw, ctx.toast); },
-  answer: (_root, c) => arcAnswer(c),
+  mount(root, c, ctx) {
+    const board=arcBoard(c,ctx);root.dataset.arcBoardId=board.id;
+    mountArc(board,root,ctx.redraw,ctx.toast,ctx.readOnly?undefined:()=>setDraft(c,'arc-board',JSON.stringify(arcDraft(board))));
+  },
+  answer: (root, c) => arcAnswer({...c,id:root.dataset.arcBoardId??c.id}),
   submitLabel: c => `提交 ${c.data.inputs.length} 个输出`,
 };
