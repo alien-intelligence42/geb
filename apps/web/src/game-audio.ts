@@ -3,39 +3,63 @@ type Scene = 'farm' | 'room' | 'task';
 type Voice = 'melody' | 'pluck' | 'bass';
 interface Note { beat:number; pitch:number; duration:number; voice:Voice; level:number }
 interface Preferences { enabled:boolean; volume:number; effects:boolean }
-const STORAGE='geb.audio.v1', BEAT=60/86, LOOP_BEATS=32*4;
+const STORAGE='geb.audio.v1', BEAT=60/92, LOOP_BEATS=48*4;
+// C major, with open sixths and gently moving bass. One harmony spans two bars.
 const HARMONY=[
- [48,60,64,67],[45,57,60,64],[41,57,60,65],[43,55,59,62],
- [40,55,59,64],[45,57,60,64],[38,57,62,65],[43,55,59,62],
- [48,60,64,67],[40,55,59,64],[41,57,60,65],[43,55,59,62],
- [45,57,60,64],[41,57,60,65],[43,55,59,62],[48,60,64,67],
+ [48,60,64,67],[53,60,65,69],[52,60,64,67],[55,62,67,69],
+ [45,60,64,69],[53,60,65,69],[55,62,67,69],[48,60,64,67],
 ];
-// Each phrase is [beat, MIDI pitch, length in beats]. Rests leave room to explore.
-const MELODY:number[][][]=[
- [[0,76,.8],[1,79,.45],[1.5,81,.4],[2,79,.8],[3,74,.7]],
- [[0,76,1.3],[1.5,72,.4],[2.5,74,.4],[3,76,.8]],
- [[.5,77,.8],[1.5,76,.4],[2,72,.8],[3,69,.7]],
- [[0,71,.8],[1,74,.8],[2.5,72,.4],[3,71,.8]],
- [[0,71,.8],[1,76,.8],[2,79,1.5]],
- [[.5,81,.8],[1.5,79,.4],[2,76,.8],[3,72,.8]],
- [[0,74,.8],[1,77,.45],[1.5,76,.4],[2,74,1.5]],
- [[0,71,.8],[1,69,.6],[2,67,1.5]],
- [[0,72,1.3],[1.5,76,.4],[2,79,.8],[3,76,.8]],
- [[.5,74,.8],[1.5,71,.4],[2,67,1.4]],
- [[0,69,.8],[1,72,.8],[2,77,.45],[2.5,76,.4],[3,72,.8]],
- [[0,74,1.2],[1.5,79,.4],[2,77,.8],[3,74,.8]],
- [[.5,76,.8],[1.5,72,.4],[2,69,1.4]],
- [[0,72,.8],[1,69,.8],[2,65,1.5]],
- [[0,67,.8],[1,71,.8],[2,74,.8],[3,71,.6]],
- [[0,72,2.5]],
+// Original two-bar questions and answers: pentatonic, mostly G4–E5.
+// The rests are part of the tune, including a breath after every fourth bar.
+const THEME:number[][][]=[
+ [[.35,67,.65],[1.55,72,.85],[3,76,.6]],
+ [[.2,74,.85],[1.65,72,1.25]],
+ [[.4,69,.8],[1.8,72,.65],[3.15,74,.55]],
+ [[.15,72,1.5]],
+ [[.35,67,.65],[1.6,72,.8],[3.05,76,.65]],
+ [[.25,74,.8],[1.65,72,1.2]],
+ [[.4,69,.7],[1.7,74,.85]],
+ [[.15,67,1.5]],
+ [[.35,69,.8],[1.8,72,.7],[3.1,76,.6]],
+ [[.2,72,1.1],[2,69,.9]],
+ [[.4,69,.65],[1.65,72,.8],[3.05,74,.6]],
+ [[.15,72,1.5]],
+ [[.35,74,.8],[1.8,69,.75],[3.15,67,.55]],
+ [[.3,69,.75],[1.7,74,1.1]],
+ [[.35,76,.75],[1.7,74,.65],[2.9,72,.7]],
+ [[.2,72,1.6]],
+];
+const RESPONSE:number[][][]=[
+ [[.45,64,.8],[1.9,67,1.1]],
+ [[.3,72,.8],[1.85,67,1.1]],
+ [[.4,69,.75],[1.9,72,.95]],
+ [[.2,69,1.5]],
+ [[.45,64,.7],[1.75,67,.7],[3.1,72,.65]],
+ [[.3,67,1.4]],
+ [[.4,69,.8],[1.9,74,.95]],
+ [[.2,67,1.4]],
+ [[.4,64,.8],[1.9,69,.9]],
+ [[.3,72,.8],[1.8,69,1.1]],
+ [[.45,69,.8],[1.9,72,1]],
+ [[.2,69,1.4]],
+ [[.4,67,.8],[1.9,69,.75],[3.1,74,.55]],
+ [[.3,69,1.4]],
+ [[.4,67,.85],[1.9,64,.85]],
+ [[.2,60,1.7]],
 ];
 function compose():Note[]{
  const notes:Note[]=[];
- for(let bar=0;bar<32;bar++){
-  const phrase=(bar+(bar>=16?8:0))%16,chord=HARMONY[phrase],base=bar*4;
-  for(const [beat,pitch,duration] of MELODY[phrase])notes.push({beat:base+beat,pitch:pitch-(bar>=16&&bar<24?12:0),duration,voice:'melody',level:bar>=16?.16:.19});
-  for(const [beat,pitch] of [[0,chord[0]],[2,chord[0]+7]])notes.push({beat:base+beat,pitch,duration:1.5,voice:'bass',level:.105});
-  for(let step=0;step<4;step++)notes.push({beat:base+step+.5,pitch:chord[1+[0,1,2,1][step]],duration:.9,voice:'pluck',level:.075});
+ for(let bar=0;bar<48;bar++){
+  const phrase=bar%16,section=Math.floor(bar/16),chord=HARMONY[Math.floor(phrase/2)],base=bar*4;
+  const tune=section===1||(section===2&&phrase>=8)?RESPONSE:THEME;
+  const breath=phrase%4===3;
+  for(const [index,[beat,pitch,duration]] of tune[phrase].entries()){
+   notes.push({beat:base+beat,pitch,duration,voice:'melody',level:(section===1?.105:.125)*(index===0?1:.88)});
+  }
+  // A soft root every two bars; no steady root/fifth marching bass.
+  if(bar%2===0)notes.push({beat:base+.04,pitch:chord[0],duration:2.2,voice:'bass',level:.036});
+  notes.push({beat:base+.1,pitch:chord[1+(bar%2)],duration:1.05,voice:'pluck',level:.038});
+  if(!breath)notes.push({beat:base+2.65,pitch:chord[3],duration:.85,voice:'pluck',level:.031});
  }
  return notes.sort((a,b)=>a.beat-b.beat);
 }
@@ -48,6 +72,7 @@ export class GameAudio extends EventTarget {
  private cues:GainNode|null=null;
  private tone:BiquadFilterNode|null=null;
  private input:GainNode|null=null;
+ private warmWave:PeriodicWave|null=null;
  private voices=new Set<OscillatorNode>();
  private timer:number|undefined;
  private cursor=0;
@@ -93,20 +118,32 @@ export class GameAudio extends EventTarget {
  private createContext(){
   const ctx=this.context=new AudioContext();
   this.input=ctx.createGain();this.tone=ctx.createBiquadFilter();this.tone.type='lowpass';this.tone.Q.value=.4;
+  this.warmWave=ctx.createPeriodicWave(new Float32Array(5),new Float32Array([0,1,.12,.025,.006]),{disableNormalization:true});
   this.music=ctx.createGain();this.music.gain.value=0;
   this.input.connect(this.tone);this.tone.connect(this.music);this.music.connect(ctx.destination);
-  const delay=ctx.createDelay(1),wet=ctx.createGain(),feedback=ctx.createGain();
-  delay.delayTime.value=BEAT*.75;wet.gain.value=.12;feedback.gain.value=.16;
-  this.tone.connect(delay);delay.connect(wet);wet.connect(this.music);delay.connect(feedback);feedback.connect(delay);
+  // A small, diffuse room instead of audible rhythmic echoes.
+  const room=ctx.createConvolver(),wet=ctx.createGain(),impulse=ctx.createBuffer(2,Math.ceil(ctx.sampleRate*.7),ctx.sampleRate);
+  let seed=73;
+  for(let channel=0;channel<2;channel++){
+   const samples=impulse.getChannelData(channel);let smooth=0;
+   for(let i=0;i<samples.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    smooth=smooth*.7+(seed/0x100000000*2-1)*.3;
+    const t=i/ctx.sampleRate;
+    samples[i]=smooth*Math.min(1,t/.025)*Math.exp(-8*t);
+   }
+  }
+  room.buffer=impulse;wet.gain.value=.085;
+  this.tone.connect(room);room.connect(wet);wet.connect(this.music);
   this.cues=ctx.createGain();this.cues.gain.value=.2;this.cues.connect(ctx.destination);
   ctx.onstatechange=()=>{if(ctx.state==='running'&&!document.hidden&&this.preferences.enabled&&this.preferences.volume>0)this.startMusic();else this.stopTimer();this.changed();};
  }
  private mix(){
   const ctx=this.context;if(!ctx||!this.music||!this.tone||!this.cues)return;
-  const level=this.preferences.enabled?this.preferences.volume*.65*({farm:1,room:.8,task:.5}[this.scene]):0;
+  const level=this.preferences.enabled?this.preferences.volume*.55*({farm:1,room:.8,task:.5}[this.scene]):0;
   this.music.gain.cancelScheduledValues(ctx.currentTime);
   this.music.gain.setTargetAtTime(level,ctx.currentTime,.045);
-  this.tone.frequency.setTargetAtTime({farm:4200,room:3200,task:2300}[this.scene],ctx.currentTime,.15);
+  this.tone.frequency.setTargetAtTime({farm:2400,room:2100,task:1800}[this.scene],ctx.currentTime,.15);
   this.cues.gain.setTargetAtTime(this.preferences.effects?.2:0,ctx.currentTime,.02);
  }
  private sync(){
@@ -139,15 +176,15 @@ export class GameAudio extends EventTarget {
  }
  private note(note:Note,time:number){
   const ctx=this.context!,oscillator=ctx.createOscillator(),envelope=ctx.createGain();
-  const length=note.duration*BEAT,attack=note.voice==='bass'?.035:.012;
-  oscillator.type=note.voice==='melody'?'triangle':'sine';
+  const length=note.duration*BEAT,attack=note.voice==='bass'?.085:note.voice==='melody'?.038:.028,release=note.voice==='melody'?.32:.25;
+  if(note.voice==='bass')oscillator.type='sine';else oscillator.setPeriodicWave(this.warmWave!);
   oscillator.frequency.value=440*2**((note.pitch-69)/12);
   envelope.gain.setValueAtTime(0,time);envelope.gain.linearRampToValueAtTime(note.level,time+attack);
-  envelope.gain.exponentialRampToValueAtTime(note.level*(note.voice==='pluck'?.08:.35),time+Math.max(attack+.01,length*.8));
-  envelope.gain.linearRampToValueAtTime(0,time+length+.12);
+  envelope.gain.exponentialRampToValueAtTime(note.level*(note.voice==='bass'?.12:.035),time+Math.max(attack+.01,length));
+  envelope.gain.linearRampToValueAtTime(0,time+length+release);
   oscillator.connect(envelope);envelope.connect(this.input!);this.voices.add(oscillator);
   oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();this.voices.delete(oscillator);};
-  oscillator.start(time);oscillator.stop(time+length+.14);
+  oscillator.start(time);oscillator.stop(time+length+release+.02);
  }
  cue(success=true){
   const ctx=this.context;if(!ctx||ctx.state!=='running'||!this.preferences.effects||document.hidden)return;
