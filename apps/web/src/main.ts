@@ -5,6 +5,8 @@ import { CorridorView } from './corridor';
 import { arcMarkup, mountArc, arcAnswer, resetArcDrafts, restoreArcSubmission } from './arc';
 import { WorldRenderer } from './pixel-world';
 import { FarmView } from './farm';
+import { GameAudio } from './game-audio';
+import { mountAudioControls } from './audio-controls';
 import { FARM_LOCATIONS } from './farm-art';
 import { FARM_QUESTS } from './farm-quests';
 import { residentPortrait } from './resident-sprite';
@@ -21,6 +23,7 @@ import './game-screen.css';
 import './browser-mode.css';
 
 const BROWSER_LOCAL=__GEB_BROWSER__;
+const gameAudio=new GameAudio();
 const browserApi=BROWSER_LOCAL?import('./browser-api'):null;
 if(BROWSER_LOCAL)document.documentElement.classList.add('browser-local');
 
@@ -65,9 +68,9 @@ hud.append($('.activity-panel'));$('.agent-panel').append($('#end-run'));
 document.querySelectorAll<HTMLButtonElement>('[data-hud-tab]').forEach(button=>button.onclick=()=>{hud.dataset.hudView=button.dataset.hudTab!;hud.querySelectorAll('[data-hud-tab]').forEach(tab=>tab.setAttribute('aria-selected',String(tab===button)));});
 
 let observation:Observation|null=null, packs:Pack[]=[], ready=false, arcReady=false, modelConfigured=false, modelId='', busy=false, auto=false, generation=0, walkGeneration=0;
-let liveSessionId=localStorage.getItem('geb.lastRun')??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null, sound=false;
+let liveSessionId=localStorage.getItem('geb.lastRun')??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null;
 let frames:Frame[]=[], seenSeq=new Set<number>(), replayFrames:Frame[]=[], replayIndex=0, isReplay=false;
-let grid:number[][]=[], gridId='', panelType='', resultsShown=false, audioContext:AudioContext|null=null;
+let grid:number[][]=[], gridId='', panelType='', resultsShown=false;
 let farmPause:Promise<void>=Promise.resolve();
 let activeAction:Promise<void>=Promise.resolve();
 let farmRecovery:Promise<void>=Promise.resolve();
@@ -98,7 +101,7 @@ async function openArcade(context:JourneyContext|null=null){if(BROWSER_LOCAL){to
 document.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-open-arc]'))void openArcade();if(!BROWSER_LOCAL&&(e.target as HTMLElement).closest('[data-open-journey]'))void journey.open();if((e.target as HTMLElement).closest('[data-open-corridor]'))void openCorridor();});
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 function toast(message:string){$('#toast').textContent=message;$('#toast').classList.add('visible');window.clearTimeout((toast as any).timer);(toast as any).timer=window.setTimeout(()=>$('#toast').classList.remove('visible'),4500);}
-function beep(success=true){if(!sound)return;audioContext??=new AudioContext();void audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(success?523:220,audioContext.currentTime);o.frequency.setValueAtTime(success?784:180,audioContext.currentTime+.10);g.gain.setValueAtTime(.045,audioContext.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.32);o.connect(g);g.connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.33);}
+function beep(success=true){gameAudio.cue(success);}
 async function api(path:string,method='GET',body?:unknown,extra:Record<string,string>={}){
  if(BROWSER_LOCAL)return (await browserApi!).browserRequest(path,method,body,{...(currentToken?{Authorization:`Bearer ${currentToken}`} :{}),...extra});
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
@@ -117,6 +120,7 @@ dialog.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-
 dialog.addEventListener('cancel',e=>{if(panelType==='challenge'){e.preventDefault();void leaveTask();}else panelType='';});
 function home(){
  navigation++;taskExit=null;auto=false;generation++;walkGeneration++;walking.cancel();closePanel();farm.show();
+ gameAudio.setScene('farm');
  farmPause=(async()=>{await walking.flush();await activeAction;if(observation?.status==='RUNNING'&&!isReplay)await control('pause');})();
 }
 
@@ -154,6 +158,7 @@ function accept(o:Observation,events:Frame['events'],action:Action|null=null){
  if(!farm.isOpen&&!isReplay&&o.actor==='human'&&guidedRun!==o.run_id&&events.some(e=>e.kind==='quest.started')){const commission=o.mode==='adventure'&&!o.task?FARM_QUESTS[o.world_view.id]:undefined;showPanel('dialogue',`${panelHeader(commission?'田野之间 · 村民委托':'THE GUILD · QUEST',commission?`${commission.role} · ${commission.resident}`:'公会导师 · 艾琳')}${commission?`<img class="resident-dialogue-portrait" src="${residentPortrait(o.world_view.id)}" alt="${esc(commission.resident)}">`:''}<p class="challenge-prompt">${esc(o.message)}</p><button id="accept-quest" class="button primary full">接受委托</button>`);$('#accept-quest').onclick=()=>{closePanel();$('#world').focus();};}
 }
 function render(){
+ gameAudio.setScene(farm.isOpen?'farm':observation?.challenge?'task':'room');
  const farmQuest=observation?.mode==='adventure'&&!observation.task?FARM_QUESTS[observation.world_view.id]:undefined;
  const farmLocation=farmQuest?FARM_LOCATIONS.find(l=>l.id===observation!.world_view.id):undefined;
  document.body.dataset.region=observation?.world_view.id??'guild';
@@ -447,7 +452,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>{const [d
 $('#pause').onclick=()=>{if(isReplay){if(auto){auto=false;generation++;render();}else void playReplay();return;}if(observation?.status==='PAUSED')void control('resume');else if(auto||observation?.actor==='human')void control('pause');else void runAgent();};
 $('#step').onclick=()=>{auto=false;generation++;if(isReplay){replayIndex=Math.min(replayIndex+1,replayFrames.length-1);replayFrame();}else if(observation?.status==='PAUSED'){void api(`/sessions/${observation.run_id}/resume`,'POST',{}).then(r=>{accept(r.observation,r.events);return agentStep();}).catch(e=>toast(e.message));}else void agentStep();};
 $('#takeover').onclick=()=>{auto=false;generation++;void control('takeover');};$('#end-run').onclick=()=>void control('cancel');$('#log-filter').onchange=renderLog;
-$('#sound-toggle').onclick=()=>{sound=!sound;$('#sound-toggle').setAttribute('aria-pressed',String(sound));$('#sound-toggle').setAttribute('aria-label',sound?'关闭游戏音效':'开启游戏音效');toast(sound?'游戏音效已开启':'游戏音效已关闭');beep();};
+mountAudioControls(gameAudio);
 window.addEventListener('keydown',e=>{if(farm.isOpen||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||arcade.isOpen||corridor.isOpen||renderer.isPaused||dialog.open||isWalkInputTarget(e.target))return;if(['e','E',' '].includes(e.key)){e.preventDefault();if(!e.repeat)void interact();}else if(e.key==='Escape'){walking.cancel();setup();}});
 setInterval(()=>{$('#metric-time').textContent=formatTime(elapsedFinal??(startedAt?Date.now()-startedAt:0));},500);
 // Refresh expiry/status and cost without replacing fields while the player is editing.
