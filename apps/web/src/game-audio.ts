@@ -3,65 +3,65 @@ type Scene = 'farm' | 'room' | 'task';
 type Voice = 'melody' | 'pluck' | 'bass';
 interface Note { beat:number; pitch:number; duration:number; voice:Voice; level:number }
 interface Preferences { enabled:boolean; volume:number; effects:boolean }
-const STORAGE='geb.audio.v1', BEAT=60/108, LOOP_BEATS=48*4;
-// C major, with open sixths and gently moving bass. One harmony spans two bars.
+const STORAGE='geb.audio.v1', BEAT=60/120, LOOP_BEATS=48*4;
+// Original D-major progression; a new voicing each bar supports the moving line.
 const HARMONY=[
- [48,60,64,67],[53,60,65,69],[52,60,64,67],[55,62,67,69],
- [45,60,64,69],[53,60,65,69],[55,62,67,69],[48,60,64,67],
+ [50,62,66,69,74],[55,62,67,71,74],[54,62,66,69,74],[45,61,64,69,73],
+ [47,62,66,69,74],[55,62,67,71,74],[52,62,64,67,71],[45,61,64,69,73],
+ [50,62,66,69,74],[55,62,67,71,74],[54,61,66,69,73],[47,62,66,69,74],
+ [55,62,67,71,74],[45,61,64,69,73],[55,62,67,71,74],[50,62,66,69,74],
 ];
-// Original two-bar questions and answers: pentatonic, mostly G4–E5.
-// The rests are part of the tune, including a breath after every fourth bar.
+// Original four-bar phrases: a singing lead over an unbroken eighth-note harp.
+// Short pairs lead into longer answers; only the lead breathes at a phrase end.
 const THEME:number[][][]=[
- [[.35,67,.65],[1.55,72,.85],[3,76,.6]],
- [[.2,74,.85],[1.65,72,1.25]],
- [[.4,69,.8],[1.8,72,.65],[3.15,74,.55]],
- [[.15,72,1.5]],
- [[.35,67,.65],[1.6,72,.8],[3.05,76,.65]],
- [[.25,74,.8],[1.65,72,1.2]],
- [[.4,69,.7],[1.7,74,.85]],
- [[.15,67,1.5]],
- [[.35,69,.8],[1.8,72,.7],[3.1,76,.6]],
- [[.2,72,1.1],[2,69,.9]],
- [[.4,69,.65],[1.65,72,.8],[3.05,74,.6]],
- [[.15,72,1.5]],
- [[.35,74,.8],[1.8,69,.75],[3.15,67,.55]],
- [[.3,69,.75],[1.7,74,1.1]],
- [[.35,76,.75],[1.7,74,.65],[2.9,72,.7]],
- [[.2,72,1.6]],
+ [[0,74,.82],[1,69,.38],[1.5,66,.38],[2,69,.82],[3,71,.38],[3.5,69,.38]],
+ [[0,71,1.3],[1.5,69,.38],[2,67,.82],[3,74,.82]],
+ [[0,69,.82],[1,66,.38],[1.5,64,.38],[2,66,.82],[3,69,.82]],
+ [[0,64,.82],[1,69,.82],[2,73,1.5]],
+ [[0,71,.82],[1,74,.38],[1.5,73,.38],[2,71,.82],[3,69,.82]],
+ [[0,67,.82],[1,71,.82],[2,74,1.3],[3.5,71,.38]],
+ [[0,76,.82],[1,74,.38],[1.5,71,.38],[2,67,.82],[3,64,.82]],
+ [[0,69,1.3],[1.5,71,.38],[2,73,1.5]],
+ [[0,74,.82],[1,69,.38],[1.5,66,.38],[2,69,.82],[3,74,.82]],
+ [[0,71,.82],[1,74,.38],[1.5,76,.38],[2,74,.82],[3,71,.82]],
+ [[0,73,1.3],[1.5,71,.38],[2,69,.82],[3,66,.82]],
+ [[0,66,.82],[1,69,.38],[1.5,71,.38],[2,74,1.5]],
+ [[0,71,.82],[1,67,.38],[1.5,69,.38],[2,71,.82],[3,74,.82]],
+ [[0,73,.82],[1,69,.38],[1.5,71,.38],[2,73,.82],[3,76,.82]],
+ [[0,74,.82],[1,71,.38],[1.5,69,.38],[2,67,.82],[3,71,.82]],
+ [[0,69,.82],[1,66,.38],[1.5,74,2.1]],
 ];
 const RESPONSE:number[][][]=[
- [[.45,64,.8],[1.9,67,1.1]],
- [[.3,72,.8],[1.85,67,1.1]],
- [[.4,69,.75],[1.9,72,.95]],
- [[.2,69,1.5]],
- [[.45,64,.7],[1.75,67,.7],[3.1,72,.65]],
- [[.3,67,1.4]],
- [[.4,69,.8],[1.9,74,.95]],
- [[.2,67,1.4]],
- [[.4,64,.8],[1.9,69,.9]],
- [[.3,72,.8],[1.8,69,1.1]],
- [[.45,69,.8],[1.9,72,1]],
- [[.2,69,1.4]],
- [[.4,67,.8],[1.9,69,.75],[3.1,74,.55]],
- [[.3,69,1.4]],
- [[.4,67,.85],[1.9,64,.85]],
- [[.2,60,1.7]],
+ [[0,66,.82],[1,69,.82],[2,74,.38],[2.5,73,.38],[3,69,.82]],
+ [[0,67,.82],[1,71,.82],[2,74,1.5]],
+ [[0,69,.82],[1,66,.38],[1.5,64,.38],[2,62,.82],[3,66,.82]],
+ [[0,64,.82],[1,69,.38],[1.5,71,.38],[2,73,1.5]],
+ [[0,66,.82],[1,71,.82],[2,74,.82],[3,73,.38],[3.5,71,.38]],
+ [[0,67,.82],[1,71,.38],[1.5,69,.38],[2,67,.82],[3,62,.82]],
+ [[0,64,.82],[1,67,.82],[2,71,.38],[2.5,69,.38],[3,67,.82]],
+ [[0,69,1.3],[1.5,64,.38],[2,61,1.5]],
+ [[0,66,.82],[1,69,.38],[1.5,74,.38],[2,73,.82],[3,74,.82]],
+ [[0,76,.82],[1,74,.38],[1.5,71,.38],[2,67,1.5]],
+ [[0,69,.82],[1,73,.82],[2,71,.38],[2.5,69,.38],[3,66,.82]],
+ [[0,71,.82],[1,69,.82],[2,66,1.5]],
+ [[0,67,.82],[1,71,.38],[1.5,74,.38],[2,71,.82],[3,67,.82]],
+ [[0,69,.82],[1,73,.82],[2,76,.38],[2.5,74,.38],[3,73,.82]],
+ [[0,74,.82],[1,71,.38],[1.5,69,.38],[2,67,.82],[3,66,.38],[3.5,64,.38]],
+ [[0,66,.82],[1,69,.38],[1.5,74,2.1]],
 ];
 function compose():Note[]{
  const notes:Note[]=[];
  for(let bar=0;bar<48;bar++){
-  const phrase=bar%16,section=Math.floor(bar/16),chord=HARMONY[Math.floor(phrase/2)],base=bar*4;
-  const tune=section===1||(section===2&&phrase>=8)?RESPONSE:THEME;
-  const breath=phrase%4===3;
+  const phrase=bar%16,section=Math.floor(bar/16),chord=HARMONY[phrase],base=bar*4;
+  const tune=section===1?RESPONSE:THEME;
   for(const [index,[beat,pitch,duration]] of tune[phrase].entries()){
-   notes.push({beat:base+beat,pitch,duration,voice:'melody',level:(section===1?.105:.125)*(index===0?1:.88)});
+   notes.push({beat:base+beat,pitch,duration,voice:'melody',level:(section===1?.064:.072)*[1,.88,.94,.86][index%4]});
   }
-  // A soft root every two bars; no steady root/fifth marching bass.
-  if(bar%2===0)notes.push({beat:base+.04,pitch:chord[0],duration:2.2,voice:'bass',level:.036});
-  notes.push({beat:base+.1,pitch:chord[1+(bar%2)],duration:1.05,voice:'pluck',level:.038});
-  if(!breath)notes.push({beat:base+2.35,pitch:chord[3],duration:.85,voice:'pluck',level:.031});
-  // A quiet pickup carries each phrase forward into its resting bar.
-  if(phrase%4===2)notes.push({beat:base+3.5,pitch:chord[2],duration:.38,voice:'pluck',level:.022});
+  notes.push({beat:base+.015,pitch:chord[0],duration:1.6,voice:'bass',level:.025});
+  const picking=section===1?[0,2,1,2,3,2,1,2]:section===2?[0,1,2,3,2,1,3,2]:[0,1,2,1,3,2,1,2];
+  for(let step=0;step<8;step++){
+   notes.push({beat:base+step*.5+.015,pitch:chord[1+picking[step]],duration:.34,voice:'pluck',level:.026*[1,.65,.82,.68,.9,.62,.8,.65][step]});
+  }
  }
  return notes.sort((a,b)=>a.beat-b.beat);
 }
@@ -75,6 +75,7 @@ export class GameAudio extends EventTarget {
  private tone:BiquadFilterNode|null=null;
  private input:GainNode|null=null;
  private warmWave:PeriodicWave|null=null;
+ private leadWave:PeriodicWave|null=null;
  private voices=new Set<OscillatorNode>();
  private timer:number|undefined;
  private cursor=0;
@@ -120,7 +121,8 @@ export class GameAudio extends EventTarget {
  private createContext(){
   const ctx=this.context=new AudioContext();
   this.input=ctx.createGain();this.tone=ctx.createBiquadFilter();this.tone.type='lowpass';this.tone.Q.value=.4;
-  this.warmWave=ctx.createPeriodicWave(new Float32Array(5),new Float32Array([0,1,.12,.025,.006]),{disableNormalization:true});
+  this.warmWave=ctx.createPeriodicWave(new Float32Array(6),new Float32Array([0,1,.28,.08,.025,.009]),{disableNormalization:true});
+  this.leadWave=ctx.createPeriodicWave(new Float32Array(5),new Float32Array([0,1,.16,.035,.009]),{disableNormalization:true});
   this.music=ctx.createGain();this.music.gain.value=0;
   this.input.connect(this.tone);this.tone.connect(this.music);this.music.connect(ctx.destination);
   // A small, diffuse room instead of audible rhythmic echoes.
@@ -178,14 +180,19 @@ export class GameAudio extends EventTarget {
  }
  private note(note:Note,time:number){
   const ctx=this.context!,oscillator=ctx.createOscillator(),envelope=ctx.createGain();
-  const length=note.duration*BEAT,attack=note.voice==='bass'?.085:note.voice==='melody'?.038:.028,release=note.voice==='melody'?.32:.25;
-  if(note.voice==='bass')oscillator.type='sine';else oscillator.setPeriodicWave(this.warmWave!);
+  const length=note.duration*BEAT,attack=note.voice==='bass'?.045:note.voice==='melody'?.025:.016,release=note.voice==='bass'?.18:.12;
+  if(note.voice==='bass')oscillator.type='sine';else oscillator.setPeriodicWave(note.voice==='melody'?this.leadWave!:this.warmWave!);
   oscillator.frequency.value=440*2**((note.pitch-69)/12);
   envelope.gain.setValueAtTime(0,time);envelope.gain.linearRampToValueAtTime(note.level,time+attack);
-  envelope.gain.exponentialRampToValueAtTime(note.level*(note.voice==='bass'?.12:.035),time+Math.max(attack+.01,length));
+  if(note.voice==='melody'){
+   // A woodwind-like sustained line, distinct from the short harp underneath.
+   envelope.gain.exponentialRampToValueAtTime(note.level*.62,time+Math.min(.11,length*.45));
+   envelope.gain.linearRampToValueAtTime(note.level*.54,time+length);
+  }else envelope.gain.exponentialRampToValueAtTime(note.level*(note.voice==='bass'?.12:.025),time+length);
   envelope.gain.linearRampToValueAtTime(0,time+length+release);
-  oscillator.connect(envelope);envelope.connect(this.input!);this.voices.add(oscillator);
-  oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();this.voices.delete(oscillator);};
+  const pan=ctx.createStereoPanner();pan.pan.value=note.voice==='pluck'?.22:note.voice==='melody'?-.1:0;
+  oscillator.connect(envelope);envelope.connect(pan);pan.connect(this.input!);this.voices.add(oscillator);
+  oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();pan.disconnect();this.voices.delete(oscillator);};
   oscillator.start(time);oscillator.stop(time+length+release+.02);
  }
  cue(success=true){
