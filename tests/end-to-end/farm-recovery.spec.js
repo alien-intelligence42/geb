@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expectLiveWorld } from './world-helpers.js';
+import { expectLiveWorld, openFarmConversation } from './world-helpers.js';
 
 async function createRun(request, world) {
  const response = await request.post('/api/v1/sessions', { data: {
@@ -29,6 +29,7 @@ async function returnFarm(page) {
 async function enterPlace(page, pack) {
  await page.getByRole('button', { name: '查看整幅农场地图', exact: true }).click();
  await page.locator(`[data-farm-location="${pack}"]`).click();
+ await openFarmConversation(page);
  await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
  await page.locator('[data-farm-enter]').click();
 }

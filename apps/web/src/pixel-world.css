@@ -9,9 +9,9 @@
 .pixel-world .pixel-region-exit:hover{background:transparent}
 .pixel-world .pixel-region-exit:focus-visible{outline:1px dashed #fff5c5;outline-offset:1px}
 .pixel-world .pixel-region-exit[hidden]{display:none}
-.pixel-world-hint{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;max-width:min(180px,42%);padding:3px 7px;background:#45362be8;color:#fff2ce;border:1px solid #e9bb6d99;border-radius:3px;box-shadow:0 1px 2px #27342122;z-index:4;font:500 .8125rem/1.4 "PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none;white-space:nowrap}
-.pixel-world-hint>span{overflow:hidden;text-overflow:ellipsis}
-.pixel-world-hint kbd{display:grid;place-items:center;min-width:17px;height:18px;padding:0 3px;border:1px solid #dbc48c;border-radius:2px;background:#f3e6bd;color:#635337;font:11px/1 ui-monospace,monospace;box-shadow:none}
+.pixel-world-hint{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:5px;max-width:min(160px,42%);padding:3px 6px;background:#45362be8;color:#fff2ce;border:1px solid #e9bb6d99;border-radius:3px;box-shadow:0 1px 2px #27342122;z-index:4;font:500 .8125rem/1.4 "PingFang SC","Microsoft YaHei",sans-serif;pointer-events:none;white-space:nowrap}
+.pixel-world-hint>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pixel-world-hint kbd{display:grid;place-items:center;flex-shrink:0;min-width:17px;height:18px;padding:0 3px;border:1px solid #dbc48c;border-radius:2px;background:#f3e6bd;color:#635337;font:11px/1 ui-monospace,monospace;box-shadow:none}
 .pixel-world-hint[hidden]{display:none}
 .canvas-wrap:has(.pixel-world) .map-bottom .map-hint{display:none}
 .canvas-wrap:has(.pixel-world) .map-bottom{pointer-events:none}

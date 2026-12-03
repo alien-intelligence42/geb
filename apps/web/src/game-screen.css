@@ -1,32 +1,32 @@
 /* The game is a viewport, with bounded panels instead of a scrolling document. */
 html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
-body{--game-paper:#f7e8c9;--game-wood:#7b5338;--game-accent:#6e874d;--game-edge:#bf9a64}
+body{--game-paper:#f3ecda;--game-wood:#82694e;--game-accent:#607e59;--game-edge:#c1ac84}
 #app{height:100dvh;min-height:0;width:100%;overflow:hidden}
-#app>.rail{width:58px;background:#e8d4ab;border-color:#bca177}
-.rail .brand{height:62px;font-size:29px}.rail .rail-nav{gap:7px;margin-top:10px}.rail .rail-button{width:48px;padding:10px 0;gap:5px;color:#6e614a;font-size:11px}.rail .rail-button.active{background:#d0d8af;color:#4a673b}.rail .rail-bottom{margin-bottom:12px}.rail .rail-version{margin-bottom:12px}
+#app>.rail{width:58px;background:#e7ddc3;border-color:#bfaf8f;box-shadow:inset -1px 0 #f8f0db}
+.rail .brand{height:62px;font-size:29px}.rail .rail-nav{gap:7px;margin-top:10px}.rail .rail-button{width:48px;padding:10px 0;gap:5px;color:#6e614a;font-size:11px}.rail .rail-button.active{background:#cfdcc3;color:#405f50;box-shadow:inset 0 1px #e7eddb}.rail .rail-bottom{margin-bottom:12px}.rail .rail-version{margin-bottom:12px}
 #app>.workspace{height:100%;min-height:0;width:calc(100% - 58px);margin-left:58px;display:grid;grid-template-rows:52px minmax(0,1fr);overflow:hidden;background:var(--game-paper)}
-.workspace>.topbar{height:52px;padding:0 18px;border-color:var(--game-edge);background:#f4dfb8;gap:10px;min-width:0}
+.workspace>.topbar{height:52px;padding:0 18px;border-color:var(--game-edge);background:#f7efdc;box-shadow:inset 0 -1px #fff9eb;gap:10px;min-width:0}
 .topbar .wordmark{font-size:23px}.topbar .wordmark-caption{font-size:8px;letter-spacing:1px;margin-left:10px}.topbar .topbar-right{gap:15px;min-width:0}.topbar .farm-return{min-height:36px;padding:6px 12px;border:1px solid #ac8554;background:#fff0cb;border-radius:3px;font-size:14px;white-space:nowrap}
 .workspace>main{min-height:0;width:100%;max-width:none;margin:0;padding:12px 16px 8px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;overflow:hidden}
-.workspace .page-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-width:0;margin:0;gap:12px}.workspace .page-heading>div{min-width:0}.workspace .page-heading .eyebrow{display:none}.workspace .page-heading h1{font-size:23px;line-height:1.2;margin:0 0 4px}.workspace .page-heading h1 span{font-size:13px;margin-left:9px;letter-spacing:0}.workspace .page-heading p{font-size:13px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.workspace .page-heading>.button{padding:7px 11px;min-height:36px;font-size:12px;margin:0}
+.workspace .page-heading{display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-width:0;margin:0;gap:12px}.workspace .page-heading>div{min-width:0}.workspace .page-heading .eyebrow{display:none}.workspace .page-heading h1{font-family:"Songti SC",Georgia,serif;font-weight:600;font-size:23px;line-height:1.2;margin:0 0 4px}.workspace .page-heading h1 span{font-size:13px;margin-left:9px;letter-spacing:0}.workspace .page-heading p{font-size:13px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.workspace .page-heading>.button{padding:7px 11px;min-height:36px;font-size:12px;margin:0}
 .workspace .play-layout{height:100%;min-height:0;grid-template-columns:minmax(0,1fr) 292px;gap:12px;align-items:stretch}
 .workspace .game-column{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
-.workspace .game-window{flex:1;min-height:0;display:flex;flex-direction:column;border:2px solid var(--game-wood);border-radius:4px;box-shadow:0 3px #6b4c3326}
-.workspace .game-toolbar{height:36px;min-height:36px;padding:0 12px;gap:8px;background:#eed3a3;border-color:var(--game-edge)}
+.workspace .game-window{flex:1;min-height:0;display:flex;flex-direction:column;border:2px solid var(--game-wood);border-radius:4px;box-shadow:0 2px #6b4c3326,0 6px 18px #504a2812}
+.workspace .game-toolbar{height:36px;min-height:36px;padding:0 12px;gap:8px;background:#e8d6b1;border-color:var(--game-edge)}
 .workspace .location-label{font-size:11px;letter-spacing:.4px;min-width:0}.workspace .location-label #map-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.workspace .location-label .small-muted{display:none}.workspace .tag{font-size:10px;white-space:nowrap;letter-spacing:0}
-.workspace .canvas-wrap{flex:1;min-height:0;width:100%;display:grid;place-items:center;container-type:size;background:var(--region-letterbox,#526f46);overflow:hidden}
+.workspace .canvas-wrap{flex:1;min-height:0;width:100%;display:grid;place-items:center;container-type:size;background:var(--region-letterbox,#52674d);box-shadow:inset 0 0 0 1px #26382d40,inset 0 8px 28px #25382c20;overflow:hidden}
 .workspace .canvas-wrap>.world-viewport.pixel-world{flex:none;min-height:0;min-width:0;width:min(100cqw,calc(100cqh * var(--world-aspect,1.333333)));height:min(100cqh,calc(100cqw / var(--world-aspect,1.333333)));max-width:100%;max-height:100%;margin:auto}
 .workspace .canvas-wrap .world-viewport.pixel-world>canvas{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:fill}
 .workspace .map-top{top:9px;left:10px;right:10px}.workspace .map-bottom{bottom:8px;left:10px;right:10px}.workspace .map-chip{padding:4px 7px;font-size:11px}.workspace .map-coordinates{font-size:10px;padding:4px 6px}.workspace .scene-label{display:none}
-.workspace .game-controlbar{height:38px;min-height:38px;padding:0 11px;background:#eed3a3;border-color:var(--game-edge);gap:8px}.workspace .game-controlbar .text-button{font-size:13px;min-height:32px;white-space:nowrap}.workspace .key-hints{font-size:11px}.workspace .key-hints span{margin-right:6px}.workspace .key-hints .mouse-hint{display:none}
-.workspace .hud{height:100%;min-height:0;display:flex;flex-direction:column;gap:0;border:2px solid var(--game-wood);border-radius:4px;background:#fff1d2;overflow:hidden}
-.game-hud-tabs{display:flex;flex:none;gap:3px;padding:5px;background:#e5c58e;border-bottom:1px solid #b38a54}
+.workspace .game-controlbar{height:38px;min-height:38px;padding:0 11px;background:#e8d6b1;border-color:var(--game-edge);gap:8px}.workspace .game-controlbar .text-button{font-size:13px;min-height:32px;white-space:nowrap}.workspace .key-hints{font-size:11px}.workspace .key-hints span{margin-right:6px}.workspace .key-hints .mouse-hint{display:none}
+.workspace .hud{height:100%;min-height:0;display:flex;flex-direction:column;gap:0;border:2px solid var(--game-wood);border-radius:4px;background:#fbf4e3;overflow:hidden}
+.game-hud-tabs{display:flex;flex:none;gap:3px;padding:5px;background:#ded0ac;border-bottom:1px solid #b8a27b;box-shadow:inset 0 1px #f5e8cb}
 .game-hud-tabs button{flex:1;min-width:0;min-height:34px;padding:5px 8px;font-size:13px;color:#765335;border:1px solid transparent;border-radius:2px}
-.game-hud-tabs button[aria-pressed=true],.game-hud-tabs button[aria-selected=true]{background:#fff1d2;color:#493b27;border-color:#ab8556;box-shadow:0 1px #b58a53}.game-hud-tabs button:focus-visible{outline:2px solid #547748;outline-offset:-2px}
+.game-hud-tabs button[aria-pressed=true],.game-hud-tabs button[aria-selected=true]{background:#fbf4e3;color:#405f50;border-color:#b4a17a;box-shadow:inset 0 2px #6f8a62,0 1px #c9b78f}.game-hud-tabs button:focus-visible{outline:2px solid #547748;outline-offset:-2px}
 .hud[data-hud-view]>.quest-panel,.hud[data-hud-view]>.activity-panel,.hud[data-hud-view]>.agent-panel,.hud[data-hud-view]>.provenance-note{display:none}
 .hud[data-hud-view=quest]>.quest-panel,.hud[data-hud-view=log]>.activity-panel,.hud[data-hud-view=agent]>.agent-panel{display:block;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b89a67 transparent}
-.workspace .hud>.quest-panel,.workspace .hud>.agent-panel,.workspace .hud>.activity-panel{margin:0;padding:13px;border:0;border-radius:0;background:#fff1d2}
-.workspace .quest-panel>.section-heading{display:none}.workspace .quest-kicker{font-size:11px;margin:0 0 5px;letter-spacing:.6px}.workspace .quest-panel h3{font-size:19px;margin:0 0 8px}.workspace .quest-description{font-size:13px;line-height:1.6;margin-bottom:9px}.workspace .quest-progress{margin:10px 0 12px}.workspace .quest-progress>div:first-child{font-size:12px;margin-bottom:7px}.workspace .quest-list{gap:13px;margin:0;padding:0;list-style:none}.workspace .quest-list li{gap:9px}.workspace .quest-link{font-size:14px;line-height:1.35;text-align:left}.workspace .quest-list small{font-size:11px;line-height:1.45;margin-top:4px}.workspace .quest-check{width:24px;height:24px;min-width:24px}.workspace .quest-check svg{width:14px;height:14px}.workspace .quest-reward{margin-top:14px;padding-top:11px;font-size:12px}.workspace .quest-panel>[data-open-journey]{font-size:12px;margin-top:12px}.workspace [data-farm-resident]{font-size:13px;min-height:34px;padding:7px 10px;margin:0 0 8px}
+.workspace .hud>.quest-panel,.workspace .hud>.agent-panel,.workspace .hud>.activity-panel{margin:0;padding:13px;border:0;border-radius:0;background:#fbf4e3}
+.workspace .quest-panel>.section-heading{display:none}.workspace .quest-kicker{font-size:11px;margin:0 0 5px;letter-spacing:.6px}.workspace .quest-panel h3{font-family:"Songti SC",Georgia,serif;font-weight:600;font-size:19px;margin:0 0 8px}.workspace .quest-description{font-size:13px;line-height:1.6;margin-bottom:9px}.workspace .quest-progress{margin:10px 0 12px}.workspace .quest-progress>div:first-child{font-size:12px;margin-bottom:7px}.workspace .quest-list{gap:13px;margin:0;padding:0;list-style:none}.workspace .quest-list li{gap:9px}.workspace .quest-link{font-size:14px;line-height:1.35;text-align:left}.workspace .quest-list small{font-size:11px;line-height:1.45;margin-top:4px}.workspace .quest-check{width:24px;height:24px;min-width:24px}.workspace .quest-check svg{width:14px;height:14px}.workspace .quest-reward{margin-top:14px;padding-top:11px;font-size:12px}.workspace .quest-panel>[data-open-journey]{font-size:12px;margin-top:12px}.workspace [data-farm-resident]{font-size:13px;min-height:34px;padding:7px 10px;margin:0 0 8px}
 .workspace .hud>.activity-panel{padding:0}.hud .activity-panel>.section-heading{height:44px;padding:0 10px;gap:7px}.hud .activity-panel .caption{display:none}.hud .activity-panel .log-controls{gap:0}.hud .event-log{height:calc(100% - 44px);max-height:none;overflow:auto}.hud .log-row{padding:9px 10px;gap:7px}.hud .log-row p{font-size:12px}.hud .log-type{font-size:10px}
 .workspace .agent-panel .agent-identity{margin:14px 0}.workspace .agent-panel .agent-status{font-size:13px;line-height:1.5;margin:12px 0}.workspace .agent-controls{gap:6px}.workspace .agent-controls .button{padding:7px 9px;font-size:13px}.workspace .agent-controls select{font-size:12px;min-width:55px}.workspace .run-metrics{margin-top:15px}.workspace .run-metrics strong{font-size:16px}.workspace .run-metrics>div{padding:9px 3px}.hud[data-hud-view=agent]>.provenance-note{display:flex;flex:none;padding:10px 13px;border-top:1px solid #dcc199;font-size:11px;background:#f2e3c3}.hud .provenance-note p{font-size:11px;line-height:1.5}.hud .provenance-note svg{width:16px}
 .workspace>main>footer{height:21px;min-height:0;margin:0;padding:0;border:0;font-size:10px;line-height:1.2;gap:10px}.workspace>main>footer>span:nth-child(2){display:none}.workspace>main>footer #end-run{font-size:11px;padding:0}
@@ -59,3 +59,28 @@ body{--game-paper:#f7e8c9;--game-wood:#7b5338;--game-accent:#6e874d;--game-edge:
 @media(pointer:coarse) and (max-height:620px){
  .workspace .mobile-controls{display:flex;align-items:center;justify-content:space-between;gap:6px}.workspace .dpad{display:flex;gap:4px}.workspace .dpad button{width:35px;height:30px;border-radius:3px;font-size:13px}.workspace .mobile-controls>.button{min-height:30px;padding:4px 11px;font-size:12px}
 }
+/* Keep the invitation readable against the paper HUD. */
+.workspace .quest-panel [data-farm-resident]{background:#607b58;color:#fff6dc;border:1px solid #4d6649;box-shadow:inset 0 1px #8ea17b,0 2px #384d3620}.workspace .quest-panel [data-farm-resident]:hover{background:#526d4e}
+.workspace .quest-reward[hidden],.workspace .quest-panel>[data-open-journey][hidden]{display:none}
+.resident-dialogue-portrait{float:left;width:80px;height:80px;margin:4px 18px 12px 0;image-rendering:pixelated;border:2px solid #8a7354;background:#d8ddba;box-shadow:inset 0 0 0 2px #f1e6c4}
+#panel:has(.resident-dialogue-portrait){border:2px solid #82694e;border-radius:4px;background:#fbf2dc;color:#574a36;box-shadow:inset 0 0 0 3px #e8d7af,0 4px 0 #493e3370,0 18px 70px #20362f66}
+#panel:has(.resident-dialogue-portrait)::backdrop{background:#25382f88;backdrop-filter:blur(2px)}
+#panel:has(.resident-dialogue-portrait) .modal-heading{padding-bottom:14px;border-bottom:1px solid #d9c7a1;margin-bottom:18px}
+#panel:has(.resident-dialogue-portrait) .modal-heading h2{font-family:"Songti SC",Georgia,serif;font-weight:600;color:#4e4934}
+#panel:has(.resident-dialogue-portrait) .eyebrow{color:#89734f}
+#panel:has(.resident-dialogue-portrait) .icon-button{color:#78664b;border-color:#b8a17b;background:#f3e7ca;border-radius:3px}
+#panel:has(.resident-dialogue-portrait) .icon-button:focus-visible{outline-color:#6c855b}
+#panel:has(.resident-dialogue-portrait) .challenge-prompt{color:#6c5d45;font-size:15px;line-height:1.9}
+#panel:has(.resident-dialogue-portrait) #accept-quest{min-height:44px;background:#405f50;border:1px solid #304e40;box-shadow:inset 0 1px #7b916e;color:#fff4d7;border-radius:3px}
+#panel:has(.resident-dialogue-portrait) #accept-quest:hover{background:#4d705b}
+
+/* Quiet paper and clear type leave the world as the visual focus. */
+body[data-region=gsm8k],body[data-region=bfcl]{--region-letterbox:#67594a}
+body[data-region=math]{--region-letterbox:#4d5369}body[data-region=arc3]{--region-letterbox:#464253}
+body[data-region=swebench]{--region-letterbox:#4d605f}body[data-region=osworld]{--region-letterbox:#4c685c}
+body[data-region=gaia]{--region-letterbox:#4c5b47}body[data-region=arc12]{--region-letterbox:#5e784e}
+body[data-region=livecodebench]{--region-letterbox:#6a784d}body[data-region=webarena]{--region-letterbox:#64775a}
+body[data-farm-adventure=true] .workspace .game-toolbar{display:none}
+.workspace .quest-list .locked{opacity:.76}.workspace .quest-list .locked .quest-link{color:#756e58}.workspace .quest-list small{color:#80745b}.workspace .quest-description{color:#7c6e55}
+.workspace .quest-progress .progress-track{height:6px;border:1px solid #d5c8a6;background:#e9dfc4}.workspace .quest-progress .progress-track>div{background:#7d9c6f;box-shadow:inset 0 1px #b3c59a}
+.workspace .map-chip,.workspace .map-coordinates,.workspace .map-icon{background:#fbf2dceF;border-color:#b7a17a;box-shadow:inset 0 1px #fff9e9,0 1px 2px #263d2820;color:#655b42}

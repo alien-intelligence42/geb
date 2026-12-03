@@ -12,8 +12,11 @@ import { research } from './research';
 import { code, repo } from './code';
 import { desktop, web } from './sim';
 import { FARM_QUESTS } from '../farm-quests';
+import { farmRewardResult } from '../farm-rewards-ui';
+import type { FarmReward } from '../farm-rewards';
 
 const benches: Record<string, Bench> = { ledger, math, arc, probe, tools, research, code, repo, web, desktop };
+const views = new Map<string, 'brief' | 'work'>();
 export const isBench = (c: Challenge) => c.kind in benches && (c.kind !== 'arc' || Array.isArray(c.data.inputs));
 
 // One action at a time: a click made while the previous action is still on its
@@ -92,23 +95,28 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   const quest = adventure ? FARM_QUESTS[c.pack] : undefined;
   const stage = Number(c.id.match(/-s(\d+)$/)?.[1] ?? 0);
   const outcome = quest?.outcomes[stage - 1];
-  const previousForm = document.querySelector<HTMLFormElement>('.bench');
-  const view = previousForm?.dataset.challenge === `${o.run_id}:${c.id}` ? previousForm.dataset.benchView ?? 'work' : 'work';
+  const viewKey = `${ctx.readOnly ? 'view' : 'live'}:${o.run_id}:${c.id}`;
+  const view = views.get(viewKey) ?? (matchMedia('(max-width:900px)').matches ? 'brief' : 'work');
+  views.set(viewKey, view);
+  const workspace = ['code', 'repo', 'web', 'desktop'].includes(c.kind) ? 'machine' : 'paper';
+  const turns = c.kind === 'tools' && Array.isArray(c.data.question) ? c.data.question.flat() as { role: string; content: string }[] : [];
   const originalBrief = brief ? `<section class="bench-npc"><span class="npc-mark" aria-hidden="true">${esc(String(brief.from).slice(0, 1))}</span><div><strong>${esc(brief.from)}</strong><small>${esc(brief.role)}</small></div><p>${esc(brief.text)}</p></section>` : '';
-  const html = `<form id="challenge-form" class="bench" data-kind="${esc(c.kind)}" data-challenge="${esc(`${o.run_id}:${c.id}`)}" data-bench-view="${view}" novalidate>
+  const html = `<form id="challenge-form" class="bench" data-kind="${esc(c.kind)}" data-workspace="${workspace}" data-challenge="${esc(`${o.run_id}:${c.id}`)}" data-bench-view="${view}" novalidate>
    <header class="bench-head"><div><div class="eyebrow">${esc(c.data.source?.benchmark ?? c.pack.toUpperCase())}${c.data.tier ? ` · ${esc(c.data.tier)}` : ''}</div><h2>${esc(c.title)}</h2></div>
     <div class="bench-badges">${origin(c)}<span class="native-badge">${esc(c.evaluation_label)}</span>${ctx.readOnly ? '<span class="tiny-tag">只读观察</span>' : ''}</div>
-    <div class="bench-exits">${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span></button></div></header>
+    <div class="bench-exits">${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span><kbd>Esc</kbd></button></div></header>
    <nav class="bench-view-tabs" aria-label="工作台视图"><button type="button" data-bench-tab="brief" aria-pressed="${view === 'brief'}">题目与线索</button><button type="button" data-bench-tab="work" aria-pressed="${view === 'work'}">操作工作台</button></nav>
    <div class="bench-grid"><aside class="bench-brief" data-scroll="brief">
-     ${quest ? `<section class="bench-npc farm-commission"><span class="npc-mark" aria-hidden="true">${esc(quest.resident.slice(0, 1))}</span><div><strong>${esc(quest.resident)}</strong><small>${esc(quest.role)}</small></div><p>${esc(quest.request)}</p>${outcome ? `<p class="farm-commission-outcome">完成这项委托可带回：<strong>${esc(outcome)}</strong></p>` : ''}</section>${originalBrief ? `<details class="bench-rule"><summary>任务原有背景</summary>${originalBrief}</details>` : ''}` : originalBrief}
-     <section class="bench-task"><h3>${c.kind === 'repo' ? `Issue #${esc(c.data.issue?.number ?? '')}` : c.kind === 'probe' ? '环境' : '任务原文'}</h3><div class="bench-prompt">${rich(c.prompt, c.kind === 'math' || c.pack === 'math')}</div></section>
+     <section class="bench-task"><h3>${c.kind === 'repo' ? `Issue #${esc(c.data.issue?.number ?? '')}` : c.kind === 'probe' ? '环境' : '任务原文'}</h3>${turns.length ? `<div class="bench-request-turns">${turns.map(turn => `<blockquote><small>${esc(turn.role)}</small><p>${esc(turn.content)}</p></blockquote>`).join('')}</div>` : ''}<div class="bench-prompt">${rich(c.prompt, c.kind === 'math' || c.pack === 'math')}</div></section>
+     ${quest ? `<section class="farm-commission bench-thanks"><span class="bench-thanks-mark" aria-hidden="true">✿</span><p><strong>${esc(quest.resident)}</strong>${outcome ? `为你备好了 <b>${esc(outcome)}</b>` : '等你来帮忙'}</p></section><details class="bench-rule bench-story"><summary>和${esc(quest.resident)}聊聊</summary><p>${esc(quest.request)}</p></details>` : ''}
+     ${originalBrief ? `<details class="bench-rule"><summary>任务原有背景</summary>${originalBrief}</details>` : ''}
      ${c.data.scoring ? `<details class="bench-rule" open><summary>评测规则</summary><p>${esc(c.data.scoring)}</p></details>` : ''}${actionSpace(c)}${sourceDetail(c)}
     </aside>
     <section class="bench-env">${bench.body(c, ctx)}</section></div>
    <footer class="bench-foot"><div class="challenge-feedback ${verdict && o.message.includes(verdict.message) ? (verdict.success ? 'good' : 'bad') : ''}" role="status">${esc(o.message)}</div>
     <div class="bench-budget"><span title="每个任务动作消耗一次行动">行动 <b>${budget.actions}</b> / ${budget.max_actions}</span><span>提交 <b>${budget.submissions}</b> / ${budget.max_submissions}</span>${c.attempts ? `<span>已评测 ${c.attempts} 次</span>` : ''}</div>
     <div class="bench-buttons">${o.actor === 'agent' && ['RUNNING', 'PAUSED'].includes(o.status) ? `<button type="button" class="text-button" id="challenge-pause">${o.status === 'PAUSED' ? '继续 Agent' : '暂停 Agent'}</button>` : ''}
+     <button type="button" class="button primary bench-start" data-bench-start>${ctx.readOnly ? '查看工作台' : '开始动手'}</button>
      <button type="button" class="text-button" id="hint" ${ctx.readOnly || !adventure ? 'disabled' : ''}>${icon('book')} 提示 (${budget.tool_calls}/${budget.max_tools})</button>
      ${bench.noSubmit ? '' : `<button class="button primary" type="submit" ${ctx.readOnly || ctx.busy ? 'disabled' : ''}>${icon('check')} ${esc(bench.submitLabel?.(c) ?? '提交评测')}</button>`}</div></footer></form>`;
   const root = hooks.show(html);
@@ -123,10 +131,15 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   form.querySelector('#hint')?.addEventListener('click', hooks.hint);
   form.querySelector('#leave-challenge')?.addEventListener('click', hooks.leave);
   if(hooks.home)form.querySelector('[data-task-home]')?.addEventListener('click', hooks.home);
-  form.querySelectorAll<HTMLButtonElement>('[data-bench-tab]').forEach(button=>button.onclick=()=>{
-    form.dataset.benchView=button.dataset.benchTab;
-    form.querySelectorAll<HTMLButtonElement>('[data-bench-tab]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
-  });
+  const selectView = (next: 'brief' | 'work') => {
+    views.set(viewKey, next); form.dataset.benchView = next;
+    form.querySelectorAll<HTMLButtonElement>('[data-bench-tab]').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.benchTab === next)));
+  };
+  form.querySelectorAll<HTMLButtonElement>('[data-bench-tab]').forEach(button => button.onclick = () => selectView(button.dataset.benchTab as 'brief' | 'work'));
+  form.querySelector<HTMLButtonElement>('[data-bench-start]')!.onclick = () => {
+    selectView('work');
+    form.querySelector<HTMLElement>('.bench-env input:not(:disabled), .bench-env textarea:not(:disabled), .bench-env button:not(:disabled)')?.focus({ preventScroll: true });
+  };
   form.querySelector('#challenge-pause')?.addEventListener('click', hooks.pause);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -146,16 +159,22 @@ export interface LevelResultHooks {
  home?: () => void;
  next?: () => void;
  outcome?: string;
+ bag?: () => void;
+ reward?: FarmReward;
+ firstClear?: boolean;
+ balance?: number;
 }
 export function levelResult(event: GameEvent, icon: (name: string) => string, hooks: LevelResultHooks = {}): string | null {
   const metric: string | undefined = event.data?.verdict?.summary || event.data?.metric;
   if (!event.data?.success || !metric) return null;
+  if(hooks.reward)return farmRewardResult(hooks.reward,!!hooks.firstClear,hooks.balance??0,metric,!!hooks.next);
   return `<div class="bench-result"><div class="result-emblem">${icon('gem')}</div><div class="eyebrow">EVALUATOR VERDICT</div><h2>通过</h2><p class="bench-metric">${esc(metric)}</p><p class="result-message">${esc(event.message)}</p>${hooks.outcome ? `<div class="farm-result-outcome"><small>居民为你准备的谢礼</small><p><strong>${esc(hooks.outcome)}</strong></p><span>带回农场，可用于公告板上的共建计划。</span></div>` : ''}<p class="bench-fine">${event.data.evaluation_label === 'UNVERIFIED' ? '真实原题，按官方规则的本地移植判定；不是官方排行榜成绩。' : 'GEB 原创任务，按该 Benchmark 的协议与判定规则运行；不是官方成绩。'}</p>${hooks.home ? '<button type="button" class="button primary full" data-farm-result-home autofocus>带回农场</button>' : ''}${hooks.next ? '<button type="button" class="button full" data-farm-result-next>继续委托</button>' : ''}<button type="button" class="${hooks.home ? 'text-button' : 'button primary full'}" data-close ${hooks.home ? '' : 'autofocus'}>回到地图</button></div>`;
 }
 /** Bind after the result markup is mounted; rendering never performs navigation. */
 export function mountLevelResult(root: ParentNode, hooks: LevelResultHooks): void {
   if (hooks.home) root.querySelector('[data-farm-result-home]')?.addEventListener('click', hooks.home);
   if (hooks.next) root.querySelector('[data-farm-result-next]')?.addEventListener('click', hooks.next);
+  if (hooks.bag) root.querySelector('[data-farm-result-bag]')?.addEventListener('click', hooks.bag);
 }
 export { resetBenchDrafts };
 export type { Bench, BenchCtx };

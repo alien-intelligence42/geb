@@ -1,10 +1,16 @@
 import './pixel-world.css';
 import { drawFarmer, type FarmerFacing } from './farmer-sprite';
+import { drawResident } from './resident-sprite';
 import { drawPixelTree } from './farm-art';
-import { regionTheme, drawRegionFloor, drawRegionObstacle, drawRegionStation } from './region-themes';
+import { regionTheme, drawRegionFloor, drawRegionFurniture, drawRegionBoundary, drawRegionObstacle, drawRegionStation } from './region-themes';
 import type { Entity, Position, WorldScene } from './types';
 
 const TILE = 32;
+// Enlarge indoor sprites around their planted feet, without changing world geometry.
+const ACTOR_SCALE = 1.25;
+const ACTOR_HEIGHT = 36 * ACTOR_SCALE / TILE;
+const ACTOR_TARGET_WIDTH = .85 * ACTOR_SCALE;
+const ACTOR_HINT_OFFSET = ACTOR_HEIGHT - .5 + .25;
 const preview: WorldScene = {
  run_id: 'farm-preview', actor: 'human',
  world_view: { id: 'guild', name: '农场公会', width: 16, height: 12, player: {x: 7,y: 9}, facing: 'up',
@@ -33,6 +39,7 @@ export class WorldRenderer {
  private lastDraw = 0;
  private focus: string | null = null;
  private hintSignature = '';
+ private lastInteractionHint = '';
  private frame = 0;
  private destroyed = false;
  private hover: string | null = null;
@@ -53,6 +60,7 @@ export class WorldRenderer {
  onMove: (dx: number,dy: number) => void = () => {};
  onInteract: () => void = () => {};
  onExit: () => void = () => {};
+ onContextChange: (hint: string) => void = () => {};
 
  constructor(private canvas: HTMLCanvasElement) {
   this.ctx = canvas.getContext('2d')!;
@@ -61,8 +69,8 @@ export class WorldRenderer {
   canvas.dataset.renderer = 'pixel';canvas.setAttribute('aria-label','2D 农场区域地图。WASD 或方向键移动，E 交互；点击地点自动走近。');
   this.labels = document.createElement('div');this.labels.className = 'pixel-world-labels';
   this.labels.setAttribute('aria-label','地图地点');this.viewport.append(this.labels);
-  this.hint = document.createElement('div');this.hint.className = 'pixel-world-hint';this.hint.hidden = true;this.hint.setAttribute('aria-hidden','true');this.viewport.append(this.hint);
-  this.exitButton=document.createElement('button');this.exitButton.type='button';this.exitButton.className='pixel-region-exit';this.exitButton.dataset.regionExit='';this.exitButton.setAttribute('aria-label','从南侧小径回农场');this.exitButton.hidden=true;this.viewport.append(this.exitButton);
+  this.hint = document.createElement('div');this.hint.className = 'pixel-world-hint';this.hint.hidden = true;this.hint.setAttribute('role','status');this.hint.setAttribute('aria-live','polite');this.hint.setAttribute('aria-atomic','true');this.viewport.append(this.hint);
+  this.exitButton=document.createElement('button');this.exitButton.type='button';this.exitButton.className='pixel-region-exit';this.exitButton.dataset.regionExit='';this.exitButton.setAttribute('aria-label','走到南侧出口，靠近后按 E 出门');this.exitButton.hidden=true;this.viewport.append(this.exitButton);
   const signal = this.events.signal;
   this.exitButton.addEventListener('click',()=>{this.canvas.focus({preventScroll:true});this.onExit();},{signal});
   for(const event of ['pointerenter','focus'])this.exitButton.addEventListener(event,()=>{this.exitHover=true;this.updateContext();},{signal});
@@ -91,6 +99,12 @@ export class WorldRenderer {
  get isPaused() { return false; }
  get focusedEntity() { return this.contextEntity()?.id ?? null; }
  get playerPosition(): Position { return {...this.displayed}; }
+ get exitNearby(): boolean { return !!this.exit&&Math.hypot(this.exit.x-this.displayed.x,this.exit.y-this.displayed.y)<.8; }
+ get interactionHint(): string {
+  if(this.exitNearby)return '出门';
+  const entity=this.contextEntity();
+  return entity&&!entity.locked&&this.entityNearby(entity)?this.entityAction(entity):'交互';
+ }
  setExit(position:Position|null) {
   this.exit=position?{...position}:null;this.exitButton.hidden=!position;
   if(position){const w=this.scene.world_view;this.exitButton.style.left=`${(position.x+.5)/w.width*100}%`;this.exitButton.style.top=`${(position.y+.5)/w.height*100}%`;this.exitButton.style.width=`${1.4/w.width*100}%`;this.exitButton.style.height=`${.9/w.height*100}%`;}
@@ -107,7 +121,9 @@ export class WorldRenderer {
   const changed = this.scene.run_id !== scene.run_id || this.scene.world_view.id !== scene.world_view.id;
   this.at = {...(scene.world_view.walk_position ?? scene.world_view.player)};
   if(changed) {this.localPosition=null;this.displayed={...this.at};this.stride=0;this.movedUntil=0;this.hover=null;this.focus=null;}
-  if(changed||!this.localPosition)this.facing=(['up','down','left','right'].includes(scene.world_view.facing)?scene.world_view.facing:'down') as FarmerFacing;
+  // Interactions and pause acknowledgements do not turn a standing character.
+  // Initialise from saved orientation, then let actual travel set the pose.
+  if(changed||!this.lastDraw||Math.hypot(this.at.x-this.displayed.x,this.at.y-this.displayed.y)>2)this.facing=(['up','down','left','right'].includes(scene.world_view.facing)?scene.world_view.facing:'down') as FarmerFacing;
   const order = scene.world_view.quest_order ?? [];
   this.scene = {...scene,world_view:{...scene.world_view,entities:scene.world_view.entities.map(e => ({...e,locked:e.locked || !!e.challenge_id && order.slice(0,Math.max(0,order.indexOf(e.challenge_id))).some(id => !scene.progress.completed.includes(id))}))}};
   const w = this.scene.world_view;
@@ -131,7 +147,7 @@ export class WorldRenderer {
  private entityAt(p: Position) {
   return this.scene.world_view.entities.find(e => {
    const person=e.kind==='mentor'||e.kind==='guide';
-   return Math.abs(e.position.x+.5-p.x)<(person ? .42 : .56)&&p.y>=e.position.y+(person?-.35:e.kind==='portal'?-.5:-.84)&&p.y<=e.position.y+.78;
+   return Math.abs(e.position.x+.5-p.x)<(person ? ACTOR_TARGET_WIDTH/2 : .56)&&p.y>=e.position.y+(person?.5-ACTOR_HEIGHT:e.kind==='portal'?-.5:-.84)&&p.y<=e.position.y+.78;
   });
  }
  private syncLabels() {
@@ -149,11 +165,11 @@ export class WorldRenderer {
     this.labels.append(b);
    }
    b.className = `pixel-place${e.completed?' is-complete':''}${e.locked?' is-locked':''}`;
-   const person=e.kind==='mentor'||e.kind==='guide',targetHeight=person?1.05:e.kind==='portal'?1.25:1.6;
+   const person=e.kind==='mentor'||e.kind==='guide',targetHeight=person?ACTOR_HEIGHT+.275:e.kind==='portal'?1.25:1.6;
    b.style.left=`${(e.position.x+.5)/width*100}%`;b.style.top=`${(e.position.y+.775-targetHeight/2)/height*100}%`;
-   b.style.width=`${(person ? .85 : 1.1)/width*100}%`;b.style.height=`${targetHeight/height*100}%`;
+   b.style.width=`${(person ? ACTOR_TARGET_WIDTH : 1.1)/width*100}%`;b.style.height=`${targetHeight/height*100}%`;
    b.textContent='';
-   b.setAttribute('aria-label',`${e.name}${e.locked?'，尚未解锁':e.completed?'，已完成':'，走近并交互'}`);
+   b.setAttribute('aria-label',`${e.name}${e.completed?'，已完成':''}${e.locked?'，尚未解锁':`，点击走近，按 E ${this.entityAction(e)}`}`);
   }
   old.forEach(b=>b.remove());this.updateContext();
  }
@@ -173,11 +189,11 @@ export class WorldRenderer {
    const tile=tileAt(x,y),px=x*TILE,py=y*TILE;
    if(tile===3) {
     // Fine earth grain stays subtle while a few pebbles catch the sun.
-    for(let n=0;n<72;n++){
+    for(let n=0;n<20;n++){
      const ax=px+Math.floor(randomAt(x,y,n+150)*TILE),ay=py+Math.floor(randomAt(y,x,n+250)*TILE);
      rect(c,n%3===0?p.pathLight:p.pathShade,ax,ay,1,1);
     }
-    for(let n=0;n<7;n++){
+    for(let n=0;n<4;n++){
      const ax=px+Math.floor(randomAt(x,y,n)*30),ay=py+Math.floor(randomAt(y,x,n+43)*30);
      rect(c,n%4===0?p.pathShade:p.pathLight,ax,ay,n%3===0?3:2,1);
      if(n%5===0)rect(c,p.pathLight,ax,ay-1,2,1);
@@ -195,6 +211,7 @@ export class WorldRenderer {
      for(let n=0;n<3;n++){const len=5-n*2;rect(c,p.grass,px+(dx<0?0:TILE-len),py+(dy<0?n:TILE-n-1),len,1);}
     }
    } else if(tile===2) {
+    if(drawRegionFurniture(c,w.id,w.tiles,x,y))continue;
     const north=tileAt(x,y-1)!==2,south=tileAt(x,y+1)!==2,west=tileAt(x-1,y)!==2,east=tileAt(x+1,y)!==2;
     if(!north&&!west)rect(c,p.water,px,py,TILE,TILE);
     for(let n=0;n<8;n++){
@@ -215,7 +232,7 @@ export class WorldRenderer {
     }
    } else if(p.floor==='meadow'||p.floor==='mosaic') {
     // Leafy tufts sit in organic groups, instead of a regular dusting of dots.
-    for(let n=0;n<7;n++){
+    for(let n=0;n<3;n++){
      const ax=px+Math.floor(randomAt(x,y,n+80)*31),ay=py+Math.floor(randomAt(y,x,n+100)*31),size=3+Math.floor(randomAt(x,y,n+111)*5);
      for(let dy=-size;dy<=size;dy+=2)for(let dx=-size;dx<=size;dx+=2){
       if(dx*dx+dy*dy>size*size||!grassAt(ax+dx,ay+dy))continue;
@@ -235,52 +252,73 @@ export class WorldRenderer {
  }
 
  private tree(c: CanvasRenderingContext2D,x:number,y:number,variant:number) {
-  const id=this.scene.world_view.id,key=`${id}:${variant%12}`;
+  const world=this.scene.world_view,id=world.id,border=x===0||y===0||x===world.width-1||y===world.height-1;
+  const key=`${id}:${border?`${x}:${y}:${world.width}:${world.height}`:variant%12}`;
   let sprite=this.treeSprites.get(key);
   if(!sprite){
    sprite=document.createElement('canvas');sprite.width=48;sprite.height=72;
    const brush=sprite.getContext('2d')!;brush.imageSmoothingEnabled=false;
    brush.translate(8,36);
-   if(!drawRegionObstacle(brush,id,0,0,variant%12))drawPixelTree(brush,16,16,.65,variant%4===0,true);
+   brush.save();brush.translate(-x*TILE,-y*TILE);
+   const boundary=drawRegionBoundary(brush,id,world.tiles,x,y);brush.restore();
+   if(!boundary&&!drawRegionObstacle(brush,id,0,0,variant%12))drawPixelTree(brush,16,16,.65,variant%4===0,true);
    this.treeSprites.set(key,sprite);
   }
   c.drawImage(sprite,Math.round(x*TILE)-8,Math.round(y*TILE)-36);
  }
 
+ private entityNearby(entity: Entity) {
+  return Math.hypot(entity.position.x-this.displayed.x,entity.position.y-this.displayed.y)<=1.1;
+ }
+
+ private entityAction(entity: Entity): string {
+  return entity.kind==='mentor'||entity.kind==='guide'?'交谈':entity.challenge_id?'打开工作台':'交互';
+ }
+
  private contextEntity() {
   const entities=this.scene.world_view.entities;
   const explicit=entities.find(e=>e.id===(this.focus??this.hover));
-  if(explicit)return explicit;
-  return entities.filter(e=>Math.hypot(e.position.x-this.displayed.x,e.position.y-this.displayed.y)<=1.1)
-   .sort((a,b)=>Math.hypot(a.position.x-this.displayed.x,a.position.y-this.displayed.y)-Math.hypot(b.position.x-this.displayed.x,b.position.y-this.displayed.y))[0]??null;
+  if(explicit&&this.entityNearby(explicit))return explicit;
+  return entities.filter(e=>this.entityNearby(e))
+   .sort((a,b)=>Math.hypot(a.position.x-this.displayed.x,a.position.y-this.displayed.y)-Math.hypot(b.position.x-this.displayed.x,b.position.y-this.displayed.y))[0]??explicit??null;
  }
 
  private updateContext() {
-  if(this.exit&&(this.exitHover||Math.hypot(this.exit.x-this.displayed.x,this.exit.y-this.displayed.y)<.9)){
-   const signature='region-exit';
-   if(this.hintSignature!==signature){this.hintSignature=signature;this.hint.replaceChildren();const label=document.createElement('span');label.textContent='回农场';this.hint.append(label);const key=document.createElement('kbd');key.textContent='↓';this.hint.append(key);}
-   const w=this.scene.world_view;this.hint.style.left=`${(this.exit.x+.5)/w.width*100}%`;this.hint.style.top=`${(this.exit.y+.1)/w.height*100}%`;this.hint.dataset.entity='region-exit';this.hint.hidden=false;return;
+  const interactionHint=this.interactionHint;
+  if(interactionHint!==this.lastInteractionHint){this.lastInteractionHint=interactionHint;this.onContextChange(interactionHint);}
+  const entity=this.contextEntity(),nearby=!!entity&&this.entityNearby(entity);
+  if(this.exit&&(this.exitNearby||this.exitHover&&!nearby)){
+   const close=this.exitNearby,signature=`region-exit:${close}`;
+   if(this.hintSignature!==signature){
+    this.hintSignature=signature;this.hint.replaceChildren();
+    if(close){const key=document.createElement('kbd');key.textContent='E';this.hint.append(key);}
+    const label=document.createElement('span');label.textContent=close?'出门':'出口';this.hint.append(label);
+   }
+   const w=this.scene.world_view;this.hint.style.left=`${(this.exit.x+.5)/w.width*100}%`;this.hint.style.top=`${(this.exit.y-.75)/w.height*100}%`;this.hint.dataset.entity='region-exit';this.hint.hidden=false;return;
   }
-  const entity=this.contextEntity();
   if(!entity){this.hint.hidden=true;this.hintSignature='';return;}
-  const nearby=Math.hypot(entity.position.x-this.displayed.x,entity.position.y-this.displayed.y)<=1.1;
   const name=entity.kind==='mentor'||entity.kind==='guide'?entity.name.split('·').at(-1)!.trim():entity.name.replace(/^公会/,'');
   const signature=`${entity.id}:${nearby}:${entity.locked}`;
   if(signature!==this.hintSignature){
    this.hintSignature=signature;this.hint.replaceChildren();
-   const label=document.createElement('span');label.textContent=name;this.hint.append(label);
    if(nearby&&!entity.locked){const key=document.createElement('kbd');key.textContent='E';this.hint.append(key);}
+   const label=document.createElement('span');label.textContent=nearby?(entity.locked?'尚未解锁':this.entityAction(entity)):name;this.hint.append(label);
   }
   const w=this.scene.world_view;
   this.hint.style.left=`${Math.max(8,Math.min(92,(entity.position.x+.5)/w.width*100))}%`;
-  this.hint.style.top=`${Math.max(7,(entity.position.y-(entity.kind==='mentor'||entity.kind==='guide' ? .95 : 1.2))/w.height*100)}%`;
+  this.hint.style.top=`${Math.max(7,(entity.position.y-(entity.kind==='mentor'||entity.kind==='guide' ? ACTOR_HINT_OFFSET : 1.2))/w.height*100)}%`;
   this.hint.dataset.entity=entity.id;this.hint.hidden=false;
  }
 
- private entity(c:CanvasRenderingContext2D,e:Entity) {
+ private entity(c:CanvasRenderingContext2D,e:Entity,time:number) {
   const x=e.position.x*TILE,y=e.position.y*TILE;
   const done=e.completed,locked=e.locked;
-  if(e.kind==='mentor'||e.kind==='guide')drawFarmer(c,x+TILE/2,y+TILE/2,{facing:'down',distance:0,moving:false,mentor:true,scale:1});
+  if(e.kind==='mentor'||e.kind==='guide'){
+   const dx=this.displayed.x-e.position.x,dy=this.displayed.y-e.position.y;
+   const facing:FarmerFacing=Math.abs(dx)+Math.abs(dy)>5?'down':Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down';
+   c.save();c.translate(x+TILE/2,y+TILE/2);c.scale(ACTOR_SCALE,ACTOR_SCALE);
+   drawResident(c,0,0,this.scene.world_view.id,this.reduced?0:time,facing);c.restore();
+  }
   else if(e.kind==='portal') {
    // A carved garden gate with stone footings and a leafy arch.
    rect(c,'#493d4e44',x+1,y+25,34,6);rect(c,'#596260',x+1,y+21,8,7);rect(c,'#8e9480',x+1,y+20,7,3);rect(c,'#c2b998',x+2,y+20,4,1);
@@ -322,8 +360,11 @@ export class WorldRenderer {
    const dx=player.x-previous.x,dy=player.y-previous.y,distance=Math.hypot(dx,dy);
    if(distance>.0001&&distance<2){
     this.stride+=distance*TILE;this.movedUntil=t+55;
-    if(Math.abs(dx)>Math.abs(dy)+.0001)this.facing=dx<0?'left':'right';
-    else if(Math.abs(dy)>.0001)this.facing=dy<0?'up':'down';
+    // Preserve the current facing axis near a diagonal. Prediction corrections
+    // can otherwise alternate front and side sprites on consecutive frames.
+    const ax=Math.abs(dx),ay=Math.abs(dy),side=this.facing==='left'||this.facing==='right';
+    const horizontal=ax>ay*1.2||ay<.0001,vertical=ay>ax*1.2||ax<.0001;
+    this.facing=horizontal||!vertical&&side?(dx<0?'left':'right'):(dy<0?'up':'down');
    }
    this.displayed=player;
    this.canvas.dataset.playerX=String(player.x);this.canvas.dataset.playerY=String(player.y);
@@ -337,8 +378,8 @@ export class WorldRenderer {
     if(this.exit&&y===w.height-1&&Math.abs(x-this.exit.x)<.75)continue;
     objects.push({y,paint:()=>this.tree(c,x,y,x*11+y*7)});
    }
-   for(const e of w.entities)objects.push({y:e.position.y,paint:()=>this.entity(c,e)});
-   objects.push({y:player.y,paint:()=>drawFarmer(c,(player.x+.5)*TILE,(player.y+.5)*TILE,{facing:this.facing,distance:this.stride,moving:moving&&!this.reduced,scale:1})});
+   for(const e of w.entities)objects.push({y:e.position.y,paint:()=>this.entity(c,e,t)});
+   objects.push({y:player.y,paint:()=>drawFarmer(c,(player.x+.5)*TILE,(player.y+.5)*TILE,{facing:this.facing,distance:this.stride,moving:moving&&!this.reduced,scale:ACTOR_SCALE})});
    objects.sort((a,b)=>a.y-b.y).forEach(o=>o.paint());
    this.updateContext();
   }

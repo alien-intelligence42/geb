@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickWorld, expectLiveWorld } from './world-helpers.js';
+import { clickWorld, expectLiveWorld, interactAtEntity, interactWithQuest, openFarmConversation } from './world-helpers.js';
 
 const benchmarkIds = ['arc12', 'arc3', 'bfcl', 'gaia', 'gsm8k', 'livecodebench', 'math', 'osworld', 'swebench', 'webarena'];
 const position = canvas => canvas.evaluate(element => ({
@@ -72,8 +72,9 @@ test('Every benchmark sign has a traversable route from the other farm destinati
     const before = await position(canvas);
     await page.getByRole('button', { name: '查看整幅农场地图', exact: true }).click();
     await sign.click();
-    await expect(page.locator('#farm-detail')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('#farm-detail h2')).toHaveText(name);
+    await openFarmConversation(page);
+    await expect(page.locator('.farm-door-head')).toContainText(name);
+    await expect(page.locator('.farm-door-head img')).toBeVisible();
     await expect(page.locator('[data-farm-enter]')).toBeEnabled();
     const after = await position(canvas);
     expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(20);
@@ -89,7 +90,7 @@ test('A farm destination preserves evaluated progress, return position, resume a
   const origin = await position(canvas);
   await page.getByRole('button', { name: '查看整幅农场地图', exact: true }).click();
   await page.locator('[data-farm-location="gsm8k"]').click();
-  await expect(page.locator('#farm-detail')).toBeVisible({ timeout: 20000 });
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   const arrival = await position(canvas);
   expect(Math.hypot(arrival.x - origin.x, arrival.y - origin.y)).toBeGreaterThan(40);
@@ -100,8 +101,9 @@ test('A farm destination preserves evaluated progress, return position, resume a
   expect(initial.world_view.id).toBe('gsm8k');
   const mentor = initial.world_view.entities.find(entity => entity.kind === 'mentor');
   await clickWorld(page.locator('#world'), mentor.position.x, mentor.position.y);
+  await interactAtEntity(page, 'mentor');
   await page.getByRole('button', { name: '接受委托', exact: true }).click();
-  await page.locator('[data-quest-entity="gsm8k-s1"]').click();
+  await interactWithQuest(page, 'gsm8k-s1');
   await expect(page.locator('.bench[data-kind="ledger"]')).toBeVisible();
   await expect(page.locator('.bench-prompt')).toContainText('Janet');
   await page.locator('#answer-input').fill('18');
@@ -156,7 +158,7 @@ test('A 390px farm keeps touch movement and destination navigation inside the vi
   await page.getByRole('button', { name: '查看整幅农场地图', exact: true }).click();
   await page.locator('[data-farm-location="gsm8k"]').click();
   await expect(page.getByRole('button', { name: '查看整幅农场地图', exact: true })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#farm-detail')).toBeVisible({ timeout: 20000 });
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   const enter = await page.locator('[data-farm-enter]').boundingBox();
   expect(enter.y + enter.height).toBeLessThanOrEqual(844);

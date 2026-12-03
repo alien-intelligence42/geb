@@ -5,6 +5,9 @@ const FOOT_X: f64 = 0.18;
 const FOOT_Y: f64 = 0.12;
 const ENTITY_X: f64 = 0.38;
 const ENTITY_Y: f64 = 0.35;
+// A 32px tile's worktable legs extend 21px from its center. Keep tall props
+// and tabletop overhang out of the ground collider.
+const STATION_X: f64 = 21.0 / 32.0;
 const EPSILON: f64 = 1e-9;
 
 pub(super) fn free_tile(world: &WorldView, p: Position) -> bool {
@@ -22,7 +25,7 @@ pub(super) fn free_tile(world: &WorldView, p: Position) -> bool {
 
 /// Feet collide with terrain, not the tall artwork above them. Horizontal and
 /// vertical sweeps separately permit natural sliding along walls and corners.
-fn can_stand(world: &WorldView, p: WalkPosition) -> bool {
+fn can_stand_with(world: &WorldView, p: WalkPosition, wide_stations: bool) -> bool {
     if !p.x.is_finite()
         || !p.y.is_finite()
         || p.x - FOOT_X < -0.5
@@ -50,9 +53,41 @@ fn can_stand(world: &WorldView, p: WalkPosition) -> bool {
         }
     }
     !world.entities.iter().any(|e| {
-        (p.x - f64::from(e.position.x)).abs() < FOOT_X + ENTITY_X - EPSILON
+        let half_x = if wide_stations && (e.kind == "station" || e.challenge_id.is_some()) {
+            STATION_X
+        } else {
+            ENTITY_X
+        };
+        (p.x - f64::from(e.position.x)).abs() < FOOT_X + half_x - EPSILON
             && (p.y - f64::from(e.position.y)).abs() < FOOT_Y + ENTITY_Y - EPSILON
     })
+}
+
+fn can_stand(world: &WorldView, p: WalkPosition) -> bool {
+    can_stand_with(world, p, true)
+}
+
+// Older saves could stand beside a desk inside its newly solid legs. Move
+// only those formerly valid feet to the closest edge, never through the desk.
+fn restore_footing(world: &WorldView, p: WalkPosition) -> Option<WalkPosition> {
+    if can_stand(world, p) {
+        return Some(p);
+    }
+    if !can_stand_with(world, p, false) {
+        return None;
+    }
+    world.entities.iter().filter_map(|e| {
+        if e.kind != "station" && e.challenge_id.is_none() {
+            return None;
+        }
+        let dx = p.x - f64::from(e.position.x);
+        let candidate = WalkPosition {
+            x: f64::from(e.position.x) + dx.signum() * (FOOT_X + STATION_X),
+            y: p.y,
+        };
+        ((candidate.x - p.x).abs() <= STATION_X - ENTITY_X + EPSILON
+            && can_stand(world, candidate)).then_some(candidate)
+    }).min_by(|a, b| (a.x - p.x).abs().total_cmp(&(b.x - p.x).abs()))
 }
 
 pub(super) fn advance(
@@ -70,9 +105,7 @@ pub(super) fn advance(
     {
         return Err("行走方向须为 -1 到 1，时长须为 1–200 毫秒");
     }
-    if !can_stand(world, start) {
-        return Err("当前行走位置不可通行");
-    }
+    let start = restore_footing(world, start).ok_or("当前行走位置不可通行")?;
     let length = dx.hypot(dy);
     if length > 1.0 {
         dx /= length;

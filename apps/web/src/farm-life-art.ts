@@ -1,9 +1,11 @@
 import { FARM_HEIGHT, FARM_LOCATIONS, FARM_WIDTH, type FarmLocation } from './farm-art';
+import { drawFarmDecorations } from './farm-reward-art';
 
 /** Cosmetic changes are driven by verified benchmark progress, never by visits. */
 export interface FarmLifeState {
   completed: Record<string, string[]>;
   restored: string[];
+  decorations?: string[];
 }
 
 const palette = {
@@ -188,6 +190,7 @@ function placeReward(ctx: CanvasRenderingContext2D, p: FarmLocation) {
 }
 
 function drawStatic(ctx: CanvasRenderingContext2D, state: FarmLifeState) {
+  drawFarmDecorations(ctx, state.decorations ?? []);
   for (const p of FARM_LOCATIONS) {
     if (!firstStage(state, p.id)) continue;
     placeReward(ctx, p);
@@ -241,7 +244,7 @@ function drawStatic(ctx: CanvasRenderingContext2D, state: FarmLifeState) {
 
 /** Call after drawFarm and before the farmer. All additions preserve navigation. */
 export function drawFarmLife(ctx: CanvasRenderingContext2D, time: number, state: FarmLifeState) {
-  const nextSignature = FARM_LOCATIONS.map(p => `${firstStage(state, p.id) ? 1 : 0}:${stageCount(state, p.id)}`).join('|') + '/' + projectIds.filter(id => state.restored.includes(id)).join('|');
+  const nextSignature = FARM_LOCATIONS.map(p => `${firstStage(state, p.id) ? 1 : 0}:${stageCount(state, p.id)}`).join('|') + '/' + projectIds.filter(id => state.restored.includes(id)).join('|') + '/' + [...new Set(state.decorations ?? [])].sort().join('|');
   if (!layer) {
     layer = document.createElement('canvas');
     layer.width = FARM_WIDTH;

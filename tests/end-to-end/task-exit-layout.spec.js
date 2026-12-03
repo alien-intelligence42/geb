@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickWorld, expectLiveWorld } from './world-helpers.js';
+import { clickWorld, expectLiveWorld, interactAtEntity, interactWithQuest, openFarmConversation, confirmRegionExit } from './world-helpers.js';
 
 async function observation(page) {
   return page.evaluate(async () => {
@@ -23,19 +23,21 @@ async function enterLedger(page) {
   await page.locator('[data-farm-board]').click();
   await page.locator('[data-project-select="first-stall"]').click();
   await page.locator('[data-project-go="gsm8k"]').click();
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   await page.locator('[data-farm-enter]').click();
   await expect(page.locator('#farm-screen')).toBeHidden();
   await expectLiveWorld(page.locator('#world'));
   const resident = (await observation(page)).world_view.entities.find(entity => entity.id === 'mentor');
   await clickWorld(page.locator('#world'), resident.position.x, resident.position.y);
+  await interactAtEntity(page, 'mentor');
   await page.getByRole('button', { name: '接受委托', exact: true }).click();
   await expect.poll(async () => (await observation(page)).progress.quest_started).toBe(true);
 }
 
 async function openWorkbench(page) {
   await page.locator('[data-hud-tab="quest"]').click();
-  await page.locator('[data-quest-entity="gsm8k-s1"]').click();
+  await interactWithQuest(page, 'gsm8k-s1');
   await expect(page.locator('.bench[data-kind="ledger"]')).toBeVisible();
 }
 
@@ -119,6 +121,7 @@ test('Leaving a task restores walking and keeps attempts, hints, tool state and 
   await page.keyboard.press('Escape');
   await expectLeftTask(page);
   await page.locator('[data-region-exit]').click();
+  await confirmRegionExit(page);
   await expect(page.locator('#farm-screen')).toBeVisible();
   await expect.poll(async () => (await observation(page)).status).toBe('PAUSED');
   expect((await observation(page)).challenge).toBeNull();
@@ -134,7 +137,7 @@ test('Leaving a task restores walking and keeps attempts, hints, tool state and 
   await expect(page.locator('#tape-expr')).toHaveValue('(16 - 3 - 4) * 2');
 });
 
-test('Walking through the south exit returns to the farm and resuming does not immediately send the player back', async ({ page }) => {
+test('Walking to the south exit waits for E and resuming stays inside the room', async ({ page }) => {
   await openFarm(page);
   await page.locator('#start-human').click();
   await expectLiveWorld(page.locator('#world'));
@@ -142,10 +145,17 @@ test('Walking through the south exit returns to the farm and resuming does not i
   await page.locator('#world').focus();
   await page.keyboard.down('ArrowDown');
   try {
-    await expect(page.locator('#farm-screen')).toBeVisible({ timeout: 5000 });
+    await expect.poll(async () => {
+      const world = (await observation(page)).world_view;
+      return (world.walk_position ?? world.player).y;
+    }).toBeGreaterThan(9.8);
   } finally {
     await page.keyboard.up('ArrowDown');
   }
+  await expect(page.locator('#farm-screen')).toBeHidden();
+  expect((await observation(page)).status).toBe('RUNNING');
+  await confirmRegionExit(page);
+  await expect(page.locator('#farm-screen')).toBeVisible();
   await expect.poll(async () => (await observation(page)).status).toBe('PAUSED');
   const exited = await observation(page);
   expect(exited.world_view.walk_position.y).toBeGreaterThan(9.8);
@@ -154,8 +164,6 @@ test('Walking through the south exit returns to the farm and resuming does not i
   await expect(page.locator('#farm-screen')).toBeHidden();
   await expect.poll(async () => (await observation(page)).status).toBe('RUNNING');
   await expectLiveWorld(page.locator('#world'));
-  // Let rendering and the next movement acknowledgement run at the saved exit.
-  await page.waitForTimeout(500);
   await expect(page.locator('#farm-screen')).toBeHidden();
   expect((await observation(page)).run_id).toBe(runId);
   await page.locator('#world').focus();
@@ -193,16 +201,17 @@ for (const viewport of [
     await expectOneScreen(page);
     await expectWithinViewport(page.locator('[data-leave-task]'));
     await expectWithinViewport(page.locator('[data-task-home]'));
-    await expectWithinViewport(page.getByRole('button', { name: '提交数字', exact: true }));
     if (viewport.width <= 900) {
-      await page.locator('[data-bench-tab="brief"]').click();
+      await expect(page.locator('.bench')).toHaveAttribute('data-bench-view', 'brief');
       await expect(page.locator('.bench-prompt')).toBeVisible();
       await expect(page.locator('.bench-env')).toBeHidden();
+      await expectWithinViewport(page.locator('[data-bench-start]'));
       await expectOneScreen(page);
-      await page.locator('[data-bench-tab="work"]').click();
+      await page.locator('[data-bench-start]').click();
       await expect(page.locator('#answer-input')).toBeVisible();
       await expect(page.locator('.bench-brief')).toBeHidden();
     }
+    await expectWithinViewport(page.getByRole('button', { name: '提交数字', exact: true }));
     await page.locator('#answer-input').fill('18');
     await expectOneScreen(page);
     const answerBox = await page.locator('#answer-input').boundingBox();

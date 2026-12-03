@@ -121,6 +121,54 @@ fn npc_footprint_stops_motion_and_keeps_legacy_anchor_on_a_free_tile() {
 }
 
 #[test]
+fn worktable_legs_block_sideways_walks_but_adjacent_interaction_stays_reachable() {
+    let mut game = fixture(|state| {
+        state["world"]["entities"] = json!([entity("supply", 4, 3, Some("supply"))]);
+        state["progress"]["quest_started"] = json!(true);
+    });
+    for _ in 0..5 {
+        walk(&mut game, 1.0, 0.0, 200);
+    }
+    let p = game.observe().world_view.walk_position.unwrap();
+    let edge = 4.0 - 21.0 / 32.0 - 0.18;
+    assert!(p.x <= edge + 1e-9 && p.x > edge - 0.041, "{p:?}");
+    close(p.y, 3.0);
+    // The side approach still fits the usual E interaction distance.
+    assert!((4.0 - p.x).abs() < 1.1);
+    step(&mut game, Action::Interact { entity_id: "supply".into() }).unwrap();
+    assert!(game.observe().challenge.is_some());
+}
+
+#[test]
+fn old_side_of_desk_save_recovers_to_its_own_edge_without_crossing_the_desk() {
+    for side in [-1.0, 1.0] {
+        let mut game = fixture(|state| {
+            state["world"]["entities"] = json!([entity("supply", 4, 3, Some("supply"))]);
+            state["world"]["walk_position"] = json!({"x":4.0 + side * 0.6,"y":3.0});
+        });
+        let p = walk(&mut game, -side, 0.0, 100);
+        close(p.x, 4.0 + side * (21.0 / 32.0 + 0.18));
+        close(p.y, 3.0);
+        let q = walk(&mut game, side, 0.0, 100);
+        close(q.x, p.x + side * 0.3);
+    }
+}
+
+#[test]
+fn desk_recovery_never_accepts_an_old_invalid_entity_or_wall_position() {
+    for inside_wall in [false, true] {
+        let mut game = fixture(|state| {
+            state["world"]["entities"] = json!([entity("supply", 4, 3, Some("supply"))]);
+            state["world"]["walk_position"] = json!({"x":if inside_wall { 3.4 } else { 3.8 },"y":3.0});
+            if inside_wall { state["world"]["tiles"][3][3] = json!(1); }
+        });
+        let before = serde_json::to_value(&game).unwrap();
+        assert!(step(&mut game, Action::Walk { dx: -1.0, dy: 0.0, dt_ms: 100 }).is_err());
+        assert_eq!(serde_json::to_value(game).unwrap(), before);
+    }
+}
+
+#[test]
 fn malformed_walk_inputs_are_atomic() {
     let mut game = fixture(|_| {});
     let before = serde_json::to_value(&game).unwrap();

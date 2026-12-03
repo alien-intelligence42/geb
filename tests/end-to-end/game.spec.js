@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickWorld, expectLiveWorld, lookAtWorld, projectWorld } from './world-helpers.js';
+import { clickWorld, expectLiveWorld, lookAtWorld, projectWorld, interactAtEntity, interactWithQuest } from './world-helpers.js';
 
 async function startHuman(page) {
  await page.goto('/');await expect(page.locator('#connection')).toHaveText('本地核心已连接');
@@ -8,20 +8,21 @@ async function startHuman(page) {
 }
 async function terminal(page,x,y) {
  await clickWorld(page.locator('#world'),x,y,.6);
+ await interactAtEntity(page, 'mentor');
 }
 async function finishChapter(page) {
  await terminal(page,7,5);await expect(page.locator('#event-log')).toContainText('艾琳：');await page.getByRole('button',{name:'接受委托',exact:true}).click();
- await page.locator('[data-quest-entity="supply"]').click();await expect(page.locator('#panel')).toBeVisible();await expect(page.locator('#panel')).toContainText('远征队的补给');
+ await interactWithQuest(page, 'supply');await expect(page.locator('#panel')).toBeVisible();await expect(page.locator('#panel')).toContainText('远征队的补给');
  await page.locator('#answer-input').fill('48');await page.getByRole('button',{name:'验证答案',exact:true}).click();await expect(page.locator('.challenge-feedback')).toContainText('验证未通过');
  await page.locator('#answer-input').fill('49');await page.getByRole('button',{name:'验证答案',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('1 / 3');
- await page.locator('[data-quest-entity="runes"]').click();await expect(page.locator('#panel')).toContainText('镜中的符文');
+ await interactWithQuest(page, 'runes');await expect(page.locator('#panel')).toContainText('镜中的符文');
  for(const cell of ['2,0','1,1','1,2','2,2'])await page.locator(`[data-cell="${cell}"]`).click();
  await page.getByRole('button',{name:'验证答案',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('2 / 3');
- await page.locator('[data-quest-entity="control"]').click();await expect(page.locator('#panel')).toContainText('唤醒传送网络');
+ await interactWithQuest(page, 'control');await expect(page.locator('#panel')).toContainText('唤醒传送网络');
  await page.getByRole('switch',{name:'传送网络',exact:true}).click();await expect(page.locator('#toast')).toContainText('依赖未满足');
  for(const name of ['主电源','冷却系统','传送网络']){await page.getByRole('switch',{name,exact:true}).click();await expect(page.getByRole('switch',{name,exact:true})).toHaveAttribute('aria-checked','true');}
  await page.getByRole('button',{name:'验证设备',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('3 / 3');
- await page.locator('[data-quest-entity="guild_portal"]').click();await expect(page.locator('#panel')).toContainText('传送门，再次点亮。');await expect(page.locator('#panel')).toContainText('450');
+ await interactWithQuest(page, 'guild_portal');await expect(page.locator('#panel')).toContainText('传送门，再次点亮。');await expect(page.locator('#panel')).toContainText('450');
 }
 
 test('Human completes the chapter through visible UI, rejects wrong answers and replays',async({page})=>{
@@ -116,13 +117,13 @@ test('Refresh restores the exact session and replay can start another expedition
 
 async function startImported(page,pack){
  await startHuman(page);await page.getByRole('button',{name:/远征地图/}).click();await page.locator(`[data-tasks="${pack}"]`).click();await page.locator(`[data-import-human="${pack==='gsm8k'?'qa-gsm':'qa-arc'}"]`).click();
- await terminal(page,7,5);await page.getByRole('button',{name:'接受委托',exact:true}).click();await page.locator('[data-quest-entity]:not([data-quest-entity="guild_portal"])').first().click();await expect(page.locator('#panel')).toBeVisible();
+ await terminal(page,7,5);await page.getByRole('button',{name:'接受委托',exact:true}).click();await interactWithQuest(page, await page.locator('[data-quest-entity]:not([data-quest-entity="guild_portal"])').first().getAttribute('data-quest-entity'));await expect(page.locator('#panel')).toBeVisible();
 }
 
 test('Human imported arithmetic task is independently evaluated and exports provenance',async({page})=>{
  await startImported(page,'gsm8k');await expect(page.locator('#panel')).toContainText('UNVERIFIED');await expect(page.locator('.bench-origin')).toHaveText('测试样例');await page.locator('#tape-expr').fill('3 * 4');await page.getByRole('button',{name:'记一步',exact:true}).click();await expect(page.locator('.tape')).toContainText('12');
  await page.locator('#answer-input').fill('11');await page.getByRole('button',{name:'提交数字',exact:true}).click();await expect(page.locator('.challenge-feedback')).toContainText('验证未通过');
- await page.locator('#answer-input').fill('12');await page.getByRole('button',{name:'提交数字',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await page.locator('[data-quest-entity="guild_portal"]').click();await expect(page.locator('#panel')).toContainText('UNVERIFIED');await expect(page.locator('#panel')).toContainText('geb-static-v2');
+ await page.locator('#answer-input').fill('12');await page.getByRole('button',{name:'提交数字',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await interactWithQuest(page, 'guild_portal');await expect(page.locator('#panel')).toContainText('UNVERIFIED');await expect(page.locator('#panel')).toContainText('geb-static-v2');
 });
 
 test('ARC source task supports ten colors, resizing and all test inputs on mobile',async({page})=>{
@@ -131,7 +132,7 @@ test('ARC source task supports ten colors, resizing and all test inputs on mobil
   await page.locator('#arc-test').selectOption(String(index));await page.locator('#arc-cols').fill('2');await page.locator('#arc-resize').click();await page.locator(`[data-arc-color="${color}"]`).click();await page.locator('[data-arc-cell="0,0"]').click();await page.locator('[data-arc-cell="1,0"]').click();
  }
  await page.screenshot({path:'test-results/arc-mobile.png',fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
- await page.getByRole('button',{name:'提交 2 个输出',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('1 / 1');await page.locator('[data-quest-entity="guild_portal"]').click();await expect(page.locator('#panel')).toContainText('UNVERIFIED');
+ await page.getByRole('button',{name:'提交 2 个输出',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();await expect(page.locator('#rune-count')).toHaveText('1 / 1');await interactWithQuest(page, 'guild_portal');await expect(page.locator('#panel')).toContainText('UNVERIFIED');
  await page.getByRole('button',{name:'回看远征',exact:true}).click();
  for(let i=0;i<30;i++){await page.locator('#step').click();if(await page.locator('.arc-workspace').isVisible())break;}
  await expect(page.locator('.arc-workspace')).toBeVisible();await expect(page.locator('.arc-workspace > div').nth(1).locator('.arc-color-0')).toHaveCount(1);

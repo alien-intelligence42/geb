@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickWorld, expectLiveWorld } from './world-helpers.js';
+import { clickWorld, expectLiveWorld, interactAtEntity, interactWithQuest, openFarmConversation } from './world-helpers.js';
 
 async function observation(page, requestedId) {
   return page.evaluate(async requestedId => {
@@ -31,6 +31,7 @@ async function openBoard(page, project = 'first-stall') {
 async function enterFromBoard(page, pack, project = 'first-stall') {
   await openBoard(page, project);
   await page.locator(`[data-project-go="${pack}"]`).click();
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('[data-farm-enter]')).toBeEnabled();
   await page.locator('[data-farm-enter]').click();
@@ -44,6 +45,7 @@ async function acceptResident(page) {
   const current = await observation(page);
   const resident = current.world_view.entities.find(entity => entity.id === 'mentor');
   await clickWorld(page.locator('#world'), resident.position.x, resident.position.y);
+  await interactAtEntity(page, 'mentor');
   await expect(page.locator('#panel-content')).toContainText(resident.name.split('·').at(-1).trim());
   await page.getByRole('button', { name: '接受委托', exact: true }).click();
   await expect.poll(async () => (await observation(page)).progress.quest_started).toBe(true);
@@ -51,13 +53,14 @@ async function acceptResident(page) {
 
 async function openLedger(page) {
   await acceptResident(page);
-  await page.locator('[data-quest-entity="gsm8k-s1"]').click();
+  await interactWithQuest(page, 'gsm8k-s1');
   await expect(page.locator('.bench[data-kind="ledger"]')).toBeVisible();
   await expect(page.locator('.bench-prompt')).toContainText('Janet');
   await expect(page.locator('.farm-commission')).toContainText('米洛');
 }
 
 async function submitLedger(page, answer) {
+  if(await page.locator('[data-bench-start]').isVisible())await page.locator('[data-bench-start]').click();
   await page.locator('#answer-input').fill(answer);
   await page.getByRole('button', { name: '提交数字', exact: true }).click();
 }
@@ -78,6 +81,7 @@ test('A real evaluated commission restores the farm once, survives refresh, and 
   const restore = await openBoard(page);
   await expect(restore).toBeDisabled();
   await page.locator('[data-project-go="gsm8k"]').click();
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   await page.locator('[data-farm-enter]').click();
   await expectLiveWorld(page.locator('#world'));
@@ -94,11 +98,12 @@ test('A real evaluated commission restores the farm once, survives refresh, and 
 
   // The failed attempt remains in the same authoritative workbench on return.
   await page.locator('[data-project-go="gsm8k"]').click();
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   await page.locator('[data-farm-enter]').click();
   await expectLiveWorld(page.locator('#world'));
   expect((await observation(page)).challenge).toBeNull();
-  await page.locator('[data-quest-entity="gsm8k-s1"]').click();
+  await interactWithQuest(page, 'gsm8k-s1');
   await expect(page.locator('.bench[data-kind="ledger"]')).toBeVisible();
   expect((await observation(page)).run_id).toBe(runId);
   expect((await observation(page)).challenge.attempts).toBe(1);
@@ -164,7 +169,7 @@ test('Visiting another resident pauses the previous run and restores its unfinis
   await expect(page.locator('#farm-screen')).toBeVisible();
   await enterFromBoard(page, 'gsm8k');
   expect((await observation(page)).challenge).toBeNull();
-  await page.locator('[data-quest-entity="gsm8k-s1"]').click();
+  await interactWithQuest(page, 'gsm8k-s1');
   await expect(page.locator('.bench[data-kind="ledger"]')).toBeVisible();
   const resumed = await observation(page);
   expect(resumed.run_id).toBe(first.run_id);
@@ -194,6 +199,7 @@ test('A 390px journal keeps project selection, scrolling, and an earned restorat
 
   await page.locator('[data-project-select="first-stall"]').click();
   await page.locator('[data-project-go="gsm8k"]').click();
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   await page.locator('[data-farm-enter]').click();
   await expectLiveWorld(page.locator('#world'));

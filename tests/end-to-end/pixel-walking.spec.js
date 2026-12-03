@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { expectLiveWorld, projectWorld } from './world-helpers.js';
+import { navigation } from '../helpers/farm-geometry.mjs';
 
 const pose = canvas => canvas.evaluate(element => ({
   x: Number(element.dataset.playerX), y: Number(element.dataset.playerY),
@@ -213,6 +214,9 @@ test('Only one short contextual name appears above a character and nearby E inte
 });
 
 test('Farm diagonal movement is normalized and labels stay quiet until full-map overview', async ({ page }) => {
+  // Compare both directions inside the broad village junction, before either
+  // reaches a lawn edge. The rest of the farm now only allows road travel.
+  await page.addInitScript(() => localStorage.setItem('geb.farm.v1', JSON.stringify({ x: 510, y: 398, visited: [] })));
   await page.goto('/');
   const canvas = page.locator('#farm-map');
   await expectLiveWorld(canvas);
@@ -220,25 +224,24 @@ test('Farm diagonal movement is normalized and labels stay quiet until full-map 
   await page.waitForTimeout(180); // Warm the cached farm paint before comparing timed inputs.
   const start = await pose(canvas);
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(300);
   await page.keyboard.up('ArrowRight');
   const straight = distance(start, await pose(canvas));
-  await page.addInitScript(() => localStorage.removeItem('geb.farm.v1'));
   await page.reload();
   await expectLiveWorld(canvas);
   await canvas.focus();
   await page.waitForTimeout(180);
   const next = await pose(canvas);
   await page.keyboard.down('ArrowRight');
-  await page.keyboard.down('ArrowDown');
-  await page.waitForTimeout(400);
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(300);
   await page.keyboard.up('ArrowRight');
-  await page.keyboard.up('ArrowDown');
+  await page.keyboard.up('ArrowUp');
   const diagonal = await pose(canvas);
   expect(distance(next, diagonal) / straight).toBeGreaterThan(.85);
   expect(distance(next, diagonal) / straight).toBeLessThan(1.15);
   expect(diagonal.x - next.x).toBeGreaterThan(15);
-  expect(diagonal.y - next.y).toBeGreaterThan(15);
+  expect(next.y - diagonal.y).toBeGreaterThan(15);
   const signs = page.locator('[data-farm-location]');
   const visibleNames = () => signs.evaluateAll(elements => elements.filter(element => {
     const name = element.querySelector('strong');
@@ -249,25 +252,26 @@ test('Farm diagonal movement is normalized and labels stay quiet until full-map 
   await expect.poll(visibleNames).toBe(10);
 });
 
-test('An older point-collider farm save is relocated safely without losing visits', async ({ page }) => {
-  // This point was legal beside the shop wall, but a 4px-wide footbox overlaps it.
+test('An older grass-side farm save is relocated to a nearby road without losing visits', async ({ page }) => {
+  // This former free-roaming point beside the shop is now an unwalkable lawn.
   const old = { x: 107, y: 180, visited: ['gsm8k'] };
   await page.addInitScript(saved => localStorage.setItem('geb.farm.v1', JSON.stringify(saved)), old);
   await page.goto('/');
   const canvas = page.locator('#farm-map');
   await expectLiveWorld(canvas);
-  await expect.poll(async () => (await pose(canvas)).x).toBeLessThanOrEqual(104);
+  await expect(canvas).toHaveAttribute('data-player-x', /\d/);
   const safe = await pose(canvas);
-  expect(distance(old, safe)).toBeGreaterThan(0);
-  expect(distance(old, safe)).toBeLessThan(16);
+  expect(navigation.canStandOnFarm(safe.x, safe.y)).toBe(true);
+  expect(distance(old, safe)).toBeGreaterThan(30);
+  expect(distance(old, safe)).toBeLessThan(75);
   await expect(page.locator('[data-farm-count]')).toHaveText('1 / 10');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('geb.farm.v1')));
   expect(saved.visited).toEqual(['gsm8k']);
   expect(distance(saved, safe)).toBeLessThan(.1);
   await canvas.focus();
-  await page.keyboard.down('ArrowLeft');
-  await expect.poll(async () => (await pose(canvas)).x).toBeLessThan(safe.x - 12);
-  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await pose(canvas)).x).toBeGreaterThan(safe.x + 12);
+  await page.keyboard.up('ArrowRight');
 });
 
 test('Keyboard activation of a touch direction animates a short walk instead of jumping', async ({ page }) => {
@@ -293,4 +297,67 @@ test('Keyboard activation of a touch direction animates a short walk instead of 
   await expect(canvas).toHaveAttribute('data-moving', 'false');
   await page.waitForTimeout(100);
   expect(distance(finish, await pose(canvas))).toBeLessThan(.1);
+});
+
+test('Facing stays stable while walking diagonally and follows real feet along a road edge', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('geb.farm.v1', JSON.stringify({ x: 690, y: 450, visited: [] })));
+  const recordFacing = (canvas, duration) => canvas.evaluate((element, duration) => new Promise(resolve => {
+    const samples = [], start = performance.now();
+    const frame = now => {
+      samples.push({
+        x: Number(element.dataset.playerX), y: Number(element.dataset.playerY),
+        facing: element.dataset.facing, moving: element.dataset.moving === 'true',
+      });
+      if (now - start >= duration) resolve(samples); else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }), duration);
+
+  const region = await startGuild(page), origin = await pose(region);
+  try {
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(async () => (await pose(region)).x, { intervals: [20] }).toBeGreaterThan(origin.x + .25);
+    await expect(region).toHaveAttribute('data-facing', 'right');
+    await page.keyboard.down('ArrowUp');
+    const diagonal = await recordFacing(region, 400);
+    const first = diagonal[0], last = diagonal.at(-1);
+    expect(last.x - first.x).toBeGreaterThan(.55);
+    expect(first.y - last.y).toBeGreaterThan(.55);
+    expect(diagonal.filter(frame => frame.moving).length).toBeGreaterThan(8);
+    expect([...new Set(diagonal.filter(frame => frame.moving).map(frame => frame.facing))]).toEqual(['right']);
+
+    // Releasing the horizontal input is an intentional turn, not axis jitter.
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(async () => (await pose(region)).y, { intervals: [20] }).toBeLessThan(last.y - .3);
+    await expect(region).toHaveAttribute('data-facing', 'up');
+  } finally {
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.up('ArrowUp');
+  }
+  await settled(page, region);
+
+  await page.locator('[data-farm-home]').click();
+  const farm = page.locator('#farm-map');
+  await expectLiveWorld(farm);
+  await farm.focus();
+  try {
+    // Use the straight east road, away from the diagonal village junction.
+    // The lawn blocks upward travel while the same road stays open to the east.
+    await page.keyboard.down('ArrowUp');
+    await expect.poll(async () => (await pose(farm)).y, { intervals: [20] }).toBeLessThan(440);
+    await expect(farm).toHaveAttribute('data-moving', 'false');
+    const wall = await pose(farm);
+    expect(wall.y).toBeGreaterThanOrEqual(436.9);
+    await page.keyboard.down('ArrowRight');
+    const slide = await recordFacing(farm, 300), end = slide.at(-1);
+    expect(end.x - wall.x).toBeGreaterThan(12);
+    // Diagonal input can close the remaining sub-2px collision sweep gap.
+    expect(Math.abs(end.y - wall.y)).toBeLessThan(2);
+    const moving = slide.slice(1).filter(frame => frame.moving);
+    expect(moving.length).toBeGreaterThan(8);
+    expect([...new Set(moving.map(frame => frame.facing))]).toEqual(['right']);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.up('ArrowUp');
+  }
 });

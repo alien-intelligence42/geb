@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickWorld } from './world-helpers.js';
+import { clickWorld, interactAtEntity, interactWithQuest, openFarmConversation } from './world-helpers.js';
 
 async function observation(page) {
   return page.evaluate(async () => {
@@ -16,6 +16,7 @@ async function enterLocation(page, pack) {
   const overview = page.getByRole('button', { name: '查看整幅农场地图', exact: true });
   if (await overview.getAttribute('aria-pressed') !== 'true') await overview.click();
   await page.locator(`[data-farm-location="${pack}"]`).click();
+  await openFarmConversation(page);
   await expect(page.locator('[data-farm-enter]')).toBeEnabled({ timeout: 20000 });
   await page.locator('[data-farm-enter]').click();
   await expect(page.locator('#farm-screen')).toBeHidden();
@@ -25,7 +26,7 @@ async function enterLocation(page, pack) {
 
 async function openBoard(page) {
   await page.locator('[data-hud-tab="quest"]').click();
-  await page.locator('[data-quest-entity="arc12-s1"]').click();
+  await interactWithQuest(page, 'arc12-s1');
   await expect(page.locator('.bench[data-kind="arc"]')).toBeVisible();
 }
 
@@ -46,6 +47,7 @@ test('Unsubmitted ARC drawing and resized grid survive leaving, another region a
   const first = await enterLocation(page, 'arc12');
   const resident = first.world_view.entities.find(entity => entity.id === 'mentor');
   await clickWorld(page.locator('#world'), resident.position.x, resident.position.y);
+  await interactAtEntity(page, 'mentor');
   await page.getByRole('button', { name: '接受委托', exact: true }).click();
   await openBoard(page);
   await page.locator('[data-arc-color="4"]').click();

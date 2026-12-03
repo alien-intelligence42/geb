@@ -1,7 +1,7 @@
 // Benchmark levels played through the visible workbench. Each region is one
 // benchmark: the test acts as a person would and checks what the evaluator says.
 import { test, expect } from '@playwright/test';
-import { clickWorld } from './world-helpers.js';
+import { clickWorld, interactAtEntity, interactWithQuest } from './world-helpers.js';
 
 const call = (page, suffix) => page.evaluate(async suffix => {
  const id = localStorage.getItem('geb.lastRun'), token = JSON.parse(localStorage.getItem('geb.credentials'))[id];
@@ -13,10 +13,12 @@ async function enter(page, zone) {
  await page.getByRole('button',{name:/远征地图/}).click();await expect(page.locator('.world-card')).toHaveCount(10);
  await page.locator(`[data-zone="${zone}"]`).click();await page.getByRole('button',{name:'亲自探索',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();
  const resident=(await call(page,'observation')).world_view.entities.find(entity=>entity.id==='mentor');
- await clickWorld(page.locator('#world'),resident.position.x,resident.position.y,.6);await expect(page.locator('#event-log')).toContainText(`${resident.name.split('·').at(-1).trim()}：`);await page.getByRole('button',{name:'接受委托',exact:true}).click();
+ await clickWorld(page.locator('#world'),resident.position.x,resident.position.y,.6);
+ await interactAtEntity(page, 'mentor');await expect(page.locator('#event-log')).toContainText(`${resident.name.split('·').at(-1).trim()}：`);await page.getByRole('button',{name:'接受委托',exact:true}).click();
 }
-async function open(page, id, kind) {
- await page.locator(`[data-quest-entity="${id}"]`).click();await expect(page.locator(`.bench[data-kind="${kind}"]`)).toBeVisible();
+async function open(page, id, kind, readFirst = false) {
+ await interactWithQuest(page, id);await expect(page.locator(`.bench[data-kind="${kind}"]`)).toBeVisible();
+ if (!readFirst && await page.locator('[data-bench-start]').isVisible()) await page.locator('[data-bench-start]').click();
 }
 async function passed(page, count, metric) {
  await expect(page.locator('.bench-result')).toBeVisible();await expect(page.locator('.bench-metric')).toContainText(metric);
@@ -48,7 +50,7 @@ test('Regions state what they reproduce and BFCL calls are judged by the AST che
  await page.locator('.doc',{hasText:'musical_ticket.buy'}).getByRole('button').click();await page.locator('#call-1-show').fill('Mamma Mia');await page.locator('#call-1-date').fill('2023-06-30');
  await page.screenshot({path:'test-results/level-bfcl.png',fullPage:true});
  await page.getByRole('button',{name:'提交 2 个调用',exact:true}).click();await passed(page,3,'parallel_multiple');
- await page.locator('[data-quest-entity="guild_portal"]').click();await expect(page.locator('#panel')).toContainText('传送门，再次点亮。');await expect(page.locator('#panel')).toContainText('450');
+ await interactWithQuest(page, 'guild_portal');await expect(page.locator('#panel')).toContainText('今天，帮上大忙了。');await expect(page.locator('#panel')).toContainText('450');
  const result=await call(page,'results');expect(result.provenance.world_version).toBe('0.5.0');expect(result.evaluation_label).toBe('UNVERIFIED');expect(result.verified).toBe(false);
  const replay=JSON.stringify(await call(page,'replay'));for(const secret of ['"private"','"reference"','ground_truth'])expect(replay).not.toContain(secret);
 });
@@ -84,7 +86,7 @@ test('An ARC-AGI-3 style environment gives no instructions and reports WIN by it
 });
 
 test('GAIA research needs the archive, an attachment and a calculation',async({page})=>{
- await enter(page,'gaia');await page.locator('[data-quest-entity="gaia-s1"]').click();await expect(page.locator('.bench[data-kind="research"]')).toBeVisible();
+ await enter(page,'gaia');await interactWithQuest(page, 'gaia-s1');await expect(page.locator('.bench[data-kind="research"]')).toBeVisible();
  await page.locator('#tool-query').fill('第七次远征');await page.locator('#tool-query').press('Enter');await expect(page.locator('.hits li').first()).toContainText('第七次远征纪要');
  await page.locator('.hit').first().click();await expect(page.locator('.trace-entry').first()).toContainText('银帆号');
  await page.locator('#tool-query').fill('银帆号');await page.getByRole('button',{name:'检索',exact:true}).click();await page.locator('.hit',{hasText:'银帆号'}).first().click();await expect(page.locator('.trace-entry').first()).toContainText('首任船长');
@@ -116,10 +118,10 @@ test('LiveCodeBench runs a real program on public and hidden tests',async({page,
 
 test('SWE-bench on a 390px screen: reproduce, patch, and resolve against hidden tests',async({page,request})=>{
  test.skip(!await sandboxReady(request),'no python3 for the code sandbox');
- await page.setViewportSize({width:390,height:844});await enter(page,'swebench');await open(page,'swebench-s1','repo');
- await page.locator('[data-bench-tab="brief"]').click();await expect(page.locator('.bench-task')).toBeVisible();
+ await page.setViewportSize({width:390,height:844});await enter(page,'swebench');await open(page,'swebench-s1','repo',true);
+ await expect(page.locator('.bench')).toHaveAttribute('data-bench-view','brief');await expect(page.locator('.bench-task')).toBeVisible();
  await expect(page.locator('.bench-task h3')).toHaveText('Issue #41');await expect(page.locator('.bench-prompt pre').first()).toContainText('merged = a.merge(b)');
- await page.locator('[data-bench-tab="work"]').click();await expect(page.locator('#repo-editor')).toBeVisible();
+ await page.locator('[data-bench-start]').click();await expect(page.locator('#repo-editor')).toBeVisible();
  await page.getByRole('button',{name:'运行可见测试',exact:true}).click();await expect(page.locator('.run-summary')).toContainText('14 / 14');
  await page.locator('#repo-new').fill('repro.py');await page.getByRole('button',{name:'新建',exact:true}).click();await expect(page.locator('#repo-editor')).toHaveValue('');
  await page.locator('#repo-editor').fill('from caravan import Manifest\na = Manifest()\na.add("potion crate", 40, 12)\nb = Manifest()\nb.add("potion crate", 100, 12)\nprint(a.merge(b).count("potion crate"))\n');

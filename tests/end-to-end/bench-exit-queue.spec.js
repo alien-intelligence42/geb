@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { clickWorld, expectLiveWorld } from './world-helpers.js';
+import { clickWorld, expectLiveWorld, interactAtEntity, interactWithQuest } from './world-helpers.js';
 
 async function createRun(request, world) {
   const response = await request.post('/api/v1/sessions', { data: {
@@ -34,12 +34,13 @@ async function prepare(page, runs) {
 async function acceptResident(page) {
   const resident = (await observation(page)).world_view.entities.find(entity => entity.id === 'mentor');
   await clickWorld(page.locator('#world'), resident.position.x, resident.position.y);
+  await interactAtEntity(page, 'mentor');
   await page.getByRole('button', { name: '接受委托', exact: true }).click();
 }
 
 async function openStage(page, id, kind) {
   await page.locator('[data-hud-tab="quest"]').click();
-  await page.locator(`[data-quest-entity="${id}"]`).click();
+  await interactWithQuest(page, id);
   await expect(page.locator(`.bench[data-kind="${kind}"]`)).toBeVisible();
 }
 
