@@ -6,6 +6,12 @@
   "scripts": {
     "dev": "cargo build -p geb-worker && cargo run -p geb-server",
     "build": "tsc --noEmit && vite build",
+    "build:browser": "node scripts/build-browser.mjs",
+    "dev:browser": "vite --mode browser --host 127.0.0.1",
+    "preview:browser": "vite preview --mode browser --host 127.0.0.1 --port 3200",
+    "test:browser": "playwright test --config playwright.browser.config.js",
+    "test:browser-save": "playwright test --config playwright.browser-save.config.js",
+    "test:browser-engine": "node scripts/test-browser-engine.mjs",
     "dev:web": "vite --host 127.0.0.1",
     "test": "cargo test --workspace",
     "test:e2e": "playwright test",

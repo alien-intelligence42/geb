@@ -32,17 +32,18 @@ export interface Bench {
 // Unsent input belongs to a run. Leaving a workbench, visiting another house,
 // or refreshing must not replace the player's draft with an empty form.
 const storageKey='geb.bench.drafts.v1';
+const draftStorage=()=>typeof __GEB_BROWSER__!=='undefined'&&__GEB_BROWSER__?localStorage:sessionStorage;
 const drafts = new Map<string, Map<string,string>>();
 let activeScope='';
 try{
-  const saved=JSON.parse(sessionStorage.getItem(storageKey)??'null');
+  const saved=JSON.parse(draftStorage().getItem(storageKey)??sessionStorage.getItem(storageKey)??'null');
   if(saved&&typeof saved==='object')for(const [run,entries] of Object.entries(saved)){
     if(!run.startsWith('live:')||!Array.isArray(entries))continue;
     drafts.set(run,new Map(entries.filter((entry:unknown):entry is [string,string]=>Array.isArray(entry)&&entry.length===2&&typeof entry[0]==='string'&&typeof entry[1]==='string')));
   }
 }catch{/* In-memory drafts remain available when storage is disabled. */}
 const current=()=>{let values=drafts.get(activeScope);if(!values){values=new Map();drafts.set(activeScope,values);}return values;};
-const save=()=>{if(!activeScope.startsWith('live:'))return;try{sessionStorage.setItem(storageKey,JSON.stringify(Object.fromEntries([...drafts].filter(([scope])=>scope.startsWith('live:')).map(([scope,values])=>[scope,[...values]]))));}catch{/* A full browser store must not prevent editing. */}};
+const save=()=>{if(!activeScope.startsWith('live:'))return;try{draftStorage().setItem(storageKey,JSON.stringify(Object.fromEntries([...drafts].filter(([scope])=>scope.startsWith('live:')).map(([scope,values])=>[scope,[...values]]))));}catch{/* A full browser store must not prevent editing. */}};
 export const setBenchRun=(run:string,readOnly=false)=>{activeScope=`${readOnly?'view':'live'}:${run}`;};
 export const draft = (c: Challenge, key: string, fallback = '') => current().get(`${c.id}:${key}`) ?? fallback;
 export const hasDraft = (c: Challenge, key: string) => current().has(`${c.id}:${key}`);

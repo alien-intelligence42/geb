@@ -291,6 +291,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "geb-browser"
+version = "0.4.0"
+dependencies = [
+ "geb-challenge",
+ "geb-core",
+ "geb-eval",
+ "geb-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "geb-challenge"
 version = "0.4.0"
 dependencies = [

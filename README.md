@@ -1,5 +1,7 @@
 # GEB · Game for Every Benchmark
 
+**浏览器本地版：** `npm run build:browser` 生成可直接静态托管的 `dist/`。十屋三十项内置委托在浏览器运行，自动存档，可导出／导入备份；无需游戏服务器。构建、离线缓存与验证方式见 [浏览器版说明](docs/browser.md)。
+
 根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.4 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 2D 像素农场探索、Human / Agent / Replay，十个 Benchmark 区域（每个区域三关，按该 Benchmark 的真实交互方式与判定规则进行），以及真实 ARC-AGI-3 本地交互环境。
 
 当前可以完成首章与十个 Benchmark 区域，并批量收录各 Benchmark 的公开源题。区域关卡分两类：GSM8K、MATH、ARC-AGI-1/2、BFCL 使用公开原题，按官方评分规则的本地移植判定，标记 `UNVERIFIED`；SWE-bench、LiveCodeBench、WebArena、OSWorld、GAIA、ARC-AGI-3 的官方环境无法随仓库分发，关卡用 GEB 原创任务在同样的交互协议和判定规则下运行，标记 `GEB_NATIVE`。**两类都不是官方成绩，这也不是已完成官方 Benchmark 集成的 v1.0**：官方 Docker 镜像、桌面虚拟机、网站集群与私有测试集仍未接入。

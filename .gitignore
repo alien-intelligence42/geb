@@ -1,5 +1,9 @@
 /target/
 /node_modules/
+/node_modules
+/dist/
+/apps/web/public/engine/
+/apps/web/public/python/
 /apps/web/dist/
 /data/
 /test-results/

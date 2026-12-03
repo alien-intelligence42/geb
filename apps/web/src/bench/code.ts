@@ -13,7 +13,7 @@ function indent(area: HTMLTextAreaElement) {
     area.dispatchEvent(new Event('input'));
   });
 }
-const isolation = (name?: string) => name ? `<p class="bench-fine">在本机沙箱中运行（${name === 'sandbox-exec' ? '禁用网络，只能写入临时目录' : '限时与资源上限'}）。这是进程级隔离，不是官方评测用的容器。</p>` : '';
+const isolation = (name?: string) => name === 'browser-worker' ? '<p class="bench-fine">代码在你的浏览器里运行，超时会自动停止。结果用于本次游戏。</p>' : name ? `<p class="bench-fine">在本机沙箱中运行（${name === 'sandbox-exec' ? '禁用网络，只能写入临时目录' : '限时与资源上限'}）。这是进程级隔离，不是官方评测用的容器。</p>` : '';
 
 // ------------------------------------------------------------ LiveCodeBench
 function cases(run: any): string {

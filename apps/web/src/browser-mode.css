@@ -1,0 +1,10 @@
+.browser-local [data-open-journey],
+.browser-local [data-open-arc],
+.browser-local [data-open-corridor],
+.browser-local [data-tasks],
+.browser-local .farm-source,
+.browser-local .farm-native { display: none !important; }
+.browser-save-tools { padding: 14px 0 18px; border-bottom: 1px solid #cbb58d; margin-bottom: 18px; }
+.browser-save-tools p { font-size: 14px; line-height: 1.7; color: #786548; margin-bottom: 12px; }
+.browser-save-tools .welcome-actions { flex-wrap: wrap; }
+.browser-local .farm-service { color: #57684b; }

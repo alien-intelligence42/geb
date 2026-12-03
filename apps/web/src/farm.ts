@@ -43,6 +43,7 @@ export class FarmView {
  private tapTimer = 0;
  private overview = false;
  private pending = false;
+ private savingEnabled = true;
  private boardOpen = false;
  private decorations:string[]=[];
  private boardDestination = false;
@@ -50,7 +51,7 @@ export class FarmView {
  private spotlight:{position:Position;until:number}|null=null;
  private progressState: ReturnType<FarmProgress['snapshot']>;
  private motion = matchMedia('(prefers-reduced-motion: reduce)');
- constructor(private hooks: {enter:(id:string,help?:boolean)=>Promise<void>;catalog:(id?:string)=>void;history:()=>void;guild:()=>void;native:()=>void;resume:()=>void;hasResume:()=>boolean;inventory:()=>void}, private progress:FarmProgress, private rewards:FarmRewards) {
+ constructor(private hooks: {browser?:boolean;enter:(id:string,help?:boolean)=>Promise<void>;catalog:(id?:string)=>void;history:()=>void;guild:()=>void;native:()=>void;resume:()=>void;hasResume:()=>boolean;inventory:()=>void}, private progress:FarmProgress, private rewards:FarmRewards) {
   this.progressState=progress.snapshot();
   try { const saved = JSON.parse(localStorage.getItem('geb.farm.v1') ?? 'null'); if(saved && Number.isFinite(saved.x) && Number.isFinite(saved.y))this.position={x:saved.x,y:saved.y}; if(Array.isArray(saved?.visited))this.visited=new Set(saved.visited.filter((id:string)=>FARM_LOCATIONS.some(l=>l.id===id))); } catch { /* A fresh farm is safe when local storage is unavailable. */ }
   // Keep old exploration, but bring feet saved on grass or props back to a lane.
@@ -102,9 +103,10 @@ export class FarmView {
  syncRewards(){const state=this.rewards.snapshot();this.decorations=state.placed;this.root.dataset.decorations=state.placed.join(',');this.root.dataset.rewardCoins=String(state.coins);const wallet=this.root.querySelector<HTMLButtonElement>('[data-farm-inventory]');if(wallet){wallet.querySelector('b')!.textContent=state.loading?'…':String(state.coins);wallet.setAttribute('aria-label',`农场背包 · ${state.coins} 金币 · ${state.gifts.length} 份谢礼`);}}
  reveal(position:Position,message:string){this.overview=false;this.root.querySelector('.farm-overview')!.setAttribute('aria-pressed','false');this.spotlight={position,until:performance.now()+5000};const notice=this.root.querySelector<HTMLElement>('.farm-celebration')!;notice.textContent=message;notice.hidden=false;clearTimeout(this.noticeTimer);this.noticeTimer=window.setTimeout(()=>notice.hidden=true,5000);}
  private nextDestination(){const state=this.progressState,project=FARM_PROJECTS.find(p=>p.id===state.selected);if(!project||state.restored.includes(project.id))return;const requirement=project.requirements.find(r=>{const stage=this.packs.find(p=>p.id===r.pack)?.stages?.[r.stage-1];return !stage||!state.completed[r.pack]?.includes(stage.id);});return FARM_LOCATIONS.find(l=>l.id===requirement?.pack);}
- setPacks(packs:Pack[],ready:boolean){this.packs=packs;this.ready=ready;this.root.querySelector('.farm-service')!.textContent=ready?'本地核心已连接':'核心未连接 · 启动 npm run dev';this.syncProgress();if(this.selected)this.showDetail(this.selected);}
+ setPacks(packs:Pack[],ready:boolean){this.packs=packs;this.ready=ready;this.root.querySelector('.farm-service')!.textContent=this.hooks.browser?(ready?'自动保存在此浏览器':'存档未就绪 · 请刷新重试'):(ready?'本地核心已连接':'核心未连接 · 启动 npm run dev');this.syncProgress();if(this.selected)this.showDetail(this.selected);}
  private canMove(){return this.isOpen&&!this.pending&&!document.hidden&&this.detail.hidden&&!document.querySelector('dialog[open]');}
- private save(){try{localStorage.setItem('geb.farm.v1',JSON.stringify({...this.position,visited:[...this.visited]}));}catch{/* Exploration also works without storage. */}}
+ setSavingEnabled(enabled:boolean){this.savingEnabled=enabled;}
+ private save(){if(!this.savingEnabled)return;try{localStorage.setItem('geb.farm.v1',JSON.stringify({...this.position,visited:[...this.visited]}));}catch{/* Exploration also works without storage. */}}
  private stop(){clearTimeout(this.tapTimer);this.held.clear();this.route=[];this.destination=null;this.boardDestination=false;this.spotlight=null;this.save();this.root.querySelector<HTMLElement>('.farm-travel')!.hidden=true;}
  private closeDetail(){if(this.pending)return;this.detail.hidden=true;this.selected=null;this.boardOpen=false;this.detail.classList.remove('farm-board');this.canvas.focus({preventScroll:true});}
  private resize(){const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height)return;this.width=r.width;this.height=r.height;const dpr=Math.min(devicePixelRatio||1,2);this.canvas.width=Math.round(r.width*dpr);this.canvas.height=Math.round(r.height*dpr);}
