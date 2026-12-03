@@ -3,7 +3,7 @@ type Scene = 'farm' | 'room' | 'task';
 type Voice = 'melody' | 'pluck' | 'bass';
 interface Note { beat:number; pitch:number; duration:number; voice:Voice; level:number }
 interface Preferences { enabled:boolean; volume:number; effects:boolean }
-const STORAGE='geb.audio.v1', BEAT=60/92, LOOP_BEATS=48*4;
+const STORAGE='geb.audio.v1', BEAT=60/108, LOOP_BEATS=48*4;
 // C major, with open sixths and gently moving bass. One harmony spans two bars.
 const HARMONY=[
  [48,60,64,67],[53,60,65,69],[52,60,64,67],[55,62,67,69],
@@ -59,7 +59,9 @@ function compose():Note[]{
   // A soft root every two bars; no steady root/fifth marching bass.
   if(bar%2===0)notes.push({beat:base+.04,pitch:chord[0],duration:2.2,voice:'bass',level:.036});
   notes.push({beat:base+.1,pitch:chord[1+(bar%2)],duration:1.05,voice:'pluck',level:.038});
-  if(!breath)notes.push({beat:base+2.65,pitch:chord[3],duration:.85,voice:'pluck',level:.031});
+  if(!breath)notes.push({beat:base+2.35,pitch:chord[3],duration:.85,voice:'pluck',level:.031});
+  // A quiet pickup carries each phrase forward into its resting bar.
+  if(phrase%4===2)notes.push({beat:base+3.5,pitch:chord[2],duration:.38,voice:'pluck',level:.022});
  }
  return notes.sort((a,b)=>a.beat-b.beat);
 }
