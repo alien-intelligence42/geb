@@ -1,0 +1,6 @@
+Unmodified Pyodide 314.0.8 core distribution (Mozilla Public License 2.0).
+Source: https://github.com/pyodide/pyodide/tree/314.0.8
+Includes CPython 3.14.2 (Python Software Foundation License Version 2).
+Source: https://github.com/python/cpython/tree/v3.14.2
+Copyright (c) 2001 Python Software Foundation; All Rights Reserved.
+See LICENSE-pyodide.txt, LICENSE-python.txt and manifest.json.
