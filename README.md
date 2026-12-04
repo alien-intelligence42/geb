@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-**[Play the browser game](https://alien-intelligence42.github.io/geb/)** — use the **中文 / English** buttons at the top right of the farm to switch languages. English is the default, and the browser remembers your choice. Switching reloads the interface while preserving saved progress.
+**[Play the browser game](https://alien-intelligence42.github.io/geb/)** — use the **中文 / English** buttons at the top of the farm homepage to switch languages. This is the only language selector; all other screens use your choice. English is the default, and the browser remembers your choice. Switching reloads the interface while preserving saved progress.
 
 If a previously opened deployment still shows the old interface, open the game once while online, close **all game tabs**, then reopen it so the offline cache can activate the update. Keep the site data: it contains your saves.
 

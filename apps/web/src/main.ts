@@ -1,4 +1,4 @@
-import { initializeLanguage, languageMenu } from './i18n';
+import { initializeLanguage } from './i18n';
 import './i18n.css';
 import { localizeHTML, translateText, formatLocale } from './i18n';
 import './style.css';
@@ -53,7 +53,7 @@ const $=<T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>
 const app=$('#app');
 app.innerHTML=localizeHTML(`
  <aside class="rail"><button class="brand" data-open="home" aria-label="GEB 首页">G<span>◆</span></button><div class="rail-nav"><button class="rail-button active" data-open="game" title="公会大厅">${icon('compass')}<span>探索</span></button><button class="rail-button" data-open="worlds" title="远征地图">${icon('map')}<span>世界</span></button><button class="rail-button" data-open="inventory" title="背包">${icon('bag')}<span>背包</span></button><button class="rail-button" data-open="library" title="运行记录">${icon('history')}<span>记录</span></button></div><button class="rail-button rail-bottom" data-open="settings" title="Agent 配置">${icon('settings')}<span>设置</span></button><span class="rail-version">v0.4</span></aside>
- <div class="workspace"><header class="topbar"><div class="wordmark">GEB<span class="wordmark-dot">.</span><span class="wordmark-caption">GAME FOR EVERY BENCHMARK</span></div><div class="topbar-right">${languageMenu()}<button class="text-button farm-return" data-farm-home>回到农场</button><span id="connection" class="connection">正在连接</span><button class="spec-link" data-open="worlds">Benchmark 图鉴</button><button class="avatar" data-open="settings" aria-label="配置冒险者">${icon('robot')}</button></div></header>
+ <div class="workspace"><header class="topbar"><div class="wordmark">GEB<span class="wordmark-dot">.</span><span class="wordmark-caption">GAME FOR EVERY BENCHMARK</span></div><div class="topbar-right"><button class="text-button farm-return" data-farm-home>回到农场</button><span id="connection" class="connection">正在连接</span><button class="spec-link" data-open="worlds">Benchmark 图鉴</button><button class="avatar" data-open="settings" aria-label="配置冒险者">${icon('robot')}</button></div></header>
  <main><div class="page-heading"><div><div class="eyebrow">YOUR NEXT ADVENTURE STARTS HERE</div><h1 id="world-title">The Guild <span>公会大厅</span></h1><p id="world-subtitle">每一次探索，都让未知变得清晰。</p></div><button class="button subtle" data-open="worlds">${icon('map')} 远征地图 <span class="count-badge">10</span></button></div>
  <div class="play-layout"><section class="game-column"><div class="game-window"><div class="game-toolbar"><div class="location-label"><span class="live-dot"></span><span id="map-label">THE GUILD</span><span class="small-muted">/ CHAPTER 01</span></div><div class="tag" id="mode-tag">ADVENTURE</div></div>
  <div class="canvas-wrap"><canvas id="world" tabindex="0" aria-label="2D 像素场景。WASD 或方向键移动，点击地点自动寻路，E 交互。"></canvas><div class="map-top"><span class="map-chip">${icon('compass')} <span id="map-area">晨光庭院</span></span><span class="map-chip runes-chip">${icon('gem')} <span id="rune-count">0 / 3</span></span></div><div class="map-bottom"><span class="map-coordinates" id="coordinates">07 : 09</span><span class="map-chip map-hint" id="map-hint">前往公会终端，接收你的第一项委托</span><button class="map-icon" id="sound-toggle" title="开启游戏音效" aria-label="开启游戏音效" aria-pressed="false">${icon('volume')}</button></div><div class="scene-label"><span>THE GUILD</span><small>一切冒险的起点</small></div></div>
@@ -120,7 +120,7 @@ function showPanel(type:string,html:string,wide=false){
  dialog.querySelector<HTMLElement>('[autofocus]')?.focus();
 }
 function closePanel(){dialog.close();panelType='';if(dialogFocus?.isConnected)dialogFocus.focus();else $('#world').focus();}
-const panelHeader=(eyebrow:string,title:string)=>`<div class="modal-heading"><div><div class="eyebrow">${eyebrow}</div><h2>${title}</h2></div>${languageMenu()}<button class="icon-button" data-close aria-label="关闭">${icon('close')}</button></div>`;
+const panelHeader=(eyebrow:string,title:string)=>`<div class="modal-heading"><div><div class="eyebrow">${eyebrow}</div><h2>${title}</h2></div><button class="icon-button" data-close aria-label="关闭">${icon('close')}</button></div>`;
 dialog.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-close]')){if(panelType==='challenge')void leaveTask();else closePanel();}if(e.target===dialog){const r=dialog.getBoundingClientRect();const m=e as MouseEvent;if(m.clientX<r.left||m.clientX>r.right||m.clientY<r.top||m.clientY>r.bottom){if(panelType==='challenge')void leaveTask();else closePanel();}}});
 dialog.addEventListener('cancel',e=>{if(panelType==='challenge'){e.preventDefault();void leaveTask();}else panelType='';});
 function home(){

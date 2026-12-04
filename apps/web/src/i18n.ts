@@ -73,9 +73,8 @@ export function localizeHTML(markup: string): string {
   return template.innerHTML;
 }
 
-export function languageMenu(buttons = false): string {
-  if (buttons) return `<div class="language-menu language-buttons" translate="no" role="group" aria-label="Language / 语言"><span class="language-label">语言 / Language</span><div class="language-options"><button type="button" data-set-locale="zh-CN" aria-pressed="${locale === 'zh-CN'}">中文</button><button type="button" data-set-locale="en" aria-pressed="${locale === 'en'}">English</button></div></div>`;
-  return `<label class="language-menu" translate="no"><span class="language-label">语言 / Language</span><select data-locale aria-label="Language / 语言"><option value="en" ${locale === 'en' ? 'selected' : ''}>English</option><option value="zh-CN" ${locale === 'zh-CN' ? 'selected' : ''}>简体中文</option></select></label>`;
+export function languageMenu(): string {
+  return `<div class="language-menu language-buttons" translate="no" role="group" aria-label="Language / 语言"><span class="language-label">语言 / Language</span><div class="language-options"><button type="button" data-set-locale="zh-CN" aria-pressed="${locale === 'zh-CN'}">中文</button><button type="button" data-set-locale="en" aria-pressed="${locale === 'en'}">English</button></div></div>`;
 }
 
 function changeLanguage(next: string) {
@@ -92,10 +91,6 @@ export function initializeLanguage() {
     ? 'GEB — A shared world for humans and agents to explore, solve puzzles, and grow.'
     : 'GEB — 在同一个世界里，让人类和 Agent 一起探索、解谜与成长。');
   document.title = locale === 'en' ? 'GEB · Among the Fields' : 'GEB · 田野之间';
-  document.addEventListener('change', event => {
-    const select = event.target;
-    if (select instanceof HTMLSelectElement && select.matches('[data-locale]')) changeLanguage(select.value);
-  });
   document.addEventListener('click', event => {
     const button = (event.target as Element)?.closest<HTMLButtonElement>('[data-set-locale]');
     if (button) changeLanguage(button.dataset.setLocale!);

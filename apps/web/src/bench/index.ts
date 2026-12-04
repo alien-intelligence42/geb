@@ -1,4 +1,4 @@
-import { languageMenu, translateText } from '../i18n';
+import { translateText } from '../i18n';
 // The level workbench. Every benchmark level opens here: the client's request
 // (the benchmark's real task input) on the left, the benchmark's working
 // surface in the middle, and the evaluator's rule and verdict always in view.
@@ -105,7 +105,7 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   const html = `<form id="challenge-form" class="bench" data-kind="${esc(c.kind)}" data-workspace="${workspace}" data-challenge="${esc(`${o.run_id}:${c.id}`)}" data-bench-view="${view}" novalidate>
    <header class="bench-head"><div><div class="eyebrow">${esc(c.data.source?.benchmark ?? c.pack.toUpperCase())}${c.data.tier ? ` · ${esc(c.data.tier)}` : ''}</div><h2>${esc(c.title)}</h2></div>
     <div class="bench-badges">${origin(c)}<span class="native-badge">${esc(c.evaluation_label)}</span>${ctx.readOnly ? '<span class="tiny-tag">只读观察</span>' : ''}</div>
-    <div class="bench-exits">${languageMenu()}${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span><kbd>Esc</kbd></button></div></header>
+    <div class="bench-exits">${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span><kbd>Esc</kbd></button></div></header>
    <nav class="bench-view-tabs" aria-label="工作台视图"><button type="button" data-bench-tab="brief" aria-pressed="${view === 'brief'}">题目与线索</button><button type="button" data-bench-tab="work" aria-pressed="${view === 'work'}">操作工作台</button></nav>
    <div class="bench-grid"><aside class="bench-brief" data-scroll="brief">
      <section class="bench-task"><h3>${c.kind === 'repo' ? `Issue #${esc(c.data.issue?.number ?? '')}` : c.kind === 'probe' ? '环境' : '任务原文'}</h3>${turns.length ? `<div class="bench-request-turns" translate="no">${turns.map(turn => `<blockquote><small>${esc(turn.role)}</small><p>${esc(turn.content)}</p></blockquote>`).join('')}</div>` : ''}<div class="bench-prompt" ${c.data.source?.origin==='upstream'?'translate="no"':''}>${rich(c.data.source?.origin==='geb'?translateText(c.prompt):c.prompt, c.kind === 'math' || c.pack === 'math')}</div></section>

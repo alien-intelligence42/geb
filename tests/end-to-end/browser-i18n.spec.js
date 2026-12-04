@@ -56,6 +56,7 @@ async function enter(page, world) {
   await expect(page.locator('.farm-nearby [data-farm-interact]')).toBeVisible();
   await page.keyboard.press('e');
   await expect(page.locator('#farm-screen')).toBeHidden();
+  await expect(page.locator('[data-set-locale]:visible, [data-locale]:visible')).toHaveCount(0);
   await page.locator('[data-farm-resident]').click();
   await interact(page, 'mentor');
   await page.locator('#accept-quest').click();
@@ -65,6 +66,7 @@ async function bench(page, id) {
   await page.locator(`[data-quest-entity="${id}"]`).click();
   await interact(page, id);
   await expect(page.locator('.bench')).toBeVisible();
+  await expect(page.locator('[data-set-locale]:visible, [data-locale]:visible')).toHaveCount(0);
   expect(await untranslated(page.locator('#panel'))).toEqual([]);
   if (await page.locator('[data-bench-start]').isVisible()) await page.locator('[data-bench-start]').click();
 }
@@ -94,6 +96,21 @@ for (const width of [1440, 390]) test(`Language buttons are visible immediately 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(await page.evaluate(() => localStorage.getItem('geb.locale'))).toBe('en');
   await page.screenshot({ path: `test-results/browser-language-${width}.png`, fullPage: true });
+  await page.locator('[data-farm-inventory]').click();
+  await expect(page.locator('.farm-bag')).toBeVisible();
+  await expect(page.locator('[data-set-locale]:visible, [data-locale]:visible')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(languageButton(page, 'en')).toBeVisible();
+  await page.locator('[data-farm-board]').click();
+  await expect(page.locator('#farm-detail')).toBeVisible();
+  await expect(page.locator('[data-set-locale]:visible, [data-locale]:visible')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(languageButton(page, 'en')).toBeVisible();
+  await page.locator('#start-human').click();
+  await expect(page.locator('#farm-screen')).toBeHidden();
+  await expect(page.locator('[data-set-locale]:visible, [data-locale]:visible')).toHaveCount(0);
+  await page.locator('[data-farm-home]').click();
+  await expect(languageButton(page, 'en')).toBeVisible();
 });
 
 test('An English commission awards real rewards and language switching preserves its save', async ({ page }) => {
