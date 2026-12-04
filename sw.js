@@ -1,6 +1,6 @@
 
-const CACHE="geb-browser-321b35bc67d81432";
-const FILES=["./","./THIRD_PARTY_NOTICES.txt","./assets/browser-api-CuiOCKhk.js","./assets/browser-harness-BC8o3VuG.py","./assets/browser-python.worker-DHswpqkb.js","./assets/index-CjWOOk2B.js","./assets/index-vU01iw4k.css","./engine/geb-browser.wasm","./index.html"];
+const CACHE="geb-browser-730bcc6caba4f8e0";
+const FILES=["./","./THIRD_PARTY_NOTICES.txt","./assets/browser-api-CuiOCKhk.js","./assets/browser-harness-BC8o3VuG.py","./assets/browser-python.worker-DHswpqkb.js","./assets/index-skn4VpTR.css","./assets/index-uPRdjBWy.js","./engine/geb-browser.wasm","./index.html"];
 const ROOT=new URL('./',self.location).href;
 const URLS=new Set(FILES.map(file=>new URL(file,ROOT).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
