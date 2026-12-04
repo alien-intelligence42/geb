@@ -1,9 +1,9 @@
 
-const CACHE="geb-browser-730bcc6caba4f8e0";
+const CACHE="geb-browser-c72431e935821c4f";
 const FILES=["./","./THIRD_PARTY_NOTICES.txt","./assets/browser-api-CuiOCKhk.js","./assets/browser-harness-BC8o3VuG.py","./assets/browser-python.worker-DHswpqkb.js","./assets/index-skn4VpTR.css","./assets/index-uPRdjBWy.js","./engine/geb-browser.wasm","./index.html"];
 const ROOT=new URL('./',self.location).href;
 const URLS=new Set(FILES.map(file=>new URL(file,ROOT).href));
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(file=>new Request(new URL(file,ROOT),{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('geb-browser-')&&key!==CACHE)await caches.delete(key);
  await self.clients.claim();
