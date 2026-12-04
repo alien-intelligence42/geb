@@ -1,4 +1,4 @@
-import { companionName, translateText, localizeHTML, languageMenu } from './i18n';
+import { companionName, translateText, localizeHTML } from './i18n';
 import './arcade.css';
 import './fieldwork.css';
 import { fetchJourney, type JourneyContext } from './journey';
@@ -92,8 +92,8 @@ export class ArcadeView {
   this.onProgress=undefined;this.onClose(!!this.journey);
  }
  private header(title:string){
-  if(this.embedded)return `<header class="arcade-header"><div><button class="arcade-brand" id="arc-home">回声透镜 <span>湖畔 · 现场勘察</span></button><h2>${title}</h2></div>${languageMenu()}<button class="button compact" id="arc-close" ${this.busy?'disabled':''}>退回回廊</button></header>`;
-  return `<header class="arcade-header"><button class="arcade-brand" id="arc-home">GEB<span> / UNKNOWN LABYRINTH</span></button><span class="arcade-local">${this.chamberGame?'异律回廊 · 回声试炼':this.journey?'主线 · 失联的航路':'公会演练 · 自由探索'}</span>${languageMenu()}<button class="button compact" id="arc-close" ${this.busy?'disabled':''}>${this.chamberGame?'退回回廊':'返回公会'}</button></header><div class="arcade-heading"><div class="eyebrow">${this.chamberGame?'THE ECHO PASSAGE · INNER CHAMBER':this.journey?'THE LOST ROUTE · CHAPTER 02':'OBSERVE · EXPERIMENT · DISCOVER'}</div><h1>${title}</h1></div>`;
+  if(this.embedded)return `<header class="arcade-header"><div><button class="arcade-brand" id="arc-home">回声透镜 <span>湖畔 · 现场勘察</span></button><h2>${title}</h2></div><button class="button compact" id="arc-close" ${this.busy?'disabled':''}>退回回廊</button></header>`;
+  return `<header class="arcade-header"><button class="arcade-brand" id="arc-home">GEB<span> / UNKNOWN LABYRINTH</span></button><span class="arcade-local">${this.chamberGame?'异律回廊 · 回声试炼':this.journey?'主线 · 失联的航路':'公会演练 · 自由探索'}</span><button class="button compact" id="arc-close" ${this.busy?'disabled':''}>${this.chamberGame?'退回回廊':'返回公会'}</button></header><div class="arcade-heading"><div class="eyebrow">${this.chamberGame?'THE ECHO PASSAGE · INNER CHAMBER':this.journey?'THE LOST ROUTE · CHAPTER 02':'OBSERVE · EXPERIMENT · DISCOVER'}</div><h1>${title}</h1></div>`;
  }
  private bindHeader(){this.root!.querySelector<HTMLButtonElement>('#arc-close')!.onclick=()=>this.close();this.root!.querySelector<HTMLButtonElement>('#arc-home')!.onclick=()=>{if(this.busy)return;if(this.chamberGame){this.close();return;}this.animation++;this.run=null;this.playback=null;this.notice='';void this.refreshCatalog();};}
  private async refreshCatalog(){

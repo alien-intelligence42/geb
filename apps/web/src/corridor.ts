@@ -1,4 +1,4 @@
-import { companionName, translateText, localizeHTML, languageMenu } from './i18n';
+import { companionName, translateText, localizeHTML } from './i18n';
 import './corridor.css';
 import { campIcon } from './pastoral';
 import { echoColors, paintFilm, fieldAction, fieldObservation } from './field-notes';
@@ -86,7 +86,7 @@ export class CorridorView {
  private mount(){
   document.querySelector<HTMLElement>('#app')!.inert=true;document.body.classList.add('corridor-open');
   this.root=document.createElement('section');this.root.className='corridor-shell';this.root.setAttribute('aria-label',translateText('异律回廊'));
-  this.root.innerHTML=localizeHTML(`<header class="corridor-header"><div class="corridor-brand">GEB<span> ECHO LAKE</span></div>${languageMenu()}<button class="button compact" id="corridor-close">保存并离开</button></header>
+  this.root.innerHTML=localizeHTML(`<header class="corridor-header"><div class="corridor-brand">GEB<span> ECHO LAKE</span></div><button class="button compact" id="corridor-close">保存并离开</button></header>
    <div class="corridor-title"><div><div class="eyebrow">回声湖畔 · 雾湖来信</div><h1>异律回廊</h1><p>雾里漂来一只纸船，它在等岸上的人回信。</p></div><div id="corridor-score" class="corridor-score"></div></div>
    <div class="corridor-layout"><section class="corridor-map-panel"><div class="corridor-map-bar"><span id="camp-calendar"></span><span id="corridor-position"></span></div><canvas id="corridor-map" tabindex="0" style="visibility:hidden" aria-label="异律回廊地图，方向键或 WASD 移动，E 交互，也可点击地图和机关"></canvas><nav class="camp-toolbelt" aria-label="营地去处"><button data-camp-target="garden">${campIcon('seed')}<span>去花圃</span></button><button data-camp-target="campfire">${campIcon('fire')}<span>去营火</span></button><button data-camp-target="guide">${campIcon('heart')}<span>找艾琳</span></button><button id="camp-book-open">${campIcon('book')}<span>营地手账</span></button></nav><div class="camp-actions" id="camp-actions" aria-label="身边的营地互动"></div><div class="corridor-controls"><span>WASD / 方向键移动 · E 交互 · 点击机关自动走近</span><button class="button compact" id="corridor-interact">交互 E</button></div><div class="corridor-touch"><button data-corridor-move="0,-1" aria-label="回廊向上">↑</button><button data-corridor-move="-1,0" aria-label="回廊向左">←</button><button data-corridor-move="0,1" aria-label="回廊向下">↓</button><button data-corridor-move="1,0" aria-label="回廊向右">→</button></div><p id="corridor-notice" class="corridor-notice" role="status"></p></section>
    <aside class="corridor-sidebar"><section class="camp-life" id="camp-life"></section><section class="corridor-objective"><div class="eyebrow">下一步</div><h2 id="corridor-objective-title">进入回廊</h2><p id="corridor-objective"></p><div id="corridor-nearby"></div></section><section class="corridor-route"><div class="eyebrow">闯关路线</div><div id="corridor-stages"></div></section><details class="corridor-journal"><summary>远征手记</summary><div id="corridor-journal"></div></details></aside></div>

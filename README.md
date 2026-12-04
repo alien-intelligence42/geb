@@ -142,7 +142,7 @@ Data stays in local `data/` and is not committed to Git; restart the service aft
 
 ## How to play
 
-The game supports English and Simplified Chinese and opens in English by default. Use the language selector in the interface to switch; your browser remembers the choice. Switching languages reloads the interface. Saved runs remain available and can be resumed afterward.
+The game supports English and Simplified Chinese and opens in English by default. Use the 中文 / English buttons on the home page to switch; your browser remembers the choice throughout the game. Switching languages reloads the interface. Saved runs remain available and can be resumed afterward.
 
 - **Start an adventure**: move with WASD / arrow keys and interact with E / Space; click an NPC to walk toward them automatically. Mobile has direction and interaction buttons.
 - Talk to the Guild mentor, finish the supply arithmetic, mirror grid, and dependency switch challenges, then return to the northern portal to complete the chapter.

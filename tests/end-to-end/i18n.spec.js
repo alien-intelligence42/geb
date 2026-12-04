@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Exercise the actual first-visit default instead of the Chinese regression fixture.
 test.use({ storageState: { cookies: [], origins: [] } });
+const visibleLanguageControls = page => page.locator('[data-set-locale]:visible, [data-locale]:visible');
 const tile = async (page, x, y) => {
   const box = await page.locator('#world').boundingBox();
   await page.locator('#world').click({ position: { x: (x + .5) * box.width / 16, y: (y + .5) * box.height / 12 } });
@@ -27,10 +28,12 @@ test('English is the default and the full guild chapter remains playable', async
   await page.locator('#start-human').click();
   await tile(page, 7, 5);
   await expect(page.locator('#accept-quest')).toBeVisible();
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
   expect(await untranslated(page.locator('#panel'))).toEqual([]);
   await page.locator('#accept-quest').click();
   await tile(page, 3, 4);
   await expect(page.locator('#answer-input')).toBeVisible();
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
   expect(await untranslated(page.locator('#panel'))).toEqual([]);
   await page.locator('#answer-input').fill('48');
   await page.locator('#challenge-form button[type="submit"]').click();
@@ -66,7 +69,9 @@ test('Language preference persists and switching preserves saved progress and cr
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('#coordinates')).toHaveText('07 : 08');
   const before = await page.evaluate(() => ({ id: localStorage.getItem('geb.lastRun'), credentials: localStorage.getItem('geb.credentials') }));
-  await page.locator('.topbar [data-locale]').selectOption('zh-CN');
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
+  await page.locator('.rail [data-open="home"]').click();
+  await page.locator('.welcome-header [data-set-locale="zh-CN"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.locator('#start-human')).toHaveText('开始冒险');
   await page.reload();
@@ -75,7 +80,9 @@ test('Language preference persists and switching preserves saved progress and cr
   await expect(page.locator('#coordinates')).toHaveText('07 : 08');
   const after = await page.evaluate(() => ({ id: localStorage.getItem('geb.lastRun'), credentials: localStorage.getItem('geb.credentials') }));
   expect(after).toEqual(before);
-  await page.locator('.topbar [data-locale]').selectOption('en');
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
+  await page.locator('.rail [data-open="home"]').click();
+  await page.locator('.welcome-header [data-set-locale="en"]').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.locator('#resume-last').click();
   await expect(page.locator('#coordinates')).toHaveText('07 : 08');
@@ -87,6 +94,7 @@ test('English expedition, journal, and world catalog fit a mobile screen', async
   await expect(page.locator('#connection')).toContainText('connected');
   await page.locator('[data-open-corridor]').click();
   await expect(page.locator('#corridor-map')).toBeVisible();
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
   expect(await untranslated(page.locator('.corridor-shell'))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('#camp-book-open').click();
@@ -97,6 +105,7 @@ test('English expedition, journal, and world catalog fit a mobile screen', async
   await page.locator('#corridor-close').click();
   await page.locator('#open-benchmarks').click();
   await expect(page.locator('#catalog-list article').first()).toBeVisible();
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
   expect(await untranslated(page.locator('#panel'))).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -171,6 +180,7 @@ test('English lake fieldwork localizes controls and keeps player notes verbatim'
   await page.locator('[data-open-corridor]').click();
   await page.locator('[data-corridor-target="gate-0"]').click();
   await expect(page.locator('#arc-board')).toBeVisible();
+  await expect(visibleLanguageControls(page)).toHaveCount(0);
   expect(await untranslated(page.locator('.arcade-embedded'))).toEqual([]);
   await page.locator('#arc-field-tools > summary').click();
   const thought = '公会传送门 $& 不是我的猜想；保留原文。';
@@ -198,6 +208,7 @@ test('Home language buttons are visible without scrolling on a phone', async ({ 
   await page.goto('/');
   const chinese = page.locator('.welcome-header [data-set-locale="zh-CN"]');
   await expect(chinese).toBeInViewport({ ratio: 1 });
+  await expect(visibleLanguageControls(page)).toHaveCount(2);
   await chinese.click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.locator('.welcome-header [data-set-locale="en"]')).toBeInViewport({ ratio: 1 });
