@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import './pixel-world.css';
 import { drawFarmer, type FarmerFacing } from './farmer-sprite';
 import { drawResident } from './resident-sprite';
@@ -66,11 +67,11 @@ export class WorldRenderer {
   this.ctx = canvas.getContext('2d')!;
   this.viewport = document.createElement('div');this.viewport.className = 'world-viewport pixel-world';
   canvas.replaceWith(this.viewport);this.viewport.append(canvas);
-  canvas.dataset.renderer = 'pixel';canvas.setAttribute('aria-label','2D 农场区域地图。WASD 或方向键移动，E 交互；点击地点自动走近。');
+  canvas.dataset.renderer = 'pixel';canvas.setAttribute('aria-label',translateText('2D 农场区域地图。WASD 或方向键移动，E 交互；点击地点自动走近。'));
   this.labels = document.createElement('div');this.labels.className = 'pixel-world-labels';
-  this.labels.setAttribute('aria-label','地图地点');this.viewport.append(this.labels);
+  this.labels.setAttribute('aria-label',translateText('地图地点'));this.viewport.append(this.labels);
   this.hint = document.createElement('div');this.hint.className = 'pixel-world-hint';this.hint.hidden = true;this.hint.setAttribute('role','status');this.hint.setAttribute('aria-live','polite');this.hint.setAttribute('aria-atomic','true');this.viewport.append(this.hint);
-  this.exitButton=document.createElement('button');this.exitButton.type='button';this.exitButton.className='pixel-region-exit';this.exitButton.dataset.regionExit='';this.exitButton.setAttribute('aria-label','走到南侧出口，靠近后按 E 出门');this.exitButton.hidden=true;this.viewport.append(this.exitButton);
+  this.exitButton=document.createElement('button');this.exitButton.type='button';this.exitButton.className='pixel-region-exit';this.exitButton.dataset.regionExit='';this.exitButton.setAttribute('aria-label',translateText('走到南侧出口，靠近后按 E 出门'));this.exitButton.hidden=true;this.viewport.append(this.exitButton);
   const signal = this.events.signal;
   this.exitButton.addEventListener('click',()=>{this.canvas.focus({preventScroll:true});this.onExit();},{signal});
   for(const event of ['pointerenter','focus'])this.exitButton.addEventListener(event,()=>{this.exitHover=true;this.updateContext();},{signal});
@@ -168,8 +169,8 @@ export class WorldRenderer {
    const person=e.kind==='mentor'||e.kind==='guide',targetHeight=person?ACTOR_HEIGHT+.275:e.kind==='portal'?1.25:1.6;
    b.style.left=`${(e.position.x+.5)/width*100}%`;b.style.top=`${(e.position.y+.775-targetHeight/2)/height*100}%`;
    b.style.width=`${(person ? ACTOR_TARGET_WIDTH : 1.1)/width*100}%`;b.style.height=`${targetHeight/height*100}%`;
-   b.textContent='';
-   b.setAttribute('aria-label',`${e.name}${e.completed?'，已完成':''}${e.locked?'，尚未解锁':`，点击走近，按 E ${this.entityAction(e)}`}`);
+   b.textContent=translateText('');
+   b.setAttribute('aria-label',translateText(`${e.name}${e.completed?'，已完成':''}${e.locked?'，尚未解锁':`，点击走近，按 E ${this.entityAction(e)}`}`));
   }
   old.forEach(b=>b.remove());this.updateContext();
  }
@@ -291,8 +292,8 @@ export class WorldRenderer {
    const close=this.exitNearby,signature=`region-exit:${close}`;
    if(this.hintSignature!==signature){
     this.hintSignature=signature;this.hint.replaceChildren();
-    if(close){const key=document.createElement('kbd');key.textContent='E';this.hint.append(key);}
-    const label=document.createElement('span');label.textContent=close?'出门':'出口';this.hint.append(label);
+    if(close){const key=document.createElement('kbd');key.textContent=translateText('E');this.hint.append(key);}
+    const label=document.createElement('span');label.textContent=translateText(close?'出门':'出口');this.hint.append(label);
    }
    const w=this.scene.world_view;this.hint.style.left=`${(this.exit.x+.5)/w.width*100}%`;this.hint.style.top=`${(this.exit.y-.75)/w.height*100}%`;this.hint.dataset.entity='region-exit';this.hint.hidden=false;return;
   }
@@ -301,8 +302,8 @@ export class WorldRenderer {
   const signature=`${entity.id}:${nearby}:${entity.locked}`;
   if(signature!==this.hintSignature){
    this.hintSignature=signature;this.hint.replaceChildren();
-   if(nearby&&!entity.locked){const key=document.createElement('kbd');key.textContent='E';this.hint.append(key);}
-   const label=document.createElement('span');label.textContent=nearby?(entity.locked?'尚未解锁':this.entityAction(entity)):name;this.hint.append(label);
+   if(nearby&&!entity.locked){const key=document.createElement('kbd');key.textContent=translateText('E');this.hint.append(key);}
+   const label=document.createElement('span');label.textContent=translateText(nearby?(entity.locked?'尚未解锁':this.entityAction(entity)):name);this.hint.append(label);
   }
   const w=this.scene.world_view;
   this.hint.style.left=`${Math.max(8,Math.min(92,(entity.position.x+.5)/w.width*100))}%`;

@@ -1,3 +1,4 @@
+import { localizeHTML, translateText } from './i18n';
 import * as THREE from 'three';
 import { createTree, createCabin, createEntity, createLantern, createBoat, createCompanion, createFlower, createContainer, createFloodlight, createCrane } from './world-models';
 import { createWeather } from './world-weather';
@@ -126,17 +127,17 @@ export class WorldRenderer {
   this.viewport=document.createElement('div');this.viewport.className='world-viewport';
   canvas.replaceWith(this.viewport);this.viewport.append(canvas);
   this.controls=document.createElement('div');this.controls.className='world-view-controls';
-  this.controls.innerHTML='<span>第一人称</span><button type="button" aria-label="进入第一人称">进入视角</button><button type="button" aria-label="重置朝向">朝向复位</button><button type="button" aria-label="全屏场景">全屏</button>';
+  this.controls.innerHTML=localizeHTML('<span>第一人称</span><button type="button" aria-label="进入第一人称">进入视角</button><button type="button" aria-label="重置朝向">朝向复位</button><button type="button" aria-label="全屏场景">全屏</button>');
   this.lockButton=this.controls.querySelector('button')!;
   this.tooltip=document.createElement('div');this.tooltip.className='world-view-tooltip';this.tooltip.hidden=true;
-  this.status=document.createElement('div');this.status.className='world-view-status';this.status.textContent='WASD 移动 · 右键拖动环顾 · E 交互';
+  this.status=document.createElement('div');this.status.className='world-view-status';this.status.textContent=translateText('WASD 移动 · 右键拖动环顾 · E 交互');
   const crosshair=document.createElement('div');crosshair.className='world-crosshair';crosshair.setAttribute('aria-hidden','true');
   this.pause=document.createElement('section');this.pause.className='world-pause';this.pause.hidden=true;
-  this.pause.setAttribute('aria-label','视角暂停');
-  this.pause.innerHTML='<div class="world-pause-panel"><small class="world-pause-kicker">OPERATION ON HOLD</small><h2>PAUSED</h2><p>鼠标已释放。继续探索将重新进入第一人称。</p><button type="button" class="world-resume">RESUME · 继续探索</button><details class="world-pause-controls"><summary>CONTROLS · 操作说明</summary><p>WASD / 方向键：按视角移动<br>鼠标 / 单指拖动：环顾<br>E：附近装置交互<br>Esc：释放鼠标并暂停视角</p></details><details class="world-pause-settings"><summary>SETTINGS · 视角设置</summary><label>鼠标灵敏度<input aria-label="鼠标灵敏度" type="range" min="1" max="6" step=".5" value="3"></label><label><input type="checkbox" checked aria-label="显示雨效"> 显示雨效</label></details></div>';
+  this.pause.setAttribute('aria-label',translateText('视角暂停'));
+  this.pause.innerHTML=localizeHTML('<div class="world-pause-panel"><small class="world-pause-kicker">OPERATION ON HOLD</small><h2>PAUSED</h2><p>鼠标已释放。继续探索将重新进入第一人称。</p><button type="button" class="world-resume">RESUME · 继续探索</button><details class="world-pause-controls"><summary>CONTROLS · 操作说明</summary><p>WASD / 方向键：按视角移动<br>鼠标 / 单指拖动：环顾<br>E：附近装置交互<br>Esc：释放鼠标并暂停视角</p></details><details class="world-pause-settings"><summary>SETTINGS · 视角设置</summary><label>鼠标灵敏度<input aria-label="鼠标灵敏度" type="range" min="1" max="6" step=".5" value="3"></label><label><input type="checkbox" checked aria-label="显示雨效"> 显示雨效</label></details></div>');
   this.viewport.append(this.controls,this.tooltip,this.status,crosshair,this.pause);
   this.guidance=new GuidanceMarker(this.viewport);
-  const touch=document.createElement('div');touch.className='world-touch-controls';touch.innerHTML='<div><button type="button" data-step="0,-1" aria-label="视角向前">▲</button><button type="button" data-step="-1,0" aria-label="视角向左">◀</button><button type="button" data-step="0,1" aria-label="视角向后">▼</button><button type="button" data-step="1,0" aria-label="视角向右">▶</button></div><button type="button" aria-label="视角交互">交互 E</button>';this.viewport.append(touch);
+  const touch=document.createElement('div');touch.className='world-touch-controls';touch.innerHTML=localizeHTML('<div><button type="button" data-step="0,-1" aria-label="视角向前">▲</button><button type="button" data-step="-1,0" aria-label="视角向左">◀</button><button type="button" data-step="0,1" aria-label="视角向后">▼</button><button type="button" data-step="1,0" aria-label="视角向右">▶</button></div><button type="button" aria-label="视角交互">交互 E</button>');this.viewport.append(touch);
   const signal=this.events.signal;
   this.canvas.style.touchAction='none';
   touch.querySelectorAll<HTMLButtonElement>('[data-step]').forEach(button=>button.addEventListener('click',()=>{if(this.isPaused||this.continuousControls)return;const [dx,dy]=button.dataset.step!.split(',').map(Number);this.onMove(dx,dy);},{signal}));
@@ -148,9 +149,9 @@ export class WorldRenderer {
   this.controls.querySelectorAll('button')[1].addEventListener('click',()=>{this.cancelTravelLook();this.yaw=this.o.world_view.ferry?.aboard?this.ferryHeading:0;this.pitch=-.035;this.updateCamera();this.onLook();canvas.focus({preventScroll:true});},{signal});
   this.controls.querySelectorAll('button')[2].addEventListener('click',()=>{
    if(document.fullscreenElement===this.viewport)void document.exitFullscreen();
-   else if(this.viewport.requestFullscreen)void this.viewport.requestFullscreen().catch(()=>{this.status.textContent='当前浏览器不支持全屏，仍可进入视角探索';});
+   else if(this.viewport.requestFullscreen)void this.viewport.requestFullscreen().catch(()=>{this.status.textContent=translateText('当前浏览器不支持全屏，仍可进入视角探索');});
   },{signal});
-  document.addEventListener('fullscreenchange',()=>{this.controls.querySelectorAll('button')[2].textContent=document.fullscreenElement===this.viewport?'退出全屏':'全屏';this.fit();},{signal});
+  document.addEventListener('fullscreenchange',()=>{this.controls.querySelectorAll('button')[2].textContent=translateText(document.fullscreenElement===this.viewport?'退出全屏':'全屏');this.fit();},{signal});
   canvas.addEventListener('contextmenu',e=>e.preventDefault(),{signal});
   canvas.addEventListener('pointerdown',e=>{
    if(this.drag||e.button!==0&&e.button!==2)return;
@@ -204,8 +205,8 @@ export class WorldRenderer {
    if(locked)this.pause.hidden=true;
    if(this.wasLocked&&!locked){this.endTravel();this.releasedAt=performance.now();if(!canvas.closest('[inert]')&&!document.querySelector('dialog[open]')&&!document.hidden){if(this.onPause)this.onPause();else{this.pause.hidden=false;this.pause.querySelector<HTMLButtonElement>('button')!.focus({preventScroll:true});}}}
    this.wasLocked=locked;
-   this.lockButton.textContent=locked?'Esc 释放鼠标':'进入视角';
-   this.status.textContent=this.controlsHint();
+   this.lockButton.textContent=translateText(locked?'Esc 释放鼠标':'进入视角');
+   this.status.textContent=translateText(this.controlsHint());
   },{signal});
   window.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&(document.pointerLockElement===canvas||performance.now()-this.releasedAt<200)){
@@ -253,10 +254,10 @@ export class WorldRenderer {
  private lock(){
   this.pause.hidden=true;this.canvas.focus({preventScroll:true});
   if(document.pointerLockElement===this.canvas){document.exitPointerLock();return;}
-  try {const result=this.canvas.requestPointerLock?.();result?.then(()=>{this.wasLocked=document.pointerLockElement===this.canvas;}).catch(()=>{this.status.textContent='可按住右键或用手指拖动环顾';});}
-  catch {this.status.textContent='可按住右键或用手指拖动环顾';}
+  try {const result=this.canvas.requestPointerLock?.();result?.then(()=>{this.wasLocked=document.pointerLockElement===this.canvas;}).catch(()=>{this.status.textContent=translateText('可按住右键或用手指拖动环顾');});}
+  catch {this.status.textContent=translateText('可按住右键或用手指拖动环顾');}
  }
- private showError(message:string){this.error??=document.createElement('div');this.error.className='world-renderer-error';this.error.setAttribute('role','status');this.error.textContent=message;this.viewport.append(this.error);}
+ private showError(message:string){this.error??=document.createElement('div');this.error.className='world-renderer-error';this.error.setAttribute('role','status');this.error.textContent=translateText(message);this.viewport.append(this.error);}
  private controlsHint(){return this.o.world_view.ferry?.aboard?'W 推进 · S 倒车/减速 · A/D 转舵 · 鼠标环顾':document.pointerLockElement===this.canvas?'WASD 移动 · 鼠标环顾 · E 交互 · Esc 释放':'WASD 移动 · 右键拖动环顾 · E 交互';}
  private fit(){const r=this.canvas.getBoundingClientRect();if(!r.width||!r.height||!this.renderer)return;const size=this.renderer.getSize(new THREE.Vector2());if(size.x!==r.width||size.y!==r.height){this.renderer.setSize(r.width,r.height,false);this.rendered=false;}this.camera.aspect=r.width/r.height;this.camera.updateProjectionMatrix();}
  private look(dx:number,dy:number){if(dx||dy)this.cancelTravelLook();this.yaw+=dx*this.sensitivity;this.pitch=THREE.MathUtils.clamp(this.pitch-dy*this.sensitivity,-1.15,1.1);this.updateCamera();this.onLook();}
@@ -334,8 +335,8 @@ export class WorldRenderer {
    this.ferry.set(w.ferry,!!w.optics?.lit);
    this.canvas.dataset.ferryPhase=w.ferry.phase;this.canvas.dataset.ferryAboard=String(w.ferry.aboard);
   }else if(this.ferry){this.ferry.dispose();this.ferry=null;this.ferrySignature='';delete this.canvas.dataset.ferryPhase;delete this.canvas.dataset.ferryAboard;}
-  const hint=this.controlsHint();if(this.status.textContent!==hint)this.status.textContent=hint;
-  this.controls.querySelector('span')!.textContent=w.ferry?.aboard?'工作艇 · 驾驶':'第一人称';
+  const hint=this.controlsHint();if(this.status.textContent!==hint)this.status.textContent=translateText(hint);
+  this.controls.querySelector('span')!.textContent=translateText(w.ferry?.aboard?'工作艇 · 驾驶':'第一人称');
   this.updateAtmosphere();
   if(this.companion&&w.companion)this.companion.userData.hit.name=w.companion.name;
   this.updateCamera();
@@ -507,15 +508,15 @@ export class WorldRenderer {
   this.canvas.style.cursor=hit&&hit.kind!=='tile'?'pointer':'crosshair';
   this.tooltip.hidden=!hit||hit.kind==='tile';
   if(hit&&hit.kind!=='tile'){
-   if(hit.kind!=='entity'){this.tooltip.textContent=hit.name;return;}
+   if(hit.kind!=='entity'){this.tooltip.textContent=translateText(hit.name);return;}
    if(hit.id==='ferry-boat'||hit.id==='survey-skiff'){
     const ferry=this.o.world_view.ferry;
-    this.tooltip.textContent=`${hit.name} · ${hit.id==='ferry-boat'?(ferry?.aboard?'W/S 推进 · A/D 转舵':ferry?.can_board?'E 上船':'回观景台登船'):ferry?.skiff.attached?'拖绳已系好':ferry?.can_attach?'E 系拖绳':'靠近后减速，准备系绳'}`;return;
+    this.tooltip.textContent=translateText(`${hit.name} · ${hit.id==='ferry-boat'?(ferry?.aboard?'W/S 推进 · A/D 转舵':ferry?.can_board?'E 上船':'回观景台登船'):ferry?.skiff.attached?'拖绳已系好':ferry?.can_attach?'E 系拖绳':'靠近后减速，准备系绳'}`);return;
    }
    const entity=this.o.world_view.entities.find(e=>e.id===hit.id),p=this.o.world_view.player;
    const nearby=entity&&Math.hypot(entity.position.x-p.x,entity.position.y-p.y)<=1.05;
    const action=entity?.kind==='mirror'?'E 顺转 · Q 逆转':entity?.kind==='light_source'?(this.o.world_view.optics?.powered?'E 关闭光源':'E 打开光源'):'E 交互';
-   this.tooltip.textContent=`${hit.name} · ${nearby?action:'点击走近'}`;
+   this.tooltip.textContent=translateText(`${hit.name} · ${nearby?action:'点击走近'}`);
   }
  }
  private draw(t:number){

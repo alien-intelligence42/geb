@@ -45,11 +45,11 @@ test('a real clear, local rewards, backup import and offline reload need no back
  await context.setOffline(true);await page.reload();await expect(page.locator('#connection')).toHaveText('本机存档已开启');
  await page.locator('[data-farm-inventory]').click();await expect(page.locator('.farm-bag')).toHaveAttribute('data-coins','25');
  await context.setOffline(false);
- const other=await browser.newContext({viewport:{width:390,height:844}}),restored=await other.newPage();
+ const other=await browser.newContext({storageState:{cookies:[],origins:[{origin:'http://127.0.0.1:3200',localStorage:[{name:'geb.locale',value:'zh-CN'}]}]},viewport:{width:390,height:844}}),restored=await other.newPage();
  try{
   await restored.goto('/');await expect(restored.locator('#connection')).toHaveText('本机存档已开启');
   await restored.locator('[data-farm-history]').click();await restored.locator('[data-save-file]').setInputFiles({name:'farm-save.json',mimeType:'application/json',buffer:bytes});
-  await expect(restored.locator('[data-confirm-import]')).toBeVisible();await restored.locator('[data-confirm-import]').click();
+  await expect(restored.locator('[data-confirm-import]')).toBeVisible();await Promise.all([restored.waitForEvent('load'),restored.locator('[data-confirm-import]').click()]);
   await expect(restored.locator('#connection')).toHaveText('本机存档已开启');await expect(restored.locator('#farm-screen')).toBeVisible();
   await expect.poll(()=>restored.evaluate(()=>localStorage.getItem('geb.lastRun'))).toBe(save.ui['geb.lastRun']);
   expect(JSON.parse(await restored.evaluate(()=>localStorage.getItem('geb.farm.v1')))).toEqual(JSON.parse(save.ui['geb.farm.v1']));

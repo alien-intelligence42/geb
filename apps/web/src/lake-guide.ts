@@ -1,3 +1,4 @@
+import { translateText, localizeHTML } from './i18n';
 import './lake-guide.css';
 import type {CorridorState} from './corridor';
 import type {Entity,Position} from './types';
@@ -69,8 +70,8 @@ export class LakeGuide {
  private restingTask:LakeTask|null=null;
  constructor(viewport:HTMLElement,act:(stop:boolean)=>void,route:()=>void){
   viewport.classList.add('lake-play-layout');
-  this.element.id='lake-guide';this.element.setAttribute('aria-label','当前目标');this.element.hidden=true;
-  this.element.innerHTML='<div class="lake-guide-heading"><div class="lake-guide-copy"><button type="button" id="lake-route-open" data-guide-stage aria-label="选择任务与 Benchmark 航路" aria-haspopup="dialog" aria-controls="lake-menu"></button><h2 id="lake-guide-title"></h2></div><button type="button" id="lake-guide-action"></button><button type="button" id="lake-guide-toggle" aria-label="展开当前目标说明" aria-controls="lake-guide-detail" aria-expanded="false">提示</button></div><p id="lake-guide-alert" hidden></p><div id="lake-guide-detail" hidden><p data-guide-detail></p><span data-guide-control></span></div><p id="lake-guide-error" role="alert" hidden></p><span class="guide-announcement" role="status" aria-live="polite"></span>';
+  this.element.id='lake-guide';this.element.setAttribute('aria-label',translateText('当前目标'));this.element.hidden=true;
+  this.element.innerHTML=localizeHTML('<div class="lake-guide-heading"><div class="lake-guide-copy"><button type="button" id="lake-route-open" data-guide-stage aria-label="选择任务与 Benchmark 航路" aria-haspopup="dialog" aria-controls="lake-menu"></button><h2 id="lake-guide-title"></h2></div><button type="button" id="lake-guide-action"></button><button type="button" id="lake-guide-toggle" aria-label="展开当前目标说明" aria-controls="lake-guide-detail" aria-expanded="false">提示</button></div><p id="lake-guide-alert" hidden></p><div id="lake-guide-detail" hidden><p data-guide-detail></p><span data-guide-control></span></div><p id="lake-guide-error" role="alert" hidden></p><span class="guide-announcement" role="status" aria-live="polite"></span>');
   this.element.querySelector<HTMLButtonElement>('#lake-route-open')!.onclick=route;
   const action=this.element.querySelector<HTMLButtonElement>('#lake-guide-action')!;
   let stopRequested=false;
@@ -86,8 +87,8 @@ export class LakeGuide {
   this.element.dataset.expanded=String(this.expanded);
   this.element.querySelector<HTMLElement>('#lake-guide-detail')!.hidden=!this.expanded;
   const toggle=this.element.querySelector('#lake-guide-toggle')!;
-  toggle.setAttribute('aria-expanded',String(this.expanded));toggle.textContent=this.expanded?'收起':'提示';
-  toggle.setAttribute('aria-label',this.expanded?'收起当前目标说明':'展开当前目标说明');
+  toggle.setAttribute('aria-expanded',String(this.expanded));toggle.textContent=translateText(this.expanded?'收起':'提示');
+  toggle.setAttribute('aria-label',translateText(this.expanded?'收起当前目标说明':'展开当前目标说明'));
  }
  set(task:LakeTask|null,contextAction=false){
   // Keep the navigation instruction until the route has actually stopped.
@@ -102,7 +103,7 @@ export class LakeGuide {
   // scene repeatedly as a drifting boat crosses a distance/speed threshold.
   const alert=this.element.querySelector<HTMLParagraphElement>('#lake-guide-alert')!;
   alert.hidden=!task.id.endsWith('-brake');
-  if(!alert.hidden)alert.textContent='S / ↓ 减速至 2.6 节以下，再靠近。';
+  if(!alert.hidden)alert.textContent=translateText('S / ↓ 减速至 2.6 节以下，再靠近。');
   this.contextAction=contextAction;
   this.element.dataset.guideState=task.id;this.element.dataset.guideStep=String(task.step);
   const touch=matchMedia('(max-width:900px),(pointer:coarse)').matches;
@@ -111,13 +112,13 @@ export class LakeGuide {
   if(signature!==this.signature){
    const changed=this.element.querySelector('h2')!.textContent!==title;
    this.signature=signature;
-   this.element.querySelector('[data-guide-stage]')!.textContent=`${task.stageLabel??(task.step===6?'雾港 · 已归航':`序章 ${task.step}/5`)} ▾`;
-   this.element.querySelector('h2')!.textContent=title;
-   this.element.querySelector('[data-guide-detail]')!.textContent=task.detail;
-   this.element.querySelector('[data-guide-control]')!.textContent=task.control;
+   this.element.querySelector('[data-guide-stage]')!.textContent=translateText(`${task.stageLabel??(task.step===6?'雾港 · 已归航':`序章 ${task.step}/5`)} ▾`);
+   this.element.querySelector('h2')!.textContent=translateText(title);
+   this.element.querySelector('[data-guide-detail]')!.textContent=translateText(task.detail);
+   this.element.querySelector('[data-guide-control]')!.textContent=translateText(task.control);
    this.actionLabel=task.action==='approach'?'走近':task.action==='board'?'登船':task.actionLabel;
    this.actionDescription=task.actionLabel;
-   if(changed)this.element.querySelector('.guide-announcement')!.textContent=title;
+   if(changed)this.element.querySelector('.guide-announcement')!.textContent=translateText(title);
   }
   this.renderAction();
  }
@@ -125,10 +126,10 @@ export class LakeGuide {
  private renderAction(){
   const action=this.element.querySelector<HTMLButtonElement>('#lake-guide-action')!;
   this.element.dataset.walking=String(this.walking);action.hidden=this.contextAction&&!this.walking;
-  action.textContent=this.walking?'停下':this.actionLabel;
-  action.setAttribute('aria-label',this.walking?'停止自动走近':this.actionDescription);
+  action.textContent=translateText(this.walking?'停下':this.actionLabel);
+  action.setAttribute('aria-label',translateText(this.walking?'停止自动走近':this.actionDescription));
  }
- showError(message:string){const error=this.element.querySelector<HTMLElement>('#lake-guide-error')!;error.textContent=message;error.hidden=false;this.element.hidden=false;if(!this.step)this.element.querySelector('h2')!.textContent='暂时无法继续';}
+ showError(message:string){const error=this.element.querySelector<HTMLElement>('#lake-guide-error')!;error.textContent=translateText(message);error.hidden=false;this.element.hidden=false;if(!this.step)this.element.querySelector('h2')!.textContent=translateText('暂时无法继续');}
  clearError(){this.element.querySelector<HTMLElement>('#lake-guide-error')!.hidden=true;}
  destroy(){this.element.remove();}
 }

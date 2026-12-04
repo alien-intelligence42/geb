@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import * as THREE from 'three';
 import type { FerryNavigation, FerryState } from './ferry-types';
 import type { Position } from './types';
@@ -16,7 +17,7 @@ function rod(parent:THREE.Object3D,a:THREE.Vector3,b:THREE.Vector3,r:number,mate
 }
 function label(parent:THREE.Object3D,text:string,width:number,height:number,x:number,y:number,z:number){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const ctx=canvas.getContext('2d')!;
- ctx.fillStyle='#2d4545';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e8dec0';ctx.font='600 52px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,64,490);
+ ctx.fillStyle='#2d4545';ctx.fillRect(0,0,512,128);ctx.fillStyle='#e8dec0';ctx.font='600 52px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(translateText(text),256,64,490);
  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
  return mesh(parent,new THREE.PlaneGeometry(width,height),new THREE.MeshStandardMaterial({map,roughness:.8,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.12}),x,y,z);
 }
@@ -36,9 +37,9 @@ function speedometer(parent:THREE.Object3D){
  for(let tick=0;tick<=16;tick++){
   const angle=Math.PI*(.75+tick/16*1.5),length=tick%4===0?10:5;
   ctx.beginPath();ctx.moveTo(66+Math.cos(angle)*(45-length),64+Math.sin(angle)*(45-length));ctx.lineTo(66+Math.cos(angle)*45,64+Math.sin(angle)*45);ctx.stroke();
-  if(tick%4===0)ctx.fillText(String(tick/2),66+Math.cos(angle)*28,64+Math.sin(angle)*28);
+  if(tick%4===0)ctx.fillText(translateText(String(tick/2)),66+Math.cos(angle)*28,64+Math.sin(angle)*28);
  }
- ctx.font='12px sans-serif';ctx.fillText('节',66,91);ctx.fillStyle='#3b5050';ctx.font='600 15px sans-serif';ctx.fillText('艇速',151,48);ctx.font='10px sans-serif';ctx.fillText('KNOTS',151,70);
+ ctx.font='12px sans-serif';ctx.fillText(translateText('节'),66,91);ctx.fillStyle='#3b5050';ctx.font='600 15px sans-serif';ctx.fillText(translateText('艇速'),151,48);ctx.font='10px sans-serif';ctx.fillText(translateText('KNOTS'),151,70);
  ctx.fillStyle='#54816b';ctx.beginPath();ctx.arc(151,91,5,0,Math.PI*2);ctx.fill();
  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
  mesh(panel,new THREE.PlaneGeometry(.115,.077),new THREE.MeshStandardMaterial({map,roughness:.66,metalness:.1,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.10}));

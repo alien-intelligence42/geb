@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import * as THREE from 'three';
 import type { Entity, WorldScene } from './types';
 import { createLakeMaterial } from './lake-materials';
@@ -72,7 +73,7 @@ class Prop {
     ctx.fillStyle = accent ? '#b26f42' : '#283330'; ctx.fillRect(0, 0, 512, 128);
     ctx.strokeStyle = '#c5c5b4'; ctx.lineWidth = 2; ctx.strokeRect(10, 10, 492, 108);
     ctx.fillStyle = '#e0dfd1'; ctx.font = '500 42px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 65, 475);
+    ctx.fillText(translateText(text), 256, 65, 475);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
     const material = new THREE.MeshStandardMaterial({ map: texture, roughness: .8 });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);

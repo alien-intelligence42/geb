@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import * as THREE from 'three';
 import type { Entity, OpticsState } from './types';
 import {createLakeMaterial,isSharedLakeTexture} from './lake-materials';
@@ -20,7 +21,7 @@ function sign(parent:THREE.Object3D,text:string,width:number,height:number,x:num
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
  const ctx=canvas.getContext('2d')!;ctx.fillStyle='#203339';ctx.fillRect(0,0,512,128);
  ctx.strokeStyle='#8c967e';ctx.lineWidth=3;ctx.strokeRect(6,6,500,116);
- ctx.fillStyle=color;ctx.font='600 55px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,66,480);
+ ctx.fillStyle=color;ctx.font='600 55px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(translateText(text),256,66,480);
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
  const result=addMesh(parent,new THREE.PlaneGeometry(width,height),new THREE.MeshStandardMaterial({map:texture,roughness:.85,emissiveMap:texture,emissive:'#ffffff',emissiveIntensity:.12}),x,y,z);
  if(reverse)result.rotation.y=Math.PI;return result;

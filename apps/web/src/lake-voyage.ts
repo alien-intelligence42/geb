@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import type { LakeVoyage } from './types';
 import { echoColors } from './field-notes';
 
@@ -53,5 +54,5 @@ export function drawLakeVoyage(c:CanvasRenderingContext2D,v:LakeVoyage,t:number,
  c.font='8px sans-serif';c.textAlign='center';
  const label=complete?(v.ending==='harbor'?'归航灯':'回信已启程'):v.status==='ready'?'纸船靠岸了':v.status==='sailing'?`灯号 ${v.step} / 2`:'雾里的纸船';
  const width=label.length*8+10;
- rect(x-width/2,y-30,width,12,'#294c4cdd');c.fillStyle='#ffedbd';c.fillText(label,x,y-21);
+ rect(x-width/2,y-30,width,12,'#294c4cdd');c.fillStyle='#ffedbd';c.fillText(translateText(label),x,y-21);
 }

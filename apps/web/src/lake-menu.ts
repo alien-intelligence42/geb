@@ -1,3 +1,4 @@
+import { translateText, localizeHTML } from './i18n';
 import './lake-menu.css';
 
 export interface LakeMenuHooks {
@@ -29,12 +30,12 @@ export class LakeMenu {
  private generation=0;
 
  constructor(root:HTMLElement,private readonly viewport:HTMLElement,private readonly hooks:LakeMenuHooks){
-  this.button.id='lake-menu-open';this.button.type='button';this.button.textContent='菜单';
+  this.button.id='lake-menu-open';this.button.type='button';this.button.textContent=translateText('菜单');
   this.button.setAttribute('aria-haspopup','dialog');this.button.setAttribute('aria-controls','lake-menu');this.button.setAttribute('aria-expanded','false');
   this.dialog.id='lake-menu';this.dialog.tabIndex=-1;
   this.dialog.setAttribute('aria-labelledby','lake-menu-title');
-  this.dialog.innerHTML=`<header class="lake-menu-header"><div><h2 id="lake-menu-title">雾港</h2><p id="lake-menu-status" role="status">游戏已暂停</p></div><button id="lake-menu-close" type="button" aria-label="关闭菜单">×</button></header>
-   <div class="lake-menu-scroll"><button id="lake-menu-continue" type="button">继续探索 <span aria-hidden="true">↗</span></button><fieldset class="lake-menu-body" aria-label="游戏菜单"></fieldset></div>`;
+  this.dialog.innerHTML=localizeHTML(`<header class="lake-menu-header"><div><h2 id="lake-menu-title">雾港</h2><p id="lake-menu-status" role="status">游戏已暂停</p></div><button id="lake-menu-close" type="button" aria-label="关闭菜单">×</button></header>
+   <div class="lake-menu-scroll"><button id="lake-menu-continue" type="button">继续探索 <span aria-hidden="true">↗</span></button><fieldset class="lake-menu-body" aria-label="游戏菜单"></fieldset></div>`);
   this.body=this.dialog.querySelector('fieldset')!;
   this.status=this.dialog.querySelector('#lake-menu-status')!;
   this.closeButton=this.dialog.querySelector('#lake-menu-close')!;
@@ -53,7 +54,7 @@ export class LakeMenu {
   if(reference)this.move(reference,this.body);
 
   const records=document.createElement('details');records.id='lake-menu-records';
-  records.innerHTML='<summary>通讯记录 <span data-record-count>0</span></summary><div class="lake-menu-transmissions"><p class="lake-menu-empty">尚无新的通讯。</p><ol></ol></div>';
+  records.innerHTML=localizeHTML('<summary>通讯记录 <span data-record-count>0</span></summary><div class="lake-menu-transmissions"><p class="lake-menu-empty">尚无新的通讯。</p><ol></ol></div>');
   this.history=records.querySelector('ol')!;
   this.count=records.querySelector('[data-record-count]')!;
   this.empty=records.querySelector('.lake-menu-empty')!;
@@ -90,7 +91,7 @@ export class LakeMenu {
   if(this.destroyed||!this.dialog.isConnected)return Promise.resolve();
   if(this.active)return this.pending??Promise.resolve();
   this.ready=false;this.closeRequested=false;this.backdropPressed=false;
-  this.setReady(false);this.status.textContent='正在停下动作…';
+  this.setReady(false);this.status.textContent=translateText('正在停下动作…');
   // The modal must exist before pointerlockchange can show the legacy pause UI.
   this.dialog.showModal();this.active=true;
   this.button.setAttribute('aria-expanded','true');
@@ -102,7 +103,7 @@ export class LakeMenu {
   this.pending=Promise.resolve(pause).catch(()=>{failed=true;}).then(()=>{
    if(this.destroyed||generation!==this.generation)return;
    this.pending=null;this.ready=true;this.setReady(true);
-   this.status.textContent=failed?'暂停未完成，请关闭菜单后重试。':'游戏已暂停';
+   this.status.textContent=translateText(failed?'暂停未完成，请关闭菜单后重试。':'游戏已暂停');
    if(this.closeRequested)this.closeMenu();
    else this.continueButton.focus({preventScroll:true});
   });
@@ -122,10 +123,10 @@ export class LakeMenu {
    this.messages=this.messages.filter(entry=>entry!==text);
    this.messages.push(text);this.messages=this.messages.slice(-20);
    this.history.replaceChildren(...this.messages.slice(0,-1).map(entry=>{
-    const item=document.createElement('li');item.textContent=entry;return item;
+    const item=document.createElement('li');item.textContent=translateText(entry);return item;
    }));
   }
-  this.latest.textContent=text;this.count.textContent=String(this.messages.length);this.empty.hidden=true;
+  this.latest.textContent=translateText(text);this.count.textContent=translateText(String(this.messages.length));this.empty.hidden=true;
  }
 
  destroy():void{
@@ -143,7 +144,7 @@ export class LakeMenu {
 
  private group(title:string):HTMLElement{
   const group=document.createElement('section');group.className='lake-menu-group';
-  const heading=document.createElement('h3');heading.textContent=title;group.append(heading);this.body.append(group);return group;
+  const heading=document.createElement('h3');heading.textContent=translateText(title);group.append(heading);this.body.append(group);return group;
  }
 
  private move(node:HTMLElement,destination:HTMLElement):void{

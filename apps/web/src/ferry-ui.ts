@@ -1,3 +1,4 @@
+import { localizeHTML, translateText } from './i18n';
 import './ferry.css';
 import type {FerryState,FerryNavigation} from './ferry-types';
 import {ferryGuidance} from './ferry-guidance';
@@ -15,10 +16,10 @@ export class FerryPanel {
   this.panel.id='ferry-mission';this.panel.hidden=true;sidebar.prepend(this.panel);
   this.hud.id='ferry-helm';this.hud.hidden=true;viewport.append(this.hud);
   this.chart.className='ferry-chart-overlay';this.chart.hidden=true;viewport.append(this.chart);
-  this.chart.innerHTML='<button type="button" aria-label="收起航图">航图 · 北 ↑ <small>已暂停</small><span>×</span></button><p class="ferry-chart-goal"></p><div></div>';
+  this.chart.innerHTML=localizeHTML('<button type="button" aria-label="收起航图">航图 · 北 ↑ <small>已暂停</small><span>×</span></button><p class="ferry-chart-goal"></p><div></div>');
   this.chart.querySelector('button')!.onclick=()=>this.toggleChart(false);
-  this.panel.innerHTML='<div class="ferry-kicker">第二程 · 归航</div><h2></h2><p class="ferry-story"></p><div class="ferry-actions"></div><div class="ferry-pilot-help" aria-label="驾驶操作"><p><kbd>W / ↑</kbd> 加油 · <kbd>S / ↓</kbd> 减速 / 倒车</p><p><kbd>A / D</kbd> 转舵 · <kbd>E</kbd> 系缆 / 靠泊</p><small>松开油门仍会滑行。鼠标只改变视线，转向要用船舵。</small></div><div class="ferry-chart-heading"><span>航海草图</span><span>北 ↑</span></div><svg class="ferry-chart" viewBox="-25 -39 36 47" role="img" aria-label="湖湾航图，标出自己、目标勘测艇、码头、浅滩与真实航迹"><g class="chart-static"></g><g class="chart-route"></g><g class="chart-live"></g></svg><ul class="ferry-chart-legend" aria-label="航图图例"><li><i class="chart-mark-self"></i>自己</li><li><i class="chart-mark-target"></i>目标 · 勘测艇</li><li><i class="chart-mark-berth"></i>码头</li><li><i class="chart-mark-shoal"></i>浅滩 / 礁石</li></ul><p class="ferry-chart-caption"></p><details class="ferry-help"><summary>航道与拖带技巧</summary><p>航图标出浅滩、礁石和浮标。水流会让船偏离原来的航向；拖缆会拉住船尾，转弯时要给身后的小艇留出空间。</p><p>靠近小艇或码头，松 W、按 S 减速至 2.6 节以下，等 E 操作出现。缆绳挂住时可以解缆，绕回来重新连接。</p></details>';
-  this.hud.innerHTML='<div class="ferry-instruments"><span>艇速 <strong data-speed>0.0</strong> 节</span><span data-course></span><button type="button" data-ferry-context hidden></button><button type="button" data-ferry-action="chart" aria-expanded="false">航图</button></div>';
+  this.panel.innerHTML=localizeHTML('<div class="ferry-kicker">第二程 · 归航</div><h2></h2><p class="ferry-story"></p><div class="ferry-actions"></div><div class="ferry-pilot-help" aria-label="驾驶操作"><p><kbd>W / ↑</kbd> 加油 · <kbd>S / ↓</kbd> 减速 / 倒车</p><p><kbd>A / D</kbd> 转舵 · <kbd>E</kbd> 系缆 / 靠泊</p><small>松开油门仍会滑行。鼠标只改变视线，转向要用船舵。</small></div><div class="ferry-chart-heading"><span>航海草图</span><span>北 ↑</span></div><svg class="ferry-chart" viewBox="-25 -39 36 47" role="img" aria-label="湖湾航图，标出自己、目标勘测艇、码头、浅滩与真实航迹"><g class="chart-static"></g><g class="chart-route"></g><g class="chart-live"></g></svg><ul class="ferry-chart-legend" aria-label="航图图例"><li><i class="chart-mark-self"></i>自己</li><li><i class="chart-mark-target"></i>目标 · 勘测艇</li><li><i class="chart-mark-berth"></i>码头</li><li><i class="chart-mark-shoal"></i>浅滩 / 礁石</li></ul><p class="ferry-chart-caption"></p><details class="ferry-help"><summary>航道与拖带技巧</summary><p>航图标出浅滩、礁石和浮标。水流会让船偏离原来的航向；拖缆会拉住船尾，转弯时要给身后的小艇留出空间。</p><p>靠近小艇或码头，松 W、按 S 减速至 2.6 节以下，等 E 操作出现。缆绳挂住时可以解缆，绕回来重新连接。</p></details>');
+  this.hud.innerHTML=localizeHTML('<div class="ferry-instruments"><span>艇速 <strong data-speed>0.0</strong> 节</span><span data-course></span><button type="button" data-ferry-context hidden></button><button type="button" data-ferry-action="chart" aria-expanded="false">航图</button></div>');
   for(const el of [this.panel,this.hud])el.addEventListener('click',e=>{
    const action=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-ferry-action]')?.dataset.ferryAction;
    if(action==='board')this.hooks.act({type:'board'});
@@ -38,41 +39,41 @@ export class FerryPanel {
   const context=this.hud.querySelector<HTMLButtonElement>('[data-ferry-context]')!;
   context.hidden=!['attach','moor'].includes(guide.action);
   if(context.hidden)delete context.dataset.ferryAction;else context.dataset.ferryAction=guide.action;
-  context.textContent=guide.actionLabel;context.disabled=busy;
+  context.textContent=translateText(guide.actionLabel);context.disabled=busy;
   const completed=f.skiff.recovered&&!f.aboard;
   this.panel.querySelector<HTMLElement>('.ferry-pilot-help')!.hidden=completed;
   this.panel.querySelector<HTMLElement>('.ferry-help')!.hidden=completed;
   const key=[guide.id,f.phase,f.aboard,f.can_board,f.can_attach,f.can_detach,f.can_moor,lit,busy].join(':');
   if(key!==this.bodyKey){
    this.bodyKey=key;
-   this.panel.querySelector('h2')!.textContent=guide.title;
-   this.panel.querySelector('.ferry-story')!.textContent=guide.detail;
+   this.panel.querySelector('h2')!.textContent=translateText(guide.title);
+   this.panel.querySelector('.ferry-story')!.textContent=translateText(guide.detail);
    const chartHint=guide.id.endsWith('-brake')?guide.detail:['target-close','attach','moor','tow-close'].includes(guide.id)?guide.control:'';
-   this.chart.querySelector('.ferry-chart-goal')!.textContent=`当前目标：${guide.title}${chartHint?`。${chartHint}`:''}`;
+   this.chart.querySelector('.ferry-chart-goal')!.textContent=translateText(`当前目标：${guide.title}${chartHint?`。${chartHint}`:''}`);
    const button=(action:string,label:string,secondary=false)=>`<button class="button compact full${secondary?' ferry-secondary':''}" data-ferry-action="${action}" ${busy?'disabled':''}>${label}</button>`;
    let actions=guide.action==='chart'?'':button(guide.action,guide.actionLabel);
    if(f.aboard&&f.can_moor&&guide.action!=='moor')actions+=button('moor','靠泊下船',true);
    if(f.can_detach)actions+=button('detach','解开拖缆',true);
    if(f.skiff.recovered&&!f.aboard)actions+=button('explore','留在湖边，继续探索',true);
-   this.panel.querySelector('.ferry-actions')!.innerHTML=actions;
+   this.panel.querySelector('.ferry-actions')!.innerHTML=localizeHTML(actions);
   }
-  this.hud.querySelector('[data-speed]')!.textContent=(speed*5.8315).toFixed(1);
-  this.hud.querySelector('[data-course]')!.textContent=`航向 ${String(heading).padStart(3,'0')}°`;
-  this.panel.querySelector('.chart-mark-target')!.nextSibling!.textContent=f.skiff.recovered?'勘测艇 · 已停泊':f.skiff.attached?'勘测艇 · 拖带中':'目标 · 勘测艇';
-  this.panel.querySelector('.chart-mark-berth')!.nextSibling!.textContent=completed?'码头 · 已归航':f.skiff.attached||f.skiff.recovered?'目标 · 码头':'码头';
+  this.hud.querySelector('[data-speed]')!.textContent=translateText((speed*5.8315).toFixed(1));
+  this.hud.querySelector('[data-course]')!.textContent=translateText(`航向 ${String(heading).padStart(3,'0')}°`);
+  this.panel.querySelector('.chart-mark-target')!.nextSibling!.textContent=translateText(f.skiff.recovered?'勘测艇 · 已停泊':f.skiff.attached?'勘测艇 · 拖带中':'目标 · 勘测艇');
+  this.panel.querySelector('.chart-mark-berth')!.nextSibling!.textContent=translateText(completed?'码头 · 已归航':f.skiff.attached||f.skiff.recovered?'目标 · 码头':'码头');
   const navigationKey=JSON.stringify(n);
   if(navigationKey!==this.chartKey){
    this.chartKey=navigationKey;
-   this.panel.querySelector('.chart-static')!.innerHTML=this.staticChart(n);
+   this.panel.querySelector('.chart-static')!.innerHTML=localizeHTML(this.staticChart(n));
   }
   const route=f.route;
-  this.panel.querySelector('.chart-route')!.innerHTML=['outbound','towing'].map(leg=>{
+  this.panel.querySelector('.chart-route')!.innerHTML=localizeHTML(['outbound','towing'].map(leg=>{
    const points=route.filter(p=>p.leg===leg).map(p=>`${p.x},${p.y}`).join(' ');
    return `<polyline points="${points}" fill="none" stroke="${leg==='outbound'?'#849b9c':'#e7c583'}" stroke-width=".16" stroke-linejoin="round"/>`;
-  }).join('');
-  this.panel.querySelector('.chart-live')!.innerHTML=`<circle cx="${f.skiff.x}" cy="${f.skiff.y}" r=".5" fill="${f.skiff.recovered?'#e8c682':'#d58a72'}"/><path d="M 0 -.65 L .42 .48 L 0 .24 L -.42 .48 Z" transform="translate(${f.boat.x} ${f.boat.y}) rotate(${heading})" fill="#f5edd9" stroke="#142932" stroke-width=".1"/>${f.skiff.attached?`<path d="M ${f.boat.x} ${f.boat.y} L ${f.skiff.x} ${f.skiff.y}" stroke="#ddc797" stroke-width=".12"/>`:''}`;
+  }).join(''));
+  this.panel.querySelector('.chart-live')!.innerHTML=localizeHTML(`<circle cx="${f.skiff.x}" cy="${f.skiff.y}" r=".5" fill="${f.skiff.recovered?'#e8c682':'#d58a72'}"/><path d="M 0 -.65 L .42 .48 L 0 .24 L -.42 .48 Z" transform="translate(${f.boat.x} ${f.boat.y}) rotate(${heading})" fill="#f5edd9" stroke="#142932" stroke-width=".1"/>${f.skiff.attached?`<path d="M ${f.boat.x} ${f.boat.y} L ${f.skiff.x} ${f.skiff.y}" stroke="#ddc797" stroke-width=".12"/>`:''}`);
   if(!this.chart.hidden)this.renderChartOverlay();
-  this.panel.querySelector('.ferry-chart-caption')!.textContent=f.phase==='returned'?`保存的航迹 · 航程 ${Math.round(f.distance*3)} m · ${Math.floor(f.elapsed/60)} 分 ${Math.floor(f.elapsed%60)} 秒`:`${f.skiff.attached?'金线：拖带返航':'灰线：驶出的航迹'} · 横流 ${Math.round(Math.hypot(f.current.x,f.current.y)*300)} cm/s`;
+  this.panel.querySelector('.ferry-chart-caption')!.textContent=translateText(f.phase==='returned'?`保存的航迹 · 航程 ${Math.round(f.distance*3)} m · ${Math.floor(f.elapsed/60)} 分 ${Math.floor(f.elapsed%60)} 秒`:`${f.skiff.attached?'金线：拖带返航':'灰线：驶出的航迹'} · 横流 ${Math.round(Math.hypot(f.current.x,f.current.y)*300)} cm/s`);
  }
  private staticChart(n:FerryNavigation):string {
   // Navigation is authored by the same server that resolves hull collisions.

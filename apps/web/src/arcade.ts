@@ -1,3 +1,4 @@
+import { translateText, localizeHTML } from './i18n';
 import './arcade.css';
 import './fieldwork.css';
 import './native-stage.css';
@@ -128,7 +129,7 @@ export class ArcadeView {
   this.endPeek();this.clearBufferedAction();this.nativePending=false;this.activeAction=null;this.checkpoint=false;this.toolsOpen=false;
   this.journey=journey;this.chamberGame=gameId;this.games=[];this.ready=false;this.embedded=!!host;this.onProgress=onProgress;this.comparison=null;this.lens='now';this.note='';this.noteStatus='';this.aiming=false;this.target=null;this.huntNotice='';this.revealUntil=0;this.fieldToolsOpen=false;this.voyageRoute=null;this.voyageNotice='';this.voyageRevealUntil=0;this.voyageAiming=false;this.extraHuntOpen=null;this.optionalToolsOpen=false;this.optionalActivity='';
   if(!this.embedded){document.querySelector<HTMLElement>('#app')!.inert=true;document.body.classList.add('arc3-open');}
-  this.root=document.createElement('section');this.root.className=`arcade-shell${this.embedded?' arcade-embedded':''}`;this.root.setAttribute('aria-label',this.embedded?'湖畔回声透镜':this.journey?'未知迷宫 · 失联的航路':'未知迷宫 · 自由探索');(host??document.body).append(this.root);
+  this.root=document.createElement('section');this.root.className=`arcade-shell${this.embedded?' arcade-embedded':''}`;this.root.setAttribute('aria-label',translateText(this.embedded?'湖畔回声透镜':this.journey?'未知迷宫 · 失联的航路':'未知迷宫 · 自由探索'));(host??document.body).append(this.root);
   this.notice='正在连接本地 ARC 环境…';this.renderCatalog();
   try{const catalog=await this.api('/environments');if(!this.root||lifetime!==this.lifetime)return;this.games=catalog.games;this.ready=catalog.ready;this.notice=this.ready?'':'尚未安装 ARC 环境。运行 npm run setup:arc3 后重启服务。';if(gameId&&this.ready)await this.enterChamber(gameId);else this.renderCatalog();}catch(e){if(lifetime===this.lifetime)this.error(e);}
  }
@@ -152,10 +153,10 @@ export class ArcadeView {
  private renderCatalog(){
   if(!this.root)return;
   this.root.classList.remove('native-stage');
-  if(this.chamberGame){this.root.innerHTML=`${this.header(this.embedded?'湖面另一端，正在回应':'正在穿过回声门')}<p class="arcade-notice" role="status">${esc(this.notice)}</p><p class="arcade-intro">把透镜对准远方的装置。从一个动作开始，看看它怎样回应。</p>${!this.busy&&this.ready?'<button class="button" id="arc-retry-door">再次进入</button>':''}`;this.bindHeader();this.listen('#arc-retry-door','click',()=>void this.enterChamber(this.chamberGame!));return;}
+  if(this.chamberGame){this.root.innerHTML=localizeHTML(`${this.header(this.embedded?'湖面另一端，正在回应':'正在穿过回声门')}<p class="arcade-notice" role="status">${esc(this.notice)}</p><p class="arcade-intro">把透镜对准远方的装置。从一个动作开始，看看它怎样回应。</p>${!this.busy&&this.ready?'<button class="button" id="arc-retry-door">再次进入</button>':''}`);this.bindHeader();this.listen('#arc-retry-door','click',()=>void this.enterChamber(this.chamberGame!));return;}
   const games=this.journey?this.games.filter(g=>this.journey!.state.nodes.some(n=>n.game_id===g.id)):this.games;
   const saved=this.saved.filter(s=>this.journey?s.journey_id===this.journey.id:!s.journey_id);
-  this.root.innerHTML=`${this.header(this.journey?'沿着回声，找回失联的航路。':'未知迷宫 · 公会演练')}<div class="arcade-intro"><p>${this.journey?'艾琳：你在遗迹复原的拓印已标出三处节点。每恢复一枚信标，下一段航路就会显现。三个节点各完成一关后，回公会找诺瓦校准航路。':'在出发前熟悉陌生世界的探索方法。这里可自由选择环境；主线委托请从公会的「失联的航路」出发。'}</p><span>无需模型密钥</span></div><p class="arcade-notice" role="status">${esc(this.notice)}</p><div class="arcade-catalog">${games.map((g,i)=>{const node=this.journey?.state.nodes.find(n=>n.game_id===g.id);return `<article class="arcade-card"><button data-arc-game="${esc(g.id)}" ${this.busy||!this.ready||this.journey&&!node?.unlocked?'disabled':''}><div class="arcade-preview"><canvas data-preview="${i}" aria-label="${esc(g.title)} 初始画面"></canvas><span class="arcade-preview-tag">LIVE ENVIRONMENT</span></div><div class="arcade-card-body"><div><span class="arcade-card-type">${node?(node.recovered?'信标已恢复':node.unlocked?'航路已解锁':'等待前一枚信标'):(g.available_actions.includes(1)?'按键与探索':'点击与观察')}</span><h2>${esc(node?.title??g.title)}</h2></div><span class="arcade-enter">${node?node.recovered?'重访节点':'寻找信标':'进入环境'}</span></div>${node?`<p class="arcade-node-brief">${esc(node.unlocked?node.briefing:'恢复前一处节点的信标后，这段航路才会显现。')}</p>`:''}</button></article>`;}).join('')}</div>${saved.length?`<section class="arcade-saved"><div class="arcade-section-heading"><h2>你的探索记录</h2><span>进度自动保存 · 点击继续或回看</span></div>${saved.slice(0,12).map(s=>`<div class="arcade-saved-row"><div><strong>${esc(s.title)}</strong><span>${esc(s.game_id)} · ${s.status==='RUNNING'?'进行中':labels[s.status]??s.status}</span></div><button class="button compact" data-arc-resume="${esc(s.id)}" ${this.busy?'disabled':''}>${s.status==='RUNNING'?'继续探索':'查看记录'}</button></div>`).join('')}</section>`:''}<footer class="arcade-footnote">使用官方环境与原生反馈。这里是可重试的本地练习，记录标记为 UNVERIFIED，不上传排行榜。</footer>`;
+  this.root.innerHTML=localizeHTML(`${this.header(this.journey?'沿着回声，找回失联的航路。':'未知迷宫 · 公会演练')}<div class="arcade-intro"><p>${this.journey?'艾琳：你在遗迹复原的拓印已标出三处节点。每恢复一枚信标，下一段航路就会显现。三个节点各完成一关后，回公会找诺瓦校准航路。':'在出发前熟悉陌生世界的探索方法。这里可自由选择环境；主线委托请从公会的「失联的航路」出发。'}</p><span>无需模型密钥</span></div><p class="arcade-notice" role="status">${esc(this.notice)}</p><div class="arcade-catalog">${games.map((g,i)=>{const node=this.journey?.state.nodes.find(n=>n.game_id===g.id);return `<article class="arcade-card"><button data-arc-game="${esc(g.id)}" ${this.busy||!this.ready||this.journey&&!node?.unlocked?'disabled':''}><div class="arcade-preview"><canvas data-preview="${i}" aria-label="${esc(g.title)} 初始画面"></canvas><span class="arcade-preview-tag">LIVE ENVIRONMENT</span></div><div class="arcade-card-body"><div><span class="arcade-card-type">${node?(node.recovered?'信标已恢复':node.unlocked?'航路已解锁':'等待前一枚信标'):(g.available_actions.includes(1)?'按键与探索':'点击与观察')}</span><h2>${esc(node?.title??g.title)}</h2></div><span class="arcade-enter">${node?node.recovered?'重访节点':'寻找信标':'进入环境'}</span></div>${node?`<p class="arcade-node-brief">${esc(node.unlocked?node.briefing:'恢复前一处节点的信标后，这段航路才会显现。')}</p>`:''}</button></article>`;}).join('')}</div>${saved.length?`<section class="arcade-saved"><div class="arcade-section-heading"><h2>你的探索记录</h2><span>进度自动保存 · 点击继续或回看</span></div>${saved.slice(0,12).map(s=>`<div class="arcade-saved-row"><div><strong>${esc(s.title)}</strong><span>${esc(s.game_id)} · ${s.status==='RUNNING'?'进行中':labels[s.status]??s.status}</span></div><button class="button compact" data-arc-resume="${esc(s.id)}" ${this.busy?'disabled':''}>${s.status==='RUNNING'?'继续探索':'查看记录'}</button></div>`).join('')}</section>`:''}<footer class="arcade-footnote">使用官方环境与原生反馈。这里是可重试的本地练习，记录标记为 UNVERIFIED，不上传排行榜。</footer>`);
   this.bindHeader();games.forEach((g,i)=>paint(this.root!.querySelector<HTMLCanvasElement>(`[data-preview="${i}"]`)!,g.preview));
   this.root.querySelectorAll<HTMLButtonElement>('[data-arc-game]').forEach(b=>b.onclick=()=>void this.start(b.dataset.arcGame!));
   this.root.querySelectorAll<HTMLButtonElement>('[data-arc-resume]').forEach(b=>b.onclick=()=>void this.restore(b.dataset.arcResume!));
@@ -273,8 +274,8 @@ ${hasVoyage?`<details class="voyage-extra-hunt" ${!voyageSailing&&(this.extraHun
     <details class="arcade-source"><summary>环境与记录来源</summary><p>ARC-AGI-3 · 原生环境<br>SDK ${esc(r.provenance.sdk_version)} · 本地练习<br><span>UNVERIFIED · 不计入官方排行榜</span><br>底片比较公开画面，不判断隐藏规则；收藏与猜想不计入原生成绩。</p></details>
    </aside></div>
    ${this.playback?`<div class="arcade-timeline"><button class="button compact" id="arc-prev" ${this.replayIndex===0?'disabled':''}>上一帧</button><input id="arc-timeline" type="range" aria-label="回放帧" min="0" max="${this.playback.length-1}" value="${this.replayIndex}"><span id="arc-frame-label">${this.replayIndex+1} / ${this.playback.length}</span><button class="button compact" id="arc-next" ${this.replayIndex===this.playback.length-1?'disabled':''}>下一帧</button><p>${esc(this.actionLabel(this.playback[this.replayIndex].action))}</p></div>`:''}`;
-  if((preserve||focused)&&this.root.querySelector('#arc-board')){const next=document.createElement('div');next.innerHTML=markup;patchNativeView(this.root,next);}
-  else this.root.innerHTML=markup;
+  if((preserve||focused)&&this.root.querySelector('#arc-board')){const next=document.createElement('div');next.innerHTML=localizeHTML(markup);patchNativeView(this.root,next);}
+  else this.root.innerHTML=localizeHTML(markup);
   this.renderEvents.abort();this.renderEvents=new AbortController();
   this.root.addEventListener('focusin',event=>{const target=event.target;if(!(target instanceof Element))return;if(this.peekOwner&&!target.matches('#arc-board,#arc-peek,[data-arc-action]'))this.endPeek();if(this.nativePending&&!target.matches('#arc-board,[data-arc-action]'))this.clearBufferedAction();},{signal:this.renderEvents.signal});
   this.bindHeader();
@@ -360,10 +361,10 @@ ${hasVoyage?`<details class="voyage-extra-hunt" ${!voyageSailing&&(this.extraHun
    timeline.oninput=()=>{
     this.replayIndex=Number(timeline.value);
     const frame=this.playback![this.replayIndex];paint(board,this.lastGrid(frame.run));
-    this.root!.querySelector('#arc-frame-label')!.textContent=`${this.replayIndex+1} / ${this.playback!.length}`;
-    this.root!.querySelector('.arcade-timeline p')!.textContent=this.actionLabel(frame.action);
-    this.root!.querySelector('#arc-level-count')!.innerHTML=`${frame.run.observation.levels_completed} <small>/ ${frame.run.observation.win_levels}</small>`;
-    this.root!.querySelector('#arc-action-count')!.innerHTML=`${frame.run.actions} <small>/ ${frame.run.max_actions}</small>`;
+    this.root!.querySelector('#arc-frame-label')!.textContent=translateText(`${this.replayIndex+1} / ${this.playback!.length}`);
+    this.root!.querySelector('.arcade-timeline p')!.textContent=translateText(this.actionLabel(frame.action));
+    this.root!.querySelector('#arc-level-count')!.innerHTML=localizeHTML(`${frame.run.observation.levels_completed} <small>/ ${frame.run.observation.win_levels}</small>`);
+    this.root!.querySelector('#arc-action-count')!.innerHTML=localizeHTML(`${frame.run.actions} <small>/ ${frame.run.max_actions}</small>`);
    };
    timeline.onchange=()=>move(Number(timeline.value),'#arc-timeline');
    this.root.querySelector<HTMLButtonElement>('#arc-prev')!.onclick=()=>move(this.replayIndex-1,'#arc-prev');
@@ -534,7 +535,7 @@ ${hasVoyage?`<details class="voyage-extra-hunt" ${!voyageSailing&&(this.extraHun
    }else button.disabled=true;
   }
   const feedback=this.root.querySelector<HTMLElement>('#arc-feedback');
-  if(feedback)feedback.textContent=this.queuedAction?`${this.actionLabel(this.activeAction)} · 下一步：${this.actionLabel(this.queuedAction)}`:`${this.actionLabel(this.activeAction)} · 正在响应`;
+  if(feedback)feedback.textContent=translateText(this.queuedAction?`${this.actionLabel(this.activeAction)} · 下一步：${this.actionLabel(this.queuedAction)}`:`${this.actionLabel(this.activeAction)} · 正在响应`);
  }
  private isNewCheckpoint(before:Run,after:Run,action:Action){
   return action.name!=='RESET'&&!!this.journey&&!!after.signal_recovered&&!before.signal_recovered&&!this.journey.state.nodes.find(n=>n.game_id===after.game_id)?.recovered;

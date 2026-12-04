@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import * as THREE from 'three';
 import './guidance-marker.css';
 
@@ -51,7 +52,7 @@ export class GuidanceMarker {
   if(target?.x!==this.target?.x||target?.y!==this.target?.y||target?.height!==this.target?.height)this.checkedAt=-Infinity;
   this.target=target?{...target}:null;
   if(!target)this.hide();
-  else if(this.label.textContent!==target.label)this.label.textContent=target.label;
+  else if(this.label.textContent!==target.label)this.label.textContent=translateText(target.label);
  }
  hide(){this.element.hidden=true;}
 
@@ -84,10 +85,10 @@ export class GuidanceMarker {
   const state=onscreen&&this.blocked?'occluded':edge?'edge':'visible';
   if(this.element.dataset.state!==state)this.element.dataset.state=state;
   const metres=`${Math.max(0,Math.round(distance*3))} 米`;
-  if(this.distance.textContent!==metres)this.distance.textContent=metres;
+  if(this.distance.textContent!==metres)this.distance.textContent=translateText(metres);
   const bearing=target.waypoint?'路标方位':'目标方位';
   const note=aboard?'目的地方位，注意绕礁':state==='occluded'?`${bearing} · 被遮挡`:!facing?`${bearing} · 在身后`:edge?bearing:target.waypoint?'下一路标':'目标位置';
-  if(this.note.textContent!==note)this.note.textContent=note;
+  if(this.note.textContent!==note)this.note.textContent=translateText(note);
   // Projecting points behind a camera reverses the screen coordinates. Use
   // camera-space bearing instead so turning left/right always makes sense.
   let dx=this.relative.x/(Math.max(.1,Math.abs(this.relative.z))*camera.aspect),dy=-this.relative.y/Math.max(.1,Math.abs(this.relative.z));
@@ -116,7 +117,7 @@ export class GuidanceMarker {
   // move it to the scene edge instead of implying a false object position.
   if(!edge&&Math.hypot(placed.point.x-projectedLabel.x,placed.point.y-projectedLabel.y)>84){
    edge=true;placed=locate(markerWidth,markerHeight,true);this.element.dataset.state='edge';
-   this.note.textContent=aboard?'目的地方位，注意绕礁':bearing;
+   this.note.textContent=translateText(aboard?'目的地方位，注意绕礁':bearing);
   }
   // A phone with a chart and interaction bar open can leave very little room.
   // Keep a small bearing instead of covering an action button or the reticle.

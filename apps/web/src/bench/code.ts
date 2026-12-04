@@ -1,3 +1,4 @@
+import { translateText } from '../i18n';
 // Surfaces for the two levels that run code: LiveCodeBench (a program judged
 // on public and hidden tests) and SWE-bench (a patch to a repository judged by
 // FAIL_TO_PASS / PASS_TO_PASS). Code runs in the server's local sandbox.
@@ -97,7 +98,7 @@ export const repo: Bench = {
     editor.addEventListener('input', () => {
       setDraft(c, fileKey(path), editor.value);
       const unsaved = dirty(c).length;
-      $in(root, '.repo-head .bench-fine')!.textContent = unsaved ? `${unsaved} 个文件未保存` : '工作区已保存';
+      $in(root, '.repo-head .bench-fine')!.textContent = translateText(unsaved ? `${unsaved} 个文件未保存` : '工作区已保存');
     });
     root.querySelectorAll<HTMLButtonElement>('[data-path]').forEach(b => b.onclick = () => { setDraft(c, 'open', b.dataset.path!); ctx.redraw(); });
     root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b => b.onclick = () => { setDraft(c, 'tab', b.dataset.tab!); ctx.redraw(); });

@@ -1,3 +1,4 @@
+import { translateText } from '../i18n';
 // Surface for BFCL: the user's turns, the function documents, and a tray of
 // calls composed from those documents. The submission is the list of calls.
 import type { Challenge } from '../types';
@@ -56,7 +57,7 @@ export const tools: Bench = {
     root.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(b => b.onclick = () => { save(c, calls(c).filter((_, i) => i !== Number(b.dataset.remove))); ctx.redraw(); });
     root.querySelectorAll<HTMLInputElement>('[data-call]').forEach(input => input.addEventListener('input', () => {
       const tray = calls(c); tray[Number(input.dataset.call)].args[input.dataset.param!] = input.value; save(c, tray);
-      try { $in(root, '#tools-preview')!.textContent = JSON.stringify(build(c, false), null, 2); } catch { /* shown on submit */ }
+      try { $in(root, '#tools-preview')!.textContent = translateText(JSON.stringify(build(c, false), null, 2)); } catch { /* shown on submit */ }
     }));
   },
   answer: (_root, c) => build(c, true),

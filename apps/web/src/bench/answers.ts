@@ -1,3 +1,4 @@
+import { localizeHTML } from '../i18n';
 // Surfaces for the three benchmarks answered with one final artefact:
 // GSM8K (a number), MATH (a LaTeX expression), ARC-AGI-1/2 (output grids).
 import { arcAnswer, arcDraft, arcMarkup, mountArc, restoreArcDraft } from '../arc';
@@ -48,7 +49,7 @@ export const math: Bench = {
   },
   mount(root) {
     const input = $in<HTMLInputElement>(root, '#answer-input')!;
-    input.addEventListener('input', () => { $in(root, '#tex-preview')!.innerHTML = latex(input.value); });
+    input.addEventListener('input', () => { $in(root, '#tex-preview')!.innerHTML = localizeHTML(latex(input.value)); });
   },
   answer: typed,
   submitLabel: () => '提交答案',

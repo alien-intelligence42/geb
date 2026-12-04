@@ -1,14 +1,20 @@
 # GEB · Game for Every Benchmark
 
-**浏览器本地版：** `npm run build:browser` 生成可直接静态托管的 `dist/`。十屋三十项内置委托在浏览器运行，自动存档，可导出／导入备份；无需游戏服务器。构建、离线缓存与验证方式见 [浏览器版说明](docs/browser.md)。
+**English** | [简体中文](README.zh-CN.md)
 
-根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.4 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 2D 像素农场探索、Human / Agent / Replay，十个 Benchmark 区域（每个区域三关，按该 Benchmark 的真实交互方式与判定规则进行），以及真实 ARC-AGI-3 本地交互环境。
+**[Play the browser game](https://alien-intelligence42.github.io/geb/)** — use the **中文 / English** buttons at the top right of the farm to switch languages. English is the default, and the browser remembers your choice. Switching reloads the interface while preserving saved progress.
 
-当前可以完成首章与十个 Benchmark 区域，并批量收录各 Benchmark 的公开源题。区域关卡分两类：GSM8K、MATH、ARC-AGI-1/2、BFCL 使用公开原题，按官方评分规则的本地移植判定，标记 `UNVERIFIED`；SWE-bench、LiveCodeBench、WebArena、OSWorld、GAIA、ARC-AGI-3 的官方环境无法随仓库分发，关卡用 GEB 原创任务在同样的交互协议和判定规则下运行，标记 `GEB_NATIVE`。**两类都不是官方成绩，这也不是已完成官方 Benchmark 集成的 v1.0**：官方 Docker 镜像、桌面虚拟机、网站集群与私有测试集仍未接入。
+If a previously opened deployment still shows the old interface, open the game once while online, close **all game tabs**, then reopen it so the offline cache can activate the update. Keep the site data: it contains your saves.
 
-## 启动
+**Browser-local edition:** `npm run build:browser` produces a `dist/` directory ready for static hosting. Thirty built-in requests across ten cottages run in your browser, with automatic saves and backup export/import; no game server is needed. See the [browser edition guide](docs/browser.md) for building, offline caching, and validation.
 
-需要 Node.js 22+、npm、Rust stable（本机验证版本 1.99.1，首次安装需下载依赖）。SWE-bench 与 LiveCodeBench 两个区域会运行代码，另需 Python 3.8+（`python3` 在 `PATH` 中，或用 `GEB_PYTHON` 指定）；没有 Python 时其余八个区域不受影响。在项目根目录运行：
+A **locally playable v0.4 implementation** of the [GEB v1.0 specification](GEB_v1_Game_Specification.html): an authoritative Rust game core, browser Canvas 2D pixel farm exploration, Human / Agent / Replay modes, ten benchmark regions with three levels each using that benchmark's actual interaction patterns and evaluation rules, and real local ARC-AGI-3 interactive environments.
+
+The opening chapter and all ten benchmark regions are playable, and public source tasks from the supported benchmarks can be imported in bulk. Regional levels fall into two categories: GSM8K, MATH, ARC-AGI-1/2, and BFCL use public source tasks with local ports of official scoring rules, labeled `UNVERIFIED`; the official environments for SWE-bench, LiveCodeBench, WebArena, OSWorld, GAIA, and ARC-AGI-3 cannot be distributed with this repository, so their levels use GEB-original tasks under the same interaction protocols and evaluation rules, labeled `GEB_NATIVE`. **Neither category produces official scores, and this is not v1.0 with completed official benchmark integrations**: official Docker images, desktop virtual machines, website clusters, and private test sets are not yet connected.
+
+## Getting started
+
+Requires Node.js 22+, npm, and stable Rust (locally tested with 1.99.1; the first installation downloads dependencies). The SWE-bench and LiveCodeBench regions run code and also require Python 3.8+ (`python3` on `PATH`, or specified with `GEB_PYTHON`); the other eight regions work without Python. Run from the project root:
 
 ```sh
 npm ci
@@ -16,159 +22,157 @@ npm run build
 npm run dev
 ```
 
-打开 **http://127.0.0.1:3000**。`npm run dev` 会先编译静态 Worker，再启动后端。首次 Rust 编译耗时较长。
+Open **http://127.0.0.1:3000**. `npm run dev` builds the static-task Worker before starting the backend. The first Rust build can take a while.
 
-前端修改时，在第二个终端运行：
+For frontend development, run this in a second terminal:
 
 ```sh
 npm run dev:web
 ```
 
-打开 Vite 输出的地址。Vite 把 `/api` 和 WebSocket 请求代理到 `127.0.0.1:3000`；无需每次重建前端。正式本地预览由 Rust 直接提供 `apps/web/dist`。
+Open the address printed by Vite. Vite proxies `/api` and WebSocket requests to `127.0.0.1:3000`, so frontend changes do not require rebuilding each time. For a built local preview, Rust serves `apps/web/dist` directly.
 
-`GEB_PORT` 可调整后端端口；`GEB_DATA_DIR` 可调整数据目录，默认 `data/`。若修改后端端口，也要相应修改 Vite 的代理。
+Use `GEB_PORT` to change the backend port and `GEB_DATA_DIR` to change the data directory, which defaults to `data/`. If you change the backend port, update the Vite proxy accordingly.
 
-## 田野之间：2D Benchmark 农场
+## Among the Fields: a 2D benchmark farm
 
-首页直接进入原创的俯视像素农场，采用明亮春日草地、金色土路、瓦顶农舍、田地、果树与池塘。默认以近景跟随角色，桌面至少 2× 像素比例，可通过「全图」查看整座农场。十个 Benchmark 各自对应一处可探索地点；点击建筑沿可通行道路走近，抵达门口后按 E 进屋，走到屋内南侧出口再按 E 回农场。也可以用 **WASD / 方向键** 行走，在地点门前按 **E** 进屋，点「聊聊」查看居民委托；手机有屏内方向键。
+The home screen opens directly onto an original top-down pixel farm with bright spring grass, golden dirt paths, tiled cottages, fields, fruit trees, and a pond. The camera follows the character closely by default, with at least 2× pixel scaling on desktop; use “Full map” to see the whole farm. Each of the ten benchmarks has its own place to explore. Click a building to walk along a passable route, then press E at the door to enter; walk to the south exit inside and press E again to return to the farm. You can also walk with **WASD / arrow keys**, press **E** outside a location to enter, and choose “Chat” to read a resident's request. Mobile provides on-screen direction buttons.
 
-外景以成片的树冠、疏密变化的草丛和错缝屋瓦形成层次，窗框、石阶与水井使用一致的暖光和接地阴影。室内采用连续护墙、宽木板或石板、窗边光斑与有厚度的家具；不同地点保留各自的材质和陈列。纸张与木框界面收窄了边线，普通玩家冒险时只保留必要的地点信息，回放和 Agent 模式仍显示模式标记。
+The outdoor scene gains depth from clusters of tree canopies, varied grass density, and staggered roof tiles. Window frames, stone steps, and the well share warm lighting and grounding shadows. Interiors use continuous wall paneling, wide floorboards or stone slabs, sunlight by the windows, and furniture with visible depth; each location retains its own materials and displays. Paper and wooden-frame interfaces use thinner outlines. During ordinary human adventures, only essential location information remains visible, while Replay and Agent modes still show their mode labels.
 
-行走采用连续脚底坐标，可停在格子之间，支持归一化斜向移动与沿障碍边缘滑动。农场玩家只能走土路与门前路面，草坪、田块和实体物件不能穿过；键盘、触屏与点击寻路共用整块脚底碰撞，旧草地存档会移回最近的安全道路并保留到访记录。农场内手动和自动寻路速度一致；主角采用约 18×34 原生像素的紧凑比例、栗色短发、斜肩工装和短靴，四方向各有八阶段步态。上下行走由支撑脚交替、裤脚前后遮挡、少量抬跟和反向摆臂表现，头部只起伏一个像素；侧身有轻微前倾。帧图缓存后直接绘制，农场与室内共用，动画按实际行走距离推进，撞墙或松开按键后停止迈步。朝向跟随实际位移，斜走时保持主朝向，贴障碍滑行时转向实际行进方向，静止后的状态同步不会改变面朝方向。十位居民采用相近比例，保留各自发型与职业道具，待机只轻微眨眼。区域行走由 Rust 校验方向和短时输入，精确位置随原有会话保存；旧存档及 Agent 的逐格动作继续兼容。
+Walking uses continuous foot coordinates, allowing stops between tiles, normalized diagonal movement, and sliding along obstacles. On the farm, players can walk only on dirt paths and doorways; lawns, fields, and solid objects are impassable. Keyboard, touch, and click-to-walk share the same full-footprint collision checks. Old saves on grass move to the nearest safe path while preserving visit records. Manual walking and automatic pathfinding use the same farm speed. The protagonist has compact proportions of roughly 18×34 native pixels, short chestnut hair, a work outfit with a diagonal shoulder strap, and ankle boots, with eight walking phases in each of four directions. Forward and backward walking alternate the supporting foot, trouser-leg overlap, slight heel lifts, and opposing arm swings; the head moves by only one pixel. Sideways poses lean forward slightly. Cached sprite frames are shared by the farm and interiors, and animation advances with actual distance traveled, stopping when the player hits a wall or releases movement. Facing follows actual movement, keeps the main direction while walking diagonally, and turns with the actual slide along obstacles. State synchronization while idle does not change facing. The ten residents use similar proportions, distinctive hairstyles and work props, and only a subtle idle blink. Rust validates regional movement direction and short input intervals, saving exact positions with the existing session. Old saves and the Agent's tile-by-tile actions remain compatible.
 
-地图默认不显示常驻的大块名称牌。走近、鼠标悬停或键盘聚焦时，只在目标上方出现简短名字与 E 提示；农场「全图」可临时查看所有地点名。道路上的长段操作提示已收起。十位居民有不同的发型、服装和随身物件，站在各自门边；鸡会走动和啄食，麻雀偶尔停落，风车叶随风转动。减少动态效果设置会让这些动画静止。
+Large permanent nameplates are hidden by default. Approaching, hovering, or focusing a target shows only a short name and E prompt above it; “Full map” temporarily reveals all farm location names. Long instructions have been removed from the paths. Ten residents with distinct hair, clothes, and belongings stand by their doors. Chickens walk and peck, sparrows occasionally land, and windmill blades turn in the breeze. Reduced-motion preferences make these animations still.
 
-中央公告板和右上角手账提供四项村民共建：杂货摊开张、花园复苏、灌溉恢复与春日聚会。第一项只需完成 GSM8K 第一份委托，其余项目组合不同地点的成果，可自由选择顺序。十处地点各有居民、用途与三份谢礼；真实工作台判定成功后，地点出现货物、花纹、工具或灯光。集齐项目所需成果后，在手账里「一起布置」，农场再增加对应装饰。源题原文和判定不变，公开原题明确作为居民提供的订单样例或练习，不改写为虚构的现场业务。
+The central noticeboard and top-right journal offer four community projects: reopening the general store stall, reviving the garden, restoring irrigation, and preparing a spring gathering. The first needs only the first GSM8K request; the others combine contributions from different places and can be tackled in any order. Each of the ten places has a resident, a purpose, and three thank-you gifts. After a real workbench evaluation succeeds, goods, patterns, tools, or lights appear at that location. Once all required contributions are collected, choose “Build together” in the journal to add the corresponding farm decorations. Source-task wording and evaluation stay unchanged. Public source tasks are explicitly presented as sample orders or exercises offered by residents, rather than rewritten as fictional live business.
 
-农场位置与已到访地点自动保存在当前浏览器。到访只是地图探索记录，不算 Benchmark 通关。建设成果由持有凭据的服务端会话重新验证，按地点和关卡去重；访问地点、失败、播放回放都不会产生新成果。Human 与 Agent 的正常冒险过关都能帮助村庄，建设记录不作为官方评测成绩。本地只保存项目选择和装饰布置；刷新后会从当前浏览器拥有的会话恢复完成证据。
+Farm position and visited places save automatically in the current browser. Visits record exploration only; they do not count as benchmark completion. Building contributions are revalidated through server sessions for which the browser holds credentials, and deduplicated by location and level. Visits, failed attempts, and replay playback do not create contributions. Normal Human and Agent adventure completions can both help the village, but building records are not official evaluation scores. Only project choices and decoration placement are stored locally; after a reload, completion evidence is restored from sessions owned by the current browser.
 
-每份区域委托首次通过，会自动获得 **25 农场金币、100 XP 和一件专属谢礼**。结算画面展示物品、奖励数额和用途，奖励立即入袋，关闭结算也不会丢失。农场右上角的金币按钮打开长期背包：三十份谢礼有各自的像素物件，第一关谢礼可用于原有共建计划。金币可购买井旁的春日花箱（25）、树荫长椅（75）和暖光路灯（150）；购买后立即布置，可免费收起或重新摆放，也可点「去看看」定位实景。物品和收入从已验证的唯一通关记录重建，跨小屋累积；旧存档会自动找回，重复运行同关、错答、回放不额外发首通奖励。购买和摆放选择保存在本机浏览器，刷新后重新校验余额。农场首通钱包与单次远征内的金币、经验统计分开，均不影响 Benchmark 评测。
+The first successful completion of each regional request automatically awards **25 farm coins, 100 XP, and a special thank-you gift**. The result screen shows the item, reward amounts, and its use. Rewards enter the inventory immediately and are not lost when the result screen closes. The coin button at the top right of the farm opens the permanent inventory: all thirty gifts have their own pixel objects, and first-level gifts support the existing community projects. Coins buy a spring flower box (25), shaded bench (75), and warm streetlamp (150) beside the well. Purchases are placed immediately and can be put away or placed again for free; “Take a look” locates them in the scene. Items and income are reconstructed from verified, unique completion records and accumulate across cottages. Old saves are restored automatically; repeating a level in another run, answering incorrectly, or viewing replays does not grant another first-completion reward. Purchase and placement choices stay in the local browser, with the balance revalidated after reload. The farm's first-completion wallet is separate from coins and experience within an individual expedition; neither affects benchmark evaluation.
 
-门口按 E 直接进屋，点「聊聊」可了解这次帮忙的收获。「进去帮忙」会沿可通行路线接取委托并带到当前工作台，抵达后按 E 开始；按方向键可中断带路，也可以选择「先逛逛」自由探索。当前建设目标直接指向还缺成果的居民，点一下即可前往。建筑、工作台和出口都遵循「点击走近，再按 E 操作」，按住 E 不会连续触发；手机操作按钮随位置显示「进屋」「打开工作台」或「出门」。布置成功会短暂展示发生变化的地点，不改变玩家实际位置。
+Press E at a door to enter directly, or choose “Chat” to learn what helping will earn. “Go inside and help” accepts the request and guides you along a passable route to the current workbench; press E on arrival to begin. Direction keys interrupt guidance, and “Explore first” lets you wander freely. The current building objective points directly to a resident whose contribution is still missing, with one click to travel there. Buildings, workbenches, and exits all use “click to approach, then press E to act”; holding E does not trigger repeated actions. Mobile action buttons change with your position to “Enter,” “Open the workbench,” or “Leave.” Completing a building project briefly shows the changed location without moving the player's actual position.
 
-进入地点后，区域地图也使用 2D 像素渲染，玩家、任务站点与阻挡地形对应原来的 Rust 权威地图。十处地点各有建筑与场景风格，包括杂货铺、星象台、花园、晶石遗迹、修补坊、风车工房、工具谷仓、集市、玻璃温室和图书馆。屋内任务站点是账桌、望远镜、修理台、工具架等实际设施；室内原来的池塘位置显示为陈列或设备，通行规则保持一致。
+Regional interiors also use 2D pixel rendering. Players, task stations, and blocked terrain correspond to the existing authoritative Rust map. The ten locations have distinct buildings and scenes: general store, observatory, garden, crystal ruins, repair workshop, windmill workshop, tool barn, market, glass greenhouse, and library. Indoor task stations are actual fixtures such as account desks, telescopes, repair benches, and tool racks. Former indoor pond tiles appear as displays or equipment while keeping the same movement rules.
 
-工作台顶部「离开任务」或 Esc 会收起当前任务并恢复行走；回到同一站点可继续原来的操作、尝试次数和提示状态，不会重置评测预算。退出会等待已发起的保存与运行完成。未提交的工作台文字、网页输入和 ARC 画板按运行保存在当前浏览器页签中，刷新也可恢复。各区域走到南侧出口后按 E 回农场，也可以点工作台顶部的「回到农场」。回农场会暂停运行；切换地点仍保留原会话。完成一份委托即可选择「带回农场」，也可以「继续委托」自动走向下一处工作台。
+“Leave task” at the top of a workbench, or Esc, closes the current task and restores walking. Returning to the same station resumes its operations, attempts, and hint state without resetting the evaluation budget. Leaving waits for any saves or runs already in progress. Unsubmitted workbench text, webpage inputs, and ARC drawings are stored per run in the current browser tab and survive reloads. In each region, walk to the south exit and press E to return to the farm, or use “Return to farm” at the top of the workbench. Returning pauses the run; switching locations keeps the original session. After finishing a request, choose “Bring back to the farm,” or “Continue requests” to walk automatically to the next workbench.
 
-游戏固定在浏览器的一屏内，地图和操作键始终可见，委托、记录、操作者通过页签切换。长记录和题目在各自面板内滚动，页面本身无需上下滚动。工作台以纸页和木桌承载题目，代码编辑器和模拟应用保留各自的工作面；真实题目优先展示。窄屏首次先读「题目与线索」，点「开始动手」切到操作工作台，回来时记住所选页签，顶部退出和底部操作保持可见。
+The game fits into a single browser screen, keeping the map and controls visible. Tabs switch between requests, records, and the operator. Long records and prompts scroll inside their own panels, without scrolling the page itself. Workbenches present tasks on paper pages and wooden desks, while code editors and simulated applications retain their own work surfaces; real task content takes priority. On narrow screens, “Task and clues” appears first. Choose “Start working” to switch to the workbench; the selected tab is remembered when you return, and the top exit and bottom controls stay visible.
 
-「任务图鉴」支持源题检索，「冒险记录」可回放与导出；ARC-AGI-3 地点另有已安装真实环境的入口。农场与常规区域不需要 WebGL，也无需下载美术素材。所有像素场景和角色由本地 Canvas 绘制，没有使用《星露谷物语》的游戏素材。
+The “Task guide” supports source-task search, and “Adventure records” offers replay and export. The ARC-AGI-3 location also provides an entry to installed real environments. The farm and regular regions require neither WebGL nor downloaded art assets. All pixel scenes and characters are drawn locally on Canvas; no Stardew Valley game assets are used.
 
-验证：`npm run build`；`node --test tests/unit/farm-progress.test.mjs`；`npm run test:e2e -- tests/end-to-end/farm.spec.js tests/end-to-end/pixel-walking.spec.js tests/end-to-end/farm-projects.spec.js`。测试覆盖十处地点导航、键盘与手机输入、真实题目判定、成果布置与去重、跨地点续玩、回放和刷新恢复。
+Validation: `npm run build`; `node --test tests/unit/farm-progress.test.mjs`; `npm run test:e2e -- tests/end-to-end/farm.spec.js tests/end-to-end/pixel-walking.spec.js tests/end-to-end/farm-projects.spec.js`. Tests cover navigation to all ten places, keyboard and mobile input, real task evaluation, project placement and deduplication, continuing across locations, replay, and reload recovery.
 
-任务退出与单屏回归：`cargo test -p geb-core --test task_exit`；`npm run test:e2e -- tests/end-to-end/task-exit-layout.spec.js tests/end-to-end/bench-exit-queue.spec.js tests/end-to-end/arc-exit-draft.spec.js`。覆盖任务中断后的精确恢复、操作排队期间退出、不同运行的草稿隔离，以及桌面/手机/横屏布局。
+Task-exit and single-screen regression checks: `cargo test -p geb-core --test task_exit`; `npm run test:e2e -- tests/end-to-end/task-exit-layout.spec.js tests/end-to-end/bench-exit-queue.spec.js tests/end-to-end/arc-exit-draft.spec.js`. These cover exact recovery after leaving a task, exiting while operations are queued, draft isolation between runs, and desktop/mobile/landscape layouts.
 
-## 旧湖畔序章原型（保留兼容）
+## Legacy lakeside prologue prototype (compatibility retained)
 
-以下湖区与旧远征主线保留供已有存档使用，不再作为首页入口；其独立 3D 渲染器与 API 尚未删除。
+The following lake area and old expedition story remain available for existing saves, but no longer serve as the home-screen entry. Their separate 3D renderer and API have not been removed.
 
+The old “Enter Mist Harbor” entry starts an exploration in which you repair lights, drive a boat, and tow a vessel home directly in a 3D scene, without installing ARC or configuring a model. After returning, inspect the rescued boat at the dock, then actively track its signal to reach the native ARC-AGI-3 echo stations. Existing story saves can still enter the lake. The current home screen uses “Echo Mine” for ARC-AGI-3 and the “Guild Cottage” for the opening guild chapter.
 
-旧版的「进入雾港」入口对应一段直接在 3D 场景中修灯、驾驶小艇与拖带归航的探索，不需要安装 ARC 或配置模型。归航后先在码头查看获救的小艇，再主动追踪回讯，接到 ARC-AGI-3 原生回声站；已有主线存档仍可进入湖区。当前首页通过「回声矿洞」接入 ARC-AGI-3，「公会小屋」进入公会首章。
+The ferry light has gone out. Follow the path north of camp to the searchlight, approach it, and press **E** to switch on the power. Follow the visible beam to three mirrors. Each mirror has a bright reflective face and a dark back that absorbs light; **Q / E** turns it in either direction, with nearby rotation buttons available on touchscreens. Clicking a device approaches and faces it; only Q / E or the explicit power and mirror-turn buttons operate it. If the beam points the wrong way or hits a dark back, you can observe why and try again, without an answer box, countdown, or failure penalty.
 
-渡口灯熄灭了。沿营地北边的小路找到探照灯，走近后按 **E** 开电源，再沿可见光束找到三面反光镜。镜子有反光的亮面和吸收光线的黑色背板，**Q / E** 向两边转动；触屏可以使用身边浮现的旋转按钮。点击装置用于走近与对准，使用 Q / E 或明确的电源、转镜按钮才会操作。光射偏或被背板挡住时，可以直接观察原因并重新尝试，没有答案输入框、倒计时或失败扣分。
+The Rust server calculates the light source, mirror normals, and reflection segments; the client renders the same path. Sending light into the receiver for the first time lights the ferry lamp and opens the viewing platform west of it. Turning a mirror away or switching off the source actually extinguishes the lamp, while the unlocked platform remains open. Mirror angles, power, position, and repair records save with the expedition, and old saves receive initial optical-device state automatically. This original activity awards no ARC beacons, stele answers, or native bridge progress.
 
-光源、镜面法线和反射线段由 Rust 服务端计算，客户端渲染同一条光路。第一次把光送进接收器，会点亮渡口灯并打开灯西侧的观景台；转开镜子或关掉电源，灯会实际熄灭，已经打开的观景台会保留。镜子朝向、电源、位置和修复记录随远征保存，旧存档自动补上初始光学装置状态。这段原创玩法不授予 ARC 信标、石碑答案或原生桥梁进度。
+The lake fills the browser window by default, without scrolling or first enabling fullscreen. Only the top objective/menu and current action at the bottom remain on screen. Mobile movement buttons stay within the viewport; when driving, they clearly show left rudder, right rudder, slow down, and throttle, with continuous operation while held. Only short bearing markers appear in the scene. Approaching an optical device removes its waypoint marker so you can use its power or mirror-turn controls directly. Sailing bearings indicate the destination, not a route around rocks; players still choose mirror angles and channels themselves.
 
-湖区默认铺满浏览器窗口，无需滚动或先开启全屏。常驻界面只有顶部目标与菜单、底部当前操作；手机移动按钮直接留在屏内，驾驶时明确显示“左舵 / 右舵 / 减速 / 推进”，按住可持续操作。画面内只保留简短方位标，走近光学装置后撤去路标，直接使用电源或左右转镜按钮。航行方位只指目的地，不提供绕礁路线；正确镜向与航道选择仍由玩家判断。
+Expand “Hint” when you need details. Near targets that require slowing down, only a one-line speed reminder appears. Sound, view, manual, camp exploration, radio records, and save-and-leave are collected in the menu. Ordinary messages do not remain over the scene; failed operations display a direct notice. The menu and full chart commit the final movement interval and pause the game; held input from before the pause does not resume when they close. Esc releases the mouse and opens the same menu, and opening it in fullscreen keeps fullscreen active. Camp content and expanded observation tools can be scrolled.
 
-详细说明通过“提示”按需展开，接近目标需要减速时只显示一行速度提醒。声音、视角、手册、营地探索、通讯记录和保存离开统一收进菜单；普通消息不再常驻场景，操作失败会直接提示。菜单和整幅航图会提交已发生的最后一段位移并暂停游戏，关闭后旧的按住输入不会继续生效。Esc 释放鼠标后也进入同一菜单；全屏中打开菜单保持全屏。营地和展开的观察工具可以滚动查看。
+The lake uses locally bundled photographic materials from Poly Haven: concrete, leaf-covered soil, old wood, painted metal, and rock each have color, normal, and roughness maps. One photographed overcast HDR supplies the sky, ambient light, and water reflections. Resources use 1K resolution and real scan dimensions, with textures reused when the scene rebuilds; playing does not contact asset websites. Sources, authors, CC0 licenses, and file checksums are listed in the [asset records](apps/web/public/assets/lake/CREDITS.md).
 
-湖区使用本地打包的 Poly Haven 摄影材质：混凝土、落叶泥土、旧木板、漆面金属和岩石分别使用颜色、法线与粗糙度贴图；同一张实拍阴天 HDR 同时用于天空、环境光和水面反射。资源使用 1K 分辨率，按真实扫描尺寸铺设，纹理在场景重建时复用；不需要在游玩时访问素材网站。来源、作者、CC0 许可和文件校验值见 [素材记录](apps/web/public/assets/lake/CREDITS.md)。
+The distant shore has irregular headlands, ridges, and tree groups of varying density. Camp retains walkable worn paths and transitions into wet banks. Mossy gray rock surfaces keep their actual collision boundaries visible; the helm wheel and boat-speed gauge respond to server-recorded steering and speed.
 
-远岸由不规则岬角、山脊与疏密不同的林团组成，营地保留可通行的踩踏小路和湿岸过渡。礁石的灰色苔岩表面保持实际碰撞边界可见；驾驶台的舵轮和艇速表响应服务端记录的转向与速度。
+Grass/soil and stone footsteps use Fantozzi's CC0 field recordings, organized through OhMyGame's wetland birdwatching example. The six local samples total about 49 KB; see [audio sources](apps/web/public/assets/lake/audio/CREDITS.md). They load and decode only after the player explicitly enables sound. Synthesized feedback remains while loading, and sounds stop immediately when audio is disabled or the scene is left.
 
-草土与石面脚步使用 Fantozzi 的 CC0 实录音效，经 OhMyGame 的湿地观鸟示例整理，六个本地样本约 49 KB，见 [音效来源](apps/web/public/assets/lake/audio/CREDITS.md)。只有玩家显式开启声音后才加载、解码；加载期间保留合成反馈，关闭声音或离开场景时立即停止。
+The opening initially shows only the immediate light-path objective. Stage buttons on the quest bar choose between the original homeward voyage and native benchmark routes. This changes navigation only, without granting beacons or changing evaluation results; the choice saves per journey. “Camp and beyond” expands gardening, the paper-boat letter, the light spirit, and the camp journal, remembering that preference. Mirror mechanisms, power, and lamp feedback can be enabled through “Sound” at the top right. WASD / arrow keys support held movement, stopping on release, lost focus, opening a panel, or pausing. Lake walking is continuous in any direction, with body collisions against shore edges, mirror stands, and other objects, plus sliding along their edges. Left/right mouse drags and touch drags look around; a short tap on a target approaches it. Clicking a mirror does not rotate it: use Q / E or an explicit turn button. The browser predicts the camera immediately while Rust validates direction inputs with capped durations one by one. Stopping or interacting first saves the final walking interval. The guild retains its original tile-by-tile movement.
 
-开场默认只显示眼前的光路目标，点任务条上的阶段按钮可选择原创归航或原生 Benchmark 航路。选择只改变导航目标，不授予信标或修改评测结果；任务选择按旅程保存。「营地与远方」展开种花、纸船来信、灯灵和营地手账，展开偏好会保存。镜面机械声、通电声和点灯反馈可通过右上角「声音」开启。WASD / 方向键支持按住行走，松键、失焦、打开面板或暂停后停止；湖区支持任意朝向的连续行走，身体会与岸沿、镜台等实体碰撞并沿边滑动。鼠标左键、右键和触屏拖动均用于环顾，短点目标用于走近；点击镜面不会转动，使用 Q / E 或明确的转动按钮操作。浏览器即时预测镜头，Rust 逐条验证有时长上限的方向输入；停止或交互会先保存最后一段行走。公会区域保留原有逐格移动。
+Once the light is repaired, the boat at the western dock can be driven. **W** applies throttle, **S** reverses or slows, and **A / D** steers; releasing throttle leaves momentum, and looking around with the mouse does not turn the bow. A powerless survey boat waits in the northwest rocky bay. Approach, slow down, and press **E** to attach a towline; return to the dock, slow again, and press **E** to moor. Yellow buoys mark a shorter route between rocks, while the broad eastern water has a stronger cross-current. Towing affects steering and speed; the line, both boats, and shallows participate in the server simulation. You can release the line, go around an obstacle, and reconnect if needed. There is no countdown, health bar, or failure reset.
 
-灯亮后，西侧码头的小艇可以驾驶。**W** 加油、**S** 倒车或减速、**A / D** 转舵；松开油门后仍有惯性，鼠标环顾不改变船头方向。西北礁湾有艘失去动力的勘测艇：靠近并减速后按 **E** 系上拖缆，返回码头再次减速、按 **E** 靠泊。黄色浮标标记较短的礁间路线，东侧水面宽阔但横流更强。拖带会影响转向和速度，缆绳、两艘船和浅滩都参与服务端模拟；需要时可以解缆、绕行再连接。没有倒计时、生命值或失败重置。
+After returning, the survey boat is physically moored at the dock, and the chart saves the actual outward and return tracks. Leaving mid-voyage also saves position, heading, momentum, and towing state; reopening resumes from that position. Boats accept only duration-capped throttle/rudder inputs, never client coordinates or completion flags. Neither light repairs nor the rescue increase native benchmark progress. Mooring preserves the homecoming view and objective; “Track the echo signal” explicitly directs you to the first echo station. Completing an actual level in a native environment grants a beacon, reconnects its wooden bridge, and guides you to the next island. The lens always shows ARC-AGI-3 identification, environment ID, actual levels, and action counts. Paper-boat and light-catching activities are optional tools by default; active mini-games can be continued or canceled. Native actions keep the board and input position stable, playing frames in the order responses arrive. Only one new explicit operation is buffered; operating-system key repeats do not dispatch repeated actions. Lost focus, errors, level changes, or a recovered beacon clear pending input. The first beacon recovery provides a clear handoff in the objective area, while native level completions remain separately displayed.
 
-归航后，勘测艇实际停在码头，航图保存真实去程和返程轨迹。驾驶途中离开也会保存位置、航向、惯性和拖带状态，重新进入后从当前位置继续。船只只接受有时长上限的油门/舵输入，不接受客户端坐标或完成标志；修灯与归航均不增加原生 Benchmark 进度。靠泊后保留归航画面与任务，点击「追踪回声信号」才转向第一座回声站；原生环境真实完成一关才授予信标、接通木桥并引导下一座岛。透镜常驻 ARC-AGI-3 标识、环境 ID、实际关卡和行动次数，纸船与追光默认收进可选工具，进行中的小游戏可继续或取消。原生动作期间保留棋盘与输入位置，按实际响应顺序播放画面；只缓冲一次新的明确操作，长按的系统重复按键不会连发，失焦、错误、换关或获得信标时清空待执行输入。首次信标恢复在当前目标区给出明确交接，原生关卡完成数仍独立显示。
+At unlocked echo stations, the lens shows the environment's real public initial frame, or the latest native save frame from this journey after you have played. Previews only read public environments or the player's own records and do not execute actions. Locked stations remain closed.
 
-已解锁回声站的透镜会显示该环境的真实公开初始画面；操作后返回则显示本旅程最近原生存档的画面。预览只读取公开环境或玩家自己的记录，不执行动作，未解锁站点保持关闭。
+Returning to the lake gives connected devices and bridgehead lamps a brief response; existing saves do not repeat the celebration. The three echo stations distinguish locked, awaiting reception, and beacon-connected states. Bridge rails only line impassable edges, leaving real entrances open. “Routes and revisits” in the mission menu can track any unlocked station so you can follow actual paths back and continue its native save. Reloading keeps the selected station.
 
-返回湖区后，已接通的设备与桥头灯呈现一次简短回应，既有存档不重复庆祝。三处回声站分别显示未解锁、等待接收和信标已接通；桥栏只沿不可通行边缘布置，实际可走入口保持开放。在任务菜单的「航路与重访」中，可以跟踪任一已解锁站点，沿真实道路返回并继续该环境的原生存档，刷新保留所选站点。
+Automatic approach follows real paths, with the camera gently turning forward. After dragging to look around, the player keeps control of the view. Direction keys immediately take over, and “Stop” on the quest bar ends automatic approach at any time. A distant click only approaches a device; operating it requires another explicit action once nearby. E, the pointed-at target, and the action bar use the same target, with operation status shown while awaiting a response.
 
-自动走近沿真实路径移动，镜头平缓转向前方；拖动环顾后便由玩家保持视角，方向键可立即接管，任务条上的「停下」可随时结束走近。远处点击只靠近设备，走近后再明确操作；E 与鼠标所指及操作条使用同一目标，等待响应时显示操作状态。
+Native challenges use a single-screen stage by default: a large frame beside the controls on desktop, or a complete square frame and directional pad on mobile. Hold V or “Hold to view the previous step” to compare the real preceding frame; releasing it immediately restores the current frame without spending a native action. Persistent comparison, the journal, step-by-step replay, and mini-games are grouped under “Observation and records.” Click-based environments briefly mark the actual click position, preserving all native pixels and replay content.
 
-默认原生挑战采用单屏舞台：桌面大画面与操作区并排，手机保留完整正方形画面和十字方向键。按住 V 或「按住看上一步」比较真实前帧，松开立即恢复当前画面，不消耗原生行动。持续比较、手账、逐步回放与小游戏集中在「观察与记录」中；点击型环境会短暂标出本次实际点击位置，原生像素与回放内容保持完整。
+Browser validation: `npm run test:e2e -- tests/end-to-end/lake-experience.spec.js tests/end-to-end/native-stage.spec.js tests/end-to-end/benchmark-route.spec.js tests/end-to-end/native-feedback.spec.js tests/end-to-end/look-input.spec.js tests/end-to-end/hud-layout.spec.js tests/end-to-end/optics.spec.js tests/end-to-end/continuous-motion.spec.js tests/end-to-end/ferry.spec.js`. Coverage includes native first-level completion and real bridge restoration, mission switching, native save recovery, canceling entry during delayed gate responses, mobile portrait/landscape layouts, slow drags and accidental mirror clicks, continuous walking, saved light paths, and persistent sailing state.
 
-浏览器验证：`npm run test:e2e -- tests/end-to-end/lake-experience.spec.js tests/end-to-end/native-stage.spec.js tests/end-to-end/benchmark-route.spec.js tests/end-to-end/native-feedback.spec.js tests/end-to-end/look-input.spec.js tests/end-to-end/hud-layout.spec.js tests/end-to-end/optics.spec.js tests/end-to-end/continuous-motion.spec.js tests/end-to-end/ferry.spec.js`。覆盖原生首关通关与真实开桥、任务切换、原生存档恢复、门响应延迟时取消进入、手机横竖屏、慢速拖动与近镜误触、连续行走、光路保存和航行持久化。
+## Ten benchmark level sets
 
-## 十个 Benchmark 关卡
+Each region in the “Expedition Map” represents a benchmark. Approach a station and open its **level workbench**: the left side contains the requester's original wording (the benchmark's task input), evaluation rules, action space, and provenance; the middle contains that benchmark's working interface. Every click, call, or run on the workbench is a game action through the same Rust core, counted in the action budget, event log, and replay. Humans and Agents use exactly the same action interface. The three levels progress through the benchmark's own difficulty scale, and the completion card reports its own metrics, such as `FAIL_TO_PASS 2/2 · PASS_TO_PASS 15/15`.
 
-「远征地图」里的每个区域就是一个 Benchmark。走到站点后打开**关卡工作台**：左侧是委托人的原话（即该 Benchmark 的任务输入）、评测规则、动作空间和来源，中间是这个 Benchmark 的操作面。工作台上的每次点击、调用、运行都是一次游戏动作，走同一个 Rust 核心，计入行动预算、行动轨迹和回放；真人与 Agent 使用完全相同的动作接口。三关沿该 Benchmark 自己的难度分级递进，通过后结算卡片用它自己的指标报告结果（例如 `FAIL_TO_PASS 2/2 · PASS_TO_PASS 15/15`）。
-
-| 区域 | 关卡怎么玩 | 判定 | 内容 |
+| Region | How the levels work | Evaluation | Content |
 | --- | --- | --- | --- |
-| GSM8K | 读应用题，在账页上分步计算（对应数据集的 `<<算式=结果>>` 标注），提交最终数字 | 上游 `#### ` 数字抽取后逐字符比较 | 公开 test 原题 |
-| MATH | 读 LaTeX 题面，提交 LaTeX 答案（带预览） | hendrycks/math `is_equiv` 字符串归一化；不是符号等价 | 公开原题，Level 1 / 3 / 5 |
-| ARC-AGI-1 / 2 | 看示例对，画出测试输出，可改尺寸 | 逐格精确匹配，每个测试输入两次尝试 | 公开训练 / 评估任务 |
-| ARC-AGI-3 | 只有画面和 ACTION1–4、RESET，没有任何说明，规则与目标靠试探 | 环境自己报告 WIN / GAME_OVER，无提交 | GEB 原创环境；官方环境见下文主线 |
-| BFCL | 读用户请求与函数文档，组装函数调用 | 排行榜 AST 检查器的移植（函数名、必填、类型、可接受取值、并行不分先后） | v4 原题与官方参考答案 |
-| LiveCodeBench | 三个场景：预测程序输出、写程序、修复错误程序；公开样例可反复运行 | Python 真实运行，公开与隐藏用例全部通过 | GEB 原创题与隐藏用例 |
-| SWE-bench | 读 issue，浏览和修改仓库，运行可见测试或自己的复现脚本，提交补丁 | 隐藏测试补丁覆盖后真实运行，FAIL_TO_PASS 与 PASS_TO_PASS 全过才算 resolved | GEB 原创的小型 Python 仓库 |
-| WebArena | 在渲染出的网站里点击、输入、筛选、排序、翻页；可切换查看 Agent 所见的可访问性树 | `string_match` / `url_match` / `program_html`，看回答与网站最终状态 | GEB 模拟的电商后台，意图仿照上游模板 |
-| OSWorld | 模拟桌面：文件管理器、终端（bash 子集）、文本编辑器、设置；以 DONE 或 FAIL 结束 | 只检查最终系统状态；不可行任务只有 FAIL 才通过 | 两条上游原指令加一条原创指令，桌面为模拟器 |
-| GAIA | 用检索、打开页面、读附件、计算器在离线存档里查证，提交一个简短答案 | 官方 `question_scorer` 归一化比较 | GEB 原创的存档与问题，Level 1–3 |
+| GSM8K | Read a word problem, calculate step by step in a ledger (corresponding to the dataset's `<<expression=result>>` annotations), and submit the final number | Upstream `#### ` number extraction followed by character-for-character comparison | Public test tasks |
+| MATH | Read a LaTeX problem and submit a LaTeX answer with a preview | hendrycks/math `is_equiv` string normalization; not symbolic equivalence | Public tasks, Level 1 / 3 / 5 |
+| ARC-AGI-1 / 2 | Inspect example pairs and draw test outputs, with adjustable dimensions | Exact cell-by-cell matching; two attempts per test input | Public training / evaluation tasks |
+| ARC-AGI-3 | Only frames, ACTION1–4, and RESET; discover rules and goals by experimenting without instructions | The environment reports WIN / GAME_OVER; no answer submission | GEB-original environments; see the story below for official environments |
+| BFCL | Read user requests and function documentation, then assemble function calls | A port of the leaderboard's AST checker: function names, required arguments, types, accepted values, and unordered parallel calls | v4 source tasks and official reference answers |
+| LiveCodeBench | Three scenarios: predict program output, write a program, and repair a faulty program; rerun public examples freely | Actual Python execution; all public and hidden cases must pass | GEB-original problems and hidden cases |
+| SWE-bench | Read an issue, browse and edit a repository, run visible tests or your own reproduction script, and submit a patch | Actual execution after applying hidden test patches; all FAIL_TO_PASS and PASS_TO_PASS tests must pass to count as resolved | Small GEB-original Python repositories |
+| WebArena | Click, type, filter, sort, and paginate through rendered websites; optionally inspect the accessibility tree seen by the Agent | `string_match` / `url_match` / `program_html`, evaluating the answer and final website state | A GEB-simulated commerce backend, with intents modeled on upstream templates |
+| OSWorld | A simulated desktop with file manager, terminal (a bash subset), text editor, and settings; finish with DONE or FAIL | Only final system state is checked; infeasible tasks pass only with FAIL | Two original upstream instructions and one GEB-original instruction, on a simulated desktop |
+| GAIA | Search, open pages, read attachments, and use a calculator to investigate offline archives, then submit a short answer | Official `question_scorer` normalized comparison | GEB-original archives and questions, Level 1–3 |
 
-每个区域在世界卡片上写明「还原了什么」和「与官方的差别」，同样的信息在 `packs/registry.json` 和 `/api/v1/benchmarks` 里。关卡定义在 `packs/levels/`：任务输入在 `data`（可观察），评测配置、隐藏测试和模拟器种子数据在 `private` / `answer`（从不进入 Observation 或回放）。四个真实原题关卡包可用 `python3 scripts/build-levels.py` 从本地题库重新生成。
+Each region's world card states what is reproduced and how it differs from the official benchmark. The same information appears in `packs/registry.json` and `/api/v1/benchmarks`. Level definitions live in `packs/levels/`: task input is in observable `data`, while evaluator configuration, hidden tests, and simulator seed data are in `private` / `answer`, which never enter observations or replays. The four source-task level packs can be regenerated from local datasets with `python3 scripts/build-levels.py`.
 
-**代码执行。** SWE-bench 与 LiveCodeBench 的程序在服务端的本机沙箱里运行：独立临时目录、清空环境变量、每个用例单独进程并限时限资源；macOS 上整个执行器再套一层 `sandbox-exec`，禁用网络、只允许写临时目录、不可读取用户主目录（解释器目录除外）。其他平台目前只有限时与资源上限。这是进程级隔离，不是官方评测使用的容器；`/api/v1/health` 的 `code_sandbox_isolation` 报告当前级别。执行器故障记为 `runner.error`，不消耗提交次数。
+**Code execution.** SWE-bench and LiveCodeBench programs run in a local server-side sandbox: a separate temporary directory, cleared environment variables, and one process per case with time and resource limits. On macOS, the entire executor is additionally wrapped in `sandbox-exec`, disabling the network, allowing writes only in the temporary directory, and preventing reads of the user's home directory except interpreter directories. Other platforms currently provide only time and resource limits. This is process-level isolation, not the containers used for official evaluation; `code_sandbox_isolation` in `/api/v1/health` reports the current level. Executor failures are recorded as `runner.error` without consuming a submission attempt.
 
-**演示基线。**「观看 Agent」默认的基线按规则在地图上行走，在每一关回放 `packs/levels/` 里预置的参考操作序列。它走的是公开动作接口，用来演示关卡怎么做并在测试中证明每关可解；它读取了私有的参考解，不是模型，也不代表任何模型的能力。配置了模型后，模型只看到公开 Observation。
+**Demonstration baseline.** The default baseline under “Watch Agent” follows movement rules and replays the reference action sequence stored for each level in `packs/levels/`. It uses the public action interface to demonstrate the levels and prove in tests that each is solvable. It reads private reference solutions, is not a model, and does not represent model capability. When a model is configured, it sees only the public observation.
 
-区域运行默认 1000 次行动、7200 秒；首章仍为 200 次、1800 秒。
+Regional runs default to 1,000 actions and 7,200 seconds; the opening chapter remains at 200 actions and 1,800 seconds.
 
-## 可玩的新闯关：异律回廊
+## A new playable expedition: Corridor of Other Laws
 
-旧版「进入雾港」可以开始一段独立保存的远征；当前首页已改为 2D 农场。通过任务条选择「失联的航路」，即可直接前往原生回声门；在菜单中展开「营地与远方」，可继续以下可选营地内容。主线交回拓印后，也会进入同一张回廊地图。两种入口的进度各自保存。
+The old “Enter Mist Harbor” entry starts an independently saved expedition; the current home screen is the 2D farm. Choose “The Lost Route” on the quest bar to head directly to a native Echo Gate. Expand “Camp and beyond” in the menu to continue the optional camp activities below. Returning the rubbings in the main story also enters the same corridor map. Progress from the two entry points is saved separately.
 
-回廊由三座岛、两段断桥、三扇回声门和营地的归航钟组成。WASD / 方向键按视角方向移动，E 交互；鼠标观察，手机提供方向按钮。
+The corridor consists of three islands, two broken bridges, three Echo Gates, and the camp's Homecoming Bell. WASD / arrow keys move relative to the view, and E interacts. Use the mouse to look around; mobile provides direction buttons.
 
-回声湖采用雨雾湖湾的原创第一人称 3D 场景：从地面视角穿行湖岸、检修栈桥、营地建筑与回声装置，配合水面、雾和琥珀色航灯。场景不渲染玩家身体或 NPC 人物模型，使用通讯终端承接原有角色交互。地图下方的「去花圃 / 去营火 / 找艾琳」会自动走近对应地点，附近操作直接出现在地图下。可选生活支线：播种回声花 → 浇水 → 营火过夜，两次浇水过夜后可以采花赠给艾琳，小屋门前会出现花盆。干土不会生长；休息推进天数，行走推进清晨 / 午后 / 黄昏，没有体力惩罚。天数、花圃、背包和赠花状态自动保存，旧存档会保留原有探索进度并获得初始营地状态。种花不解锁桥梁或计入原生关卡成绩。
+Echo Lake is an original first-person 3D scene set in a rainy, misty bay. Walk at ground level through shores, maintenance piers, camp buildings, and echo devices, with water, fog, and amber navigation lights. The scene does not render a player body or NPC character models; communication terminals carry the existing character interactions. “Go to the flower bed / Go to the campfire / Find Eileen” below the map automatically approaches the corresponding place, and nearby actions appear directly below it. Optional daily-life quest: plant Echo Flowers → water them → spend the night by the campfire. After two watered nights, pick a flower and give it to Eileen; a flowerpot appears outside her cottage. Dry soil does not grow. Rest advances the day, while walking advances morning / afternoon / dusk, with no stamina penalty. Days, the flower bed, inventory, and the flower gift save automatically. Old saves keep exploration progress and receive initial camp state. Gardening neither unlocks bridges nor counts toward native level results.
 
-- **可选石碑**：两组输入／输出刻痕提供规则证据，玩家绘制第三组输出。镜像、平移、补全三种原创练习可随时研究，镜面纹样仍可用于修复引路灯；石碑不再是进入真实环境的前置考试。
-- **湖畔勘察**：直接走近回声门，展开「回声透镜」操作真实 ARC-AGI-3 环境。默认布局集中呈现完整原生画面、行动与实际关卡进度，保留 64×64 坐标；可选营地布局还会显示湖区预览。原生检查点传回信号后，可返回湖边查看接通的木桥，也可继续研究当前环境的余下关卡。
-- **雾湖来信**：首岛新增一段可完成的湖畔短篇。纸船在雾里等待两拍灯号；在真实原生画面圈选一块 8×8 区域，选择「先静后动」或「改变后还原」的两步计划，再连续亲手操作。每一步由服务端对照已提交的真实画面判定。第一拍让纸船靠近，第二拍成功后可回岸边选择「留一盏归航灯」或「把回信送往远方」，分别留下灯、停泊的纸船，或信箱与远行的纸船。两种结尾持久保存，不能反复领取。失败可重新观察、选择计划；任务不要求先唤醒灯灵。它是 GEB 原创观察任务，成功只说明这两步符合预期，不代表证明了普遍规律，也不授予原生关卡或桥梁进度。
-- **追光捉萤**：透镜里有一只还没醒来的灯灵「小满」。圈住原生画面中的一块 8×8 区域，先猜「会变化／保持原样」，再执行一次真实动作，立刻揭晓。成功收集跃光（一次变化）、静光（一次不变）、远光（另一块区域的变化）；顺序自由，三种齐备后灯灵醒来。猜错不丢已捕捉的光，同一区域和纯静止预测不能刷满。普通原生操作始终可直接进行，追光是可选游戏。
-- **同行的小伙伴**：醒来的灯灵跟随角色在湖边飘动，可点击地图里的它或「摸摸它」互动，也能起一个 1–12 字的名字。花圃、营火和艾琳附近有不同的小反应；名字、三束光和真实配色随远征保存。灯灵属于 GEB 游戏奖励，不改变桥梁、原生关卡或预算。
-- **观察与留证**：每次动作后可切换「此刻／上一步／变化」，比较真实前后帧。比较时暂不接受原生操作，回到此刻继续。可以写下至多 160 字猜想，把这一步收进手账；每次远征最多保留 12 张「回声底片」。无变化也能记录，猜想只是玩家笔记，不会被标成已证实规则。
-- **把发现带回家**：营地手账可以翻开底片，查看动作、前后原生画面和当时的猜想。小屋前出现晾影绳，底片颜色取自实际收藏画面的配色。收藏由服务端核验当前旅程、相邻原生帧及哈希链，重复请求不重复收藏，不消耗原生预算，也不替代通关。RESET 清除当前比较，但保留已经收下的底片。
-- **回声架桥**：在原生环境完成一关后取回回声。退回原位置，地图上的断桥重新铺上可通行的木板，下一岛才可抵达；原生完整通关仍另行显示。可以中途退出，之后从同一原生运行继续。
-- **沿路归航**：三段回声齐备后，实际走回营地、靠近归航钟完成结算。归航者徽记保存在该远征日志中，重复敲钟不叠加奖励。
+- **Optional steles**: two pairs of input/output carvings provide evidence of a rule, and you draw the third output. The original mirror, translation, and completion exercises are available at any time. The mirror pattern can still be used to repair the Lakeside Guidelight; steles are no longer an entrance exam for the real environments.
+- **Lakeside survey:** Approach an Echo Gate and open the “Echo Lens” to operate a real ARC-AGI-3 environment. The default layout focuses on the complete native frame, actions, and actual level progress, retaining 64×64 coordinates; the optional camp layout also shows a lake preview. Once a native checkpoint sends back a signal, return to the shore to see the restored wooden bridge, or continue exploring the remaining levels in the current environment.
+- **A Letter from Mist Lake**: a complete lakeside short story on the first island. A paper boat waits in the mist for a two-beat light signal. Select an 8×8 region of the real native frame, choose a two-step plan—“Still, then change” or “Change, then restore”—and perform two consecutive actions yourself. The server evaluates each step against the committed real frames. The first beat brings the boat closer. After a successful second beat, return to shore and choose “Leave a Homecoming Lantern” or “Send the reply far away,” leaving either a lamp and a moored boat, or a mailbox and a departing boat. Both endings persist and cannot be claimed repeatedly. After failure, observe again and choose a new plan. The task does not require awakening the light spirit first. This is an original GEB observation task: success only means those two steps matched the prediction, does not prove a general rule, and awards no native level or bridge progress.
+- **Chasing Firelight**: a sleeping light spirit, Xiaoman, waits inside the lens. Select an 8×8 region of the native frame, predict “Will change / Will stay the same,” then perform one real action for an immediate reveal. Collect leaping light (one change), still light (one unchanged region), and distant light (a change in another region), in any order, to awaken the spirit. Wrong guesses do not remove captured light. Reusing one region or making only unchanged predictions cannot fill every slot. Normal native actions remain directly available; catching light is optional.
+- **A traveling companion**: the awakened spirit floats beside you at the lake. Click it on the map or choose “Pet” to interact, and give it a name of 1–12 characters. It has different reactions near the garden, campfire, and Eileen. Its name, three lights, and colors sampled from the real frames are saved with the expedition. The spirit is a GEB game reward and does not change bridges, native levels, or budgets.
+- **Observe and record**: after each action, switch between “Now / Previous step / Changes” to compare the real before/after frames. Native actions are temporarily unavailable while comparing; return to “Now” to continue. Write a hypothesis of up to 160 characters and add the step to your journal. Each expedition can hold up to 12 “echo negatives.” Unchanged frames can also be recorded; hypotheses remain player notes and are never labeled as proven rules.
+- **Bring discoveries home**: open negatives in the camp journal to inspect the action, native before/after frames, and hypothesis. A line for drying images appears outside the cabin, using colors from the actual collected frames. The server verifies the current journey, adjacent native frames, and hash chain. Duplicate requests do not collect duplicates; collecting consumes no native budget and does not replace completing a level. RESET clears the current comparison but keeps collected negatives.
+- **Build bridges with echoes**: complete one level in a native environment to bring back an echo. Returning to your original position restores walkable planks on the broken bridge, making the next island reachable. Full native completion is displayed separately. You may leave early and later resume the same native run.
+- **Return along the route**: after gathering all three echoes, physically walk back to camp and approach the Homecoming Bell to finish. The Homeward Emblem is stored in that expedition’s journal, and ringing again does not stack rewards.
 
-「营地手账」把探索与营地修复连起来。每座岛有一包只能领取一次的旧材料；手账显示缺少的条件，可自动带玩家走近材料或艾琳。三项可选修复依次为：
+The “Camp Journal” connects exploration to camp repairs. Each island has one bundle of old materials that can be claimed once. The journal lists missing requirements and can walk you toward the materials or Eileen. The three optional repairs proceed in order:
 
-| 修复 | 所需探索与材料 | 营地变化 |
+| Repair | Required exploration and materials | Camp changes |
 | --- | --- | --- |
-| 湖畔引路灯 | 第一岛漂流木、解开镜面石碑 | 小路出现带对称纹样的灯柱，黄昏发光 |
-| 听风花架 | 引路灯已建、第一段原生回声、第二岛旧铜铃、回声花 × 1 | 花架与铜铃出现在花圃旁；浇水过夜一次即可开花 |
-| 归航灯 | 花架已建、三段原生回声、第三岛彩玻璃 | 归航钟旁亮起彩玻璃灯，营地挂上彩旗 |
+| Lakeside Guidelight | Driftwood from island one; solve the mirror stele | A lamp post with a symmetrical pattern appears on the path and glows at dusk |
+| Wind-Chime Trellis | Lakeside Guidelight built; first native echo; old copper bell from island two; echo flower × 1 | A trellis and copper bell appear beside the garden; flowers bloom after one watered night |
+| Homecoming Lantern | Trellis built; all three native echoes; stained glass from island three | A stained-glass lamp lights up beside the Homecoming Bell, and bunting decorates the camp |
 
-材料拾取、修复交付均由服务器校验位置和进度，交付必须在艾琳身旁。材料和修复永久保存；花架交付消耗一朵花，重复交付不会再次扣除。手账从艾琳的第一封信开始，随三段原生回声依次收到研究员、诺瓦和远征队的来信。修复不会授予原生回声或替代归航钟结算。旧存档自动补上未收集、未修复的初始状态。
+The server verifies position and progress when collecting materials or delivering repairs; delivery requires standing beside Eileen. Materials and repairs persist. Delivering the trellis consumes one flower, and repeating the delivery does not consume another. The journal starts with Eileen’s first letter; the three native echoes bring letters from the researcher, Nova, and the expedition team in sequence. Repairs award no native echoes and do not replace finishing at the Homecoming Bell. Older saves automatically receive the initial uncollected, unrepaired state.
 
+Position, collisions, optional steles, native checkpoints, and the return location are all checked by the Rust server. Refreshing the browser preserves your position, the active stele, restored routes, and native runs; stele drafts are stored in the current browser. Stele practice grants no beacons, free practice cannot build bridges, and resetting a native environment does not dismantle restored bridges. Without ARC installed, you can still walk around and solve the first island’s stele; entering a native environment clearly reports that it is not ready.
 
-位置、碰撞、可选石碑、原生检查点和归航位置均在 Rust 服务端检查。浏览器刷新保留当前位置、正在研究的石碑、已接通航路和原生运行；石板草稿保存在当前浏览器。石碑练习不授予信标，自由练习不能架桥，重置原生环境不会拆掉已经恢复的桥。尚未安装 ARC 时仍可走动并解开首岛石碑，进入原生环境会明确提示尚未就绪。
+Steles are `GEB_NATIVE`; beyond the gates are real ARC-AGI-3 environments labeled `UNVERIFIED / LOCAL_PRACTICE`. This expedition currently supports human play, without automatic model control. It does not present original steles as official ARC-AGI-1/2 tasks.
 
-石碑属于 `GEB_NATIVE`，门内属于真实 ARC-AGI-3 `UNVERIFIED / LOCAL_PRACTICE`。这段远征目前由真人操作，未接入自动模型；它也不把原创石碑包装为官方 ARC-AGI-1/2 任务。
+Endpoints: `POST /api/v1/arc3/trials` creates an independent expedition and returns credentials; `POST /api/v1/arc3/journeys/{id}/corridor` enters or restores the map; `POST .../corridor/actions` accepts `observation_seq` and `move / interact / submit / leave` actions. Main-story snapshots and homecoming still use the journey endpoints below. Existing main-story runs retain previously earned native beacons and open bridges when entering the map for the first time.
 
-接口：`POST /api/v1/arc3/trials` 创建独立远征并返回凭据；`POST /api/v1/arc3/journeys/{id}/corridor` 进入／恢复地图；`POST .../corridor/actions` 接受 `observation_seq` 与 `move / interact / submit / leave` 动作。获取主线快照与归航仍使用下述 journey 接口。已有主线运行首次进入地图时，已经获得的原生信标与桥梁会保持开放。
+## Main story: The Lost Route (ARC integration)
 
-## 主线：失联的航路（ARC 融合）
+“Main story · The Lost Route” on the home screen and quest panel connects the Guild, Rune Ruins, and Unknown Labyrinth:
 
-首页与任务栏的「主线 · 失联的航路」连接公会、符文遗迹和未知迷宫。具体流程：
+1. Complete the Guild’s opening chapter and restart its portal. Eileen discovers that the expedition team is still missing and asks you to restore the old route.
+2. Visit the Rune Ruins, complete three public ARC-AGI tasks (three rubbings; the third comes from the ARC-AGI-2 evaluation set and is substantially harder; hints are available in Adventure mode), and activate the region portal. Choose “Give the rubbings to Eileen” in the story log; the server verifies the full expedition record and credentials.
+3. Enter the Corridor of Other Laws and open the lens at the “Echo Gate,” “Refraction Courtyard,” and “Homecoming Core” in order, observing and recording changes through actual actions. Steles are optional exercises. Completing at least one native level at each node restores one beacon and unlocks the next route segment. These three names and commissions are GEB narrative, not official environment names or walkthroughs.
+4. With all three beacons restored, follow the wooden bridges back to camp, approach the “Homecoming Bell,” and ring it to receive the Homeward Emblem. The emblem is stored in the story journal and adds no benchmark score.
 
-1. 完成公会首章，重启传送门。艾琳发现远征队仍然失联，委托玩家复原旧航路。
-2. 前往符文遗迹，完成三个 ARC-AGI 公开任务（三段拓印，第三段来自 ARC-AGI-2 评估集，难度明显更高；Adventure 模式可用提示）并激活区域传送门。在主线日志「将拓印交给艾琳」，服务器核验完整远征记录及凭据。
-3. 走进异律回廊，按顺序在「回声之门」「折光庭院」「归航核心」展开透镜，在实际操作中观察和记录变化。石碑为可选练习。每个节点完成至少一个原生关卡，即恢复一枚信标、解锁下一段航路。三处名称与委托属于 GEB 叙事，不是官方环境名称或攻略。
-4. 三枚信标齐备后，沿地图上的木桥返回营地，靠近并敲响「归航钟」，获得归航者徽记。徽记保存在主线日志中，不增加 Benchmark 分数。
+Static grids ask you to reconstruct records from existing examples; interactive environments ask you to test rules through actions in an unknown world. Story objectives and full native completion are displayed separately. Native actions, frames, judgments, and budgets remain consistent. Evidence of the first level checkpoint is saved in the ARC run transaction; RESET, ending exploration, and refreshing do not revoke restored beacons. Story state is derived from server storage. The browser stores only access credentials and a pointer to the current story. Replays grant no progress, and free practice or other Guild saves do not count toward the current route.
 
-静态网格承担“从已有示例复原记录”，交互环境承担“在未知世界用行动检验规律”。主线目标与原生全关卡通关分开显示。原生动作、画面、判定和预算保持一致；达到首次关卡检查点的证据随 ARC 运行事务保存，RESET、结束探索和刷新不会撤销已恢复信标。主线状态由服务端存储派生，浏览器只保存访问凭据与当前主线指针。回放不发放进度，自由练习和其他公会存档也不会计入当前航路。
+“Expedition Map → Unknown Labyrinth → Guild Practice · Free Exploration” lists every installed public environment, with the count shown at the region entrance. Without ARC configured, the Guild and ruins remain playable, and the corridor supports walking and reading steles; the story clearly stops before entering a native environment. Existing Guild saves can join the story through “Continue last expedition.” Earlier free ARC runs remain replayable but do not retroactively grant beacons. The story uses three fixed environments: `ls20-9607627b`, `ft09-0d8bbf25`, and `vc33-5430563c`; additional environments are available for free exploration. The official SDK / engine provides the frames, available actions, level completion, and failure states. Arrow keys map to ACTION1–4, Space to ACTION5, clicks to ACTION6, and Z to ACTION7; the interface only displays actions allowed by the current environment.
 
-「远征地图 → Unknown Labyrinth → 公会演练 · 自由探索」展示已安装的全部公开环境，数量显示在区域入口。未配置 ARC 时，公会和遗迹仍可进行，回廊可走动与解读石碑，主线会明确停在进入原生环境之前。已有公会存档可通过「继续上次远征」加入主线；以前的自由 ARC 运行仍可回放，但不追溯兑换信标。主线保留三个固定环境：`ls20-9607627b`、`ft09-0d8bbf25`、`vc33-5430563c`，更多环境可以自由探索。游戏画面、允许动作、关卡完成与失败状态均由官方 SDK / 引擎返回。方向键对应 ACTION1–4，空格对应 ACTION5，点击对应 ACTION6，Z 对应 ACTION7；界面只显示当前环境允许的操作。
-
-首次安装（macOS / Linux，需要联网）：
+First installation (macOS / Linux; requires network access):
 
 ```sh
 npm run setup:arc3
@@ -176,82 +180,82 @@ npm run build
 npm run dev
 ```
 
-安装脚本在 `data/arc3/` 内创建独立 Python 3.12、SDK 和依赖，不修改系统 Python。SDK 固定为 `arc-agi==0.9.10`，引擎固定为 `arcengine==0.9.3`，全部 Python 依赖见 `scripts/arc3/requirements.txt`。脚本发现官方公开目录中的环境，保存文件 SHA-256 和初始画面，并逐一验证离线加载。重新执行会检查已有文件并追加新发现的版本，不静默替换已锁定环境；下载需要官方服务可访问。目录获取或环境安装失败会明确报告，保留已有可用环境。
+The setup script creates an independent Python 3.12 runtime, SDK, and dependencies inside `data/arc3/`, without changing system Python. The SDK is pinned to `arc-agi==0.9.10` and the engine to `arcengine==0.9.3`; all Python dependencies are listed in `scripts/arc3/requirements.txt`. The script discovers environments in the official public catalog, saves file SHA-256 hashes and initial frames, and verifies offline loading one by one. Rerunning checks existing files and adds newly discovered versions without silently replacing locked environments. Downloads require access to the official service. Catalog or installation failures are reported explicitly, and existing usable environments are retained.
 
-安装后游戏使用 `OFFLINE` 模式，无需 ARC API 密钥或模型密钥。支持键盘、鼠标、触屏、原生 RESET、刷新继续、逐步回放、JSON 导出。每次运行默认最多 500 个动作（包括重置）；API 可设置 10–1000。原生 WIN 结束运行，GAME_OVER 允许使用原生 RESET 重试；重置不会清除累计行动数。
+After installation, the game runs in `OFFLINE` mode and needs no ARC API key or model key. It supports keyboard, mouse, touch, native RESET, resume after refresh, step-by-step replay, and JSON export. Each run defaults to a maximum of 500 actions, including resets; the API accepts 10–1000. Native WIN ends the run, while GAME_OVER allows retrying with native RESET. Resetting does not clear the cumulative action count.
 
-本轮接入提供**真人玩法与统一动作 API**，尚未把配置模型的自动操作接入未知迷宫。原有 RPG 的模型入口仍使用原有规则与接口。此处是可重试的公开环境练习，结果为 `UNVERIFIED / LOCAL_PRACTICE`，不计算或上传官方排行榜成绩。
+This integration provides **human play and a unified action API**. Automatic control by a configured model has not yet been connected to the Unknown Labyrinth. The original RPG model entry still uses its existing rules and endpoints. These are retryable public-environment practice runs labeled `UNVERIFIED / LOCAL_PRACTICE`; no official leaderboard score is calculated or uploaded.
 
-运行与凭据保存在本地 `arc3.sqlite`，原生帧与动作记录组成 SHA-256 链。Worker 重启后从固定版本环境、种子和已保存动作重建状态，执行下一步前核对重建画面。环境或 SDK 版本变化、Worker 错误和过期动作都不会写成一次成功操作。Python 子进程清空环境变量、限制请求/响应和执行超时；只加载已锁定的官方环境文件，不接受用户代码。这是进程边界，**不是 OS 级代码沙箱**。
+Runs and credentials are stored locally in `arc3.sqlite`; native frames and action records form a SHA-256 chain. After restarting, the Worker reconstructs state from the pinned environment version, seed, and saved actions, then checks the reconstructed frame before executing the next step. Environment or SDK version changes, Worker errors, and stale actions are never recorded as successful operations. The Python subprocess clears environment variables, limits requests/responses, and enforces execution timeouts. It only loads locked official environment files and does not accept user code. This is a process boundary, **not an OS-level code sandbox**.
 
-`data/arc3/` 的运行时、下载环境与 `arc3.sqlite` 均不提交到 Git。更换运行时目录可设置 `GEB_ARC3_DIR`。未安装环境时，公会与原有静态任务仍可使用。
+The runtime and downloaded environments in `data/arc3/`, along with `arc3.sqlite`, are not committed to Git. Set `GEB_ARC3_DIR` to use another runtime directory. The Guild and existing static tasks remain available when environments are not installed.
 
-API：
+API:
 
-主线接口使用公会会话的 `Authorization: Bearer <token>`：
+Story endpoints use the Guild session’s `Authorization: Bearer <token>`:
 
-- `GET /api/v1/arc3/journeys/{guild_run_id}`：主线阶段、节点锁定、信标证据、完整通关、回廊地图和徽记。
-- `POST .../{guild_run_id}/runes`：`{"run_id":"符文遗迹运行 ID","token":"对应会话凭据"}`；只接受已完成的 ARC12 区域 Adventure。
-- `POST .../{guild_run_id}/debrief`：三枚信标齐备后校准，重复提交不重复奖励。
-- `POST .../{id}/field-notes`：`{"run_id":"原生运行 ID","seq":1,"note":"可选猜想"}`，只接受本旅程已经提交的非 RESET 动作，返回含 `field_notes` 摘要的主线快照。`GET` 同路径返回 `{notes}`，附带各底片的 `before/after` 最终原生帧；两者都使用旅程凭据。
-- 创建主线 ARC 运行时增加 `journey_id` 并使用公会凭据；服务器核验该节点前置条件。返回的 ARC 凭据用于后续动作与回放，凭据不进入公开记录。
+- `GET /api/v1/arc3/journeys/{guild_run_id}`: story phase, node locks, beacon evidence, full completion, corridor map, and emblem.
+- `POST .../{guild_run_id}/runes`: `{"run_id":"Rune Ruins run ID","token":"matching session credential"}`; accepts only a completed ARC12 regional Adventure.
+- `POST .../{guild_run_id}/debrief`: calibrates after all three beacons are restored; repeated submissions do not duplicate rewards.
+- `POST .../{id}/field-notes`: `{"run_id":"native-run-id","seq":1,"note":"optional hypothesis"}`; accepts only committed non-RESET actions from this journey and returns a story snapshot with a `field_notes` summary. `GET` on the same path returns `{notes}` with each negative’s final native `before/after` frames. Both use journey credentials.
+- Add `journey_id` and use Guild credentials when creating a story ARC run; the server verifies that node’s prerequisites. The returned ARC credentials are used for later actions and replay and are excluded from public records.
 
-追光接口：`POST /api/v1/arc3/journeys/{id}/echo-hunt` 使用旅程凭据，支持 `{"type":"predict","run_id":"...","observation_seq":0,"x":32,"y":40,"expectation":"change"}`、`{"type":"cancel"}`、`{"type":"name","name":"小满"}`。坐标须为 0–56 的 8 倍数；预测只针对当前运行的下一步，忙碌、过期、跨旅程与终态请求会被拒绝。结算与原生帧在同一数据库事务中提交，失败请求不产生奖励，RESET 和结束探索撤回待揭晓预测，回放不结算。快照中的 `echo_hunt` 保存三槽、连中表现、最后结果及同伴名称。命名仅在唤醒后开放。
+Light-catching endpoint: `POST /api/v1/arc3/journeys/{id}/echo-hunt` uses journey credentials and supports `{"type":"predict","run_id":"...","observation_seq":0,"x":32,"y":40,"expectation":"change"}`, `{"type":"cancel"}`, and `{"type":"name","name":"Xiaoman"}`. Coordinates must be multiples of 8 from 0 to 56. Predictions apply only to the next step of the current run; busy, stale, cross-journey, and terminal-state requests are rejected. Resolution and native frames are committed in one database transaction; failed requests produce no rewards. RESET and ending exploration withdraw pending predictions, and replays never resolve them. The snapshot’s `echo_hunt` stores the three slots, streak performance, last result, and companion name. Naming becomes available only after awakening.
 
-来信接口沿用 `POST /api/v1/arc3/journeys/{id}/echo-hunt`：`voyage_start` 接受 `route: "steady" | "return"` 以及当前 `run_id / observation_seq / x / y`；`voyage_cancel` 接受当前航次的 `attempts` 并取消本次计划（两拍进度清零，过期航次返回 409）；`voyage_end` 接受 `ending: "harbor" | "faraway"`。只允许首岛本旅程运行，连续两步在原生保存事务中自动判定。RESET、结束运行或不匹配会中断计划；匹配的最后一步优先于原生终态。结尾须实际站在首岛岸边 `(4,9)` 一格内、且未研究石碑；同一结尾幂等，不可改选另一个结尾。旧存档自动获得未开始状态，原生预算仅由实际动作消耗。
+The letter story reuses `POST /api/v1/arc3/journeys/{id}/echo-hunt`: `voyage_start` accepts `route: "steady" | "return"` and the current `run_id / observation_seq / x / y`; `voyage_cancel` accepts the current voyage’s `attempts` and cancels that plan, clearing both beats’ progress (stale voyages return 409); `voyage_end` accepts `ending: "harbor" | "faraway"`. Only this journey’s run on the first island is accepted, and the two consecutive steps are automatically evaluated in the native save transaction. RESET, ending the run, or a mismatch interrupts the plan. A matching final step takes precedence over a native terminal state. To choose an ending, the player must be within one tile of the first island’s shore at `(4,9)` and must not be studying a stele. Repeating the same ending is idempotent; switching to the other ending is not allowed. Older saves automatically receive a not-started state, and only actual actions consume native budget.
 
-原生环境接口：
+Native environment endpoints:
 
-- `GET /api/v1/arc3/environments`：公开目录、初始画面和就绪状态。
-- `POST /api/v1/arc3/runs`：`{"game_id":"ls20-9607627b","seed":0,"max_actions":500}`，返回 `token` 和公开 `run`。
-- `GET /api/v1/arc3/runs/{id}`：使用 `Authorization: Bearer <token>` 恢复当前画面。
-- `POST /api/v1/arc3/runs/{id}/actions`：同一凭据加 `Idempotency-Key`；正文为 `{"observation_seq":0,"action":{"name":"ACTION4"}}`。点击时使用 `{"name":"ACTION6","x":10,"y":20}`，坐标范围 0–63。
-- `POST /api/v1/arc3/runs/{id}/finish`：结束当前探索；`GET .../{id}/replay` 返回原生帧、动作与版本证据。两者都需凭据。
+- `GET /api/v1/arc3/environments`: public catalog, initial frames, and readiness status.
+- `POST /api/v1/arc3/runs`: `{"game_id":"ls20-9607627b","seed":0,"max_actions":500}`; returns `token` and public `run`.
+- `GET /api/v1/arc3/runs/{id}`: restore the current frame using `Authorization: Bearer <token>`.
+- `POST /api/v1/arc3/runs/{id}/actions`: same credentials plus `Idempotency-Key`; body: `{"observation_seq":0,"action":{"name":"ACTION4"}}`. For clicks, use `{"name":"ACTION6","x":10,"y":20}`, with coordinates from 0 to 63.
+- `POST /api/v1/arc3/runs/{id}/finish`: end the current exploration. `GET .../{id}/replay` returns native frames, actions, and version evidence. Both require credentials.
 
-真实环境的离线集成测试：
+Offline integration tests with real environments:
 
 ```sh
 data/arc3/venv/bin/python scripts/arc3/test_worker.py
 npm run test:e2e -- tests/end-to-end/arcade.spec.js tests/end-to-end/journey.spec.js tests/end-to-end/corridor.spec.js tests/end-to-end/fieldwork.spec.js tests/end-to-end/echo-hunt.spec.js tests/end-to-end/voyage.spec.js
 ```
 
-原生 ARC 浏览器测试仅在安装了官方环境时运行，未安装时会明确标记 skip。主线前置、凭据校验和界面测试不依赖安装；解锁、重置后保留检查点、存档兼容和奖励状态另有 Rust 测试。测试覆盖全部已安装环境的初始加载与动作，以及主线流程，不宣称已解出所有游戏关卡。
+Native ARC browser tests run only when official environments are installed and are explicitly skipped otherwise. Story prerequisites, credential checks, and interface tests do not depend on installation. Rust tests separately cover unlocking, checkpoint retention after reset, save compatibility, and reward state. Tests cover initial loading and actions for every installed environment and the story flow; they do not claim to have solved every game level.
 
-上游：[官方 Toolkit](https://github.com/arcprize/ARC-AGI)、[ARC-AGI-3](https://arcprize.org/arc-agi/3)。原始环境保存在用户本地；仓库不重新分发环境源码。
+Upstream: [Official Toolkit](https://github.com/arcprize/ARC-AGI), [ARC-AGI-3](https://arcprize.org/arc-agi/3). Original environments stay on the user’s machine; this repository does not redistribute their source code.
 
-## 真实源任务
+## Real source tasks
 
-全量准备项目中各 Benchmark 可公开获取的题目，保留来源版本、切分和校验记录：
+Prepare all publicly available tasks for the project’s benchmarks, retaining source versions, splits, and verification records:
 
 ```sh
 npm run setup:benchmarks
 npm run dev
 ```
 
-在「远征地图 → 全部源任务」或各区域的「源任务目录」中，按 Benchmark、切分和题干搜索，每页显示 24 题，可以翻页访问完整目录。支持本地验证的题目可开始真人或模型挑战；需要隔离环境的题目可阅读题干与公开上下文。MATH 按 hendrycks/math 的字符串归一化比较最终答案，不声称数学等价验证。
+Use “Expedition Map → All Source Tasks” or a region's “Source Task Catalog” to search by benchmark, split, and prompt. Pages contain 24 tasks, with pagination across the complete catalog. Tasks with local verification can be started as human or model challenges; tasks requiring isolated environments provide readable prompts and public context. MATH compares final answers using hendrycks/math string normalization and does not claim mathematical equivalence checking.
 
-数据保存在本地 `data/`，不会提交到 Git；导入后重启服务加载。下载脚本会报告每个来源的实际导入数、不可访问的数据及原因，记录在 `data/benchmark-import-report.json`；GAIA 等受限数据需使用已有访问权限另行导入。题目加载与 CLI 导入不再有 10,000 题的隐含截断。原来的 `fetch-sample-data.py --verify` 仍可用于五道小样本的快速工程检查。完整格式、协议差异、来源和命令见 [静态任务说明](docs/STATIC_TASKS.md)。
+Data stays in local `data/` and is not committed to Git; restart the service after importing to load it. The download script reports the actual number imported from each source, inaccessible data, and reasons in `data/benchmark-import-report.json`. Restricted data such as GAIA must be imported separately using existing access rights. Task loading and CLI import no longer silently truncate at 10,000 tasks. The original `fetch-sample-data.py --verify` remains available for a quick engineering check using five small samples. See [Static Task Documentation](docs/STATIC_TASKS.md) for complete formats, protocol differences, sources, and commands.
 
-## 怎么玩
+## How to play
 
-- **开始冒险**：在农场点击建筑，或开启「全图」选择地点；WASD / 方向键支持连续和斜向行走，靠近地点后按 E 进屋，出门也按 E。进入区域后，点击任务站点会自动走近，走近后按 E / 空格打开工作台或交谈（抵达不会自动打开）；手机提供方向键。
-- **旧湖区第一人称视角（仅旧主线）**：点击「进入视角」锁定鼠标，移动鼠标观察环境；Esc 释放鼠标后打开暂停视角菜单，点击「RESUME」继续。未锁定且未暂停时用右键拖动观察，手机可单指拖动观察。点击地面可自动寻路。「朝向复位」恢复初始朝向，「全屏」进入或退出全屏场景。移动与碰撞仍由 Rust 判定，已有任务、存档与回放继续使用原有规则。
-- 与公会导师交谈，完成补给算术、镜像网格、依赖开关三个挑战，返回北侧传送门通关。
-- **观看 Agent**：默认使用免费的演示基线。支持暂停、继续、单步和速度调整；挑战之外的检查点可由真人接管。
-- **远征地图**：选择十个区域之一，开启独立运行。每个区域是一个 Benchmark 的三关，完成前一关才能解锁后一关；点击任务列表可自动走近站点。开始新远征会结束当前活动运行，并保留记录。
-- **继续上次远征**：刷新页面后恢复地图、挑战、进度和预算。恢复 Agent 不会自动开始模型调用。
-- **运行记录**：搜索记录、查看只读回放或导出 JSON。回放支持暂停、单步和变速。
-- Adventure 允许重试、离开挑战和全运行共 3 次提示；Challenge 全运行只允许 3 次提交，不能提示或重置挑战。三阶段远征需要每关一次通过；每关奖励 100 XP / 25 金币，传送门额外奖励 150 XP / 50 金币。
+- **Start an adventure:** Click a farm building or use “Full map” to choose a place. WASD / arrow keys support continuous and diagonal walking. Press E near a doorway to enter or leave. Inside a region, click a task station to approach it, then press E / Space to open the workbench or talk; arriving does not open it automatically. Mobile provides direction buttons.
+- **Legacy lake first-person view (old story only):** “Enter view” locks the mouse so movement looks around. Esc releases the mouse and opens the paused view menu; click “RESUME” to continue. While unlocked and unpaused, right-drag to look around, or drag with one finger on mobile. Clicking the ground finds a walking route. “Reset facing” restores the initial direction, and “Fullscreen” enters or exits fullscreen. Rust still judges movement and collisions; existing tasks, saves, and replays use their original rules.
+- Talk to the Guild mentor, finish the supply arithmetic, mirror grid, and dependency switch challenges, then return to the northern portal to complete the chapter.
+- **Watch Agent:** Uses a free demonstration baseline by default. Pause, resume, single-step, and adjust speed; a human can take over at checkpoints outside challenges.
+- **Expedition Map:** Choose one of ten regions to start an independent run. Each region has three levels of one benchmark, with each level unlocking the next. Click the task list to approach a station automatically. Starting a new expedition ends the current active run and keeps its record.
+- **Continue last expedition**: restore the map, challenge, progress, and budgets after a refresh. Resuming an Agent does not automatically start model calls.
+- **Run History**: search runs, view read-only replays, or export JSON. Replays support pausing, stepping, and changing speed.
+- Adventure allows retries, leaving challenges, and three hints across the entire run. Challenge permits only three submissions across the entire run, with no hints or challenge resets. Three-stage expeditions therefore require passing each stage on its first submission. Each stage awards 100 XP / 25 coins; the portal adds 150 XP / 50 coins.
 
-首章的三个教学挑战仍由规则基线按公开观察解出；区域关卡由演示基线回放参考解。用户操作与 Agent 操作走同一 Rust 状态机与验证器。
+The three opening tutorial challenges are still solved by the rule baseline using public observations. For regional levels, the demonstration baseline replays reference solutions. User and Agent actions use the same Rust state machine and validators.
 
-新建区域远征使用地图版本 `0.5.0`，地图、任务顺序和关卡定义随会话持久化。升级前的存档保留原地图、原来的练习题与单关流程（旧题定义保存在 `packs/legacy.json`）；首章和导入源任务沿用原有布局。结果与回放记录本次运行的实际地图版本。
+New regional expeditions use map version `0.5.0`, with maps, task order, and level definitions persisted in the session. Pre-upgrade saves keep their original maps, practice tasks, and single-level flow; old task definitions are stored in `packs/legacy.json`. The opening chapter and imported source tasks keep their existing layouts. Results and replays record the actual map version used by the run.
 
-## 模型连接
+## Connecting a model
 
-无需模型服务即可玩游戏。可选连接支持 `/chat/completions`、JSON 输出及 `usage.prompt_tokens / completion_tokens` 的兼容服务。
+No model service is needed to play. You can optionally connect a compatible service supporting `/chat/completions`, JSON output, and `usage.prompt_tokens / completion_tokens`.
 
-参考 [.env.example](.env.example)，在运行后端的终端设置环境变量：
+Use [.env.example](.env.example) as a reference and set environment variables in the terminal that runs the backend:
 
 ```sh
 export GEB_MODEL_BASE_URL='https://your-provider.example/v1'
@@ -262,42 +266,42 @@ export GEB_MODEL_OUTPUT_USD_PER_MILLION='8.00'
 cargo run -p geb-server
 ```
 
-上面的费率是配置示例，应填写实际服务费率。程序不会自动读取 `.env`，也不在前端接收或保存模型密钥。连接器支持 HTTPS，另允许 `localhost` / `127.0.0.1` 的 HTTP 本地推理服务。
+The rates above are configuration examples; enter your provider’s actual rates. The application does not automatically read `.env`, and the frontend neither accepts nor stores model keys. The connector supports HTTPS and also permits HTTP for local inference services at `localhost` / `127.0.0.1`.
 
-在 Agent 配置中选择服务端已配置的模型即可。每次调用发送公开观察，模型只返回动作 JSON。调用超时为 45 秒；请求开始前按保守上限预留费用。报告费用根据服务返回的 token 数和配置费率计算，不是账单凭证。连接中断或无法可靠取得用量时，保留费用预留；非法模型动作仍保存其已知 token 和费用。模型标识、费率指纹与 prompt 哈希保存在运行记录中。
+Select the server-configured model in Agent settings. Each call sends the public observation, and the model returns only action JSON. Calls time out after 45 seconds. Before a request starts, a conservative cost ceiling is reserved. Reported costs are calculated from the provider’s token counts and configured rates; they are not billing receipts. If the connection fails or usage cannot be obtained reliably, the reservation remains. Invalid model actions still retain their known token usage and cost. The model identifier, rate fingerprint, and prompt hash are stored in the run record.
 
-取消/暂停会阻止正在返回的旧动作改变世界。已发送的模型请求可能仍由提供方执行并计费；返回后会记录费用和拒绝事件。费用限制不能撤回已经发出的外部请求。
+Canceling or pausing prevents an old action that is still returning from changing the world. A model request already sent may still execute and incur charges at the provider; when it returns, its cost and rejection event are recorded. Cost limits cannot withdraw external requests that have already been sent.
 
-当前 Agent 循环由浏览器驱动；关闭页面会停止发出下一次调用，服务端时间预算继续计时。没有后台任务队列或自动恢复调用。
+The Agent loop is currently driven by the browser. Closing the page stops new calls, while the server’s time budget keeps running. There is no background task queue or automatic resumption of calls.
 
-## 项目结构
+## Project structure
 
 ```text
-apps/web/              TypeScript、Canvas 2D 农场与区域、输入与界面；src/bench/ 为关卡工作台
-apps/server/           Axum REST / WebSocket、凭据、预算、SQLite 会话
-apps/cli/              无 GUI 运行、GSM8K / ARC / Bundle 导入
-apps/worker/           固定静态验证器的独立进程
-crates/geb-protocol/   版本化 Observation / Action / Replay 数据结构
-crates/geb-core/       碰撞、距离、任务、预算、奖励、控制权状态机
-crates/geb-challenge/  关卡引擎（每个 Benchmark 协议一个）、评分规则移植、旧练习题兼容
-crates/geb-agent/      地图行走的规则基线与模型连接器
-crates/geb-eval/       游戏奖励和任务结果的独立表示
-crates/geb-replay/     SQLite 事务、事件存储及 SHA-256 链
-crates/geb-runner/     任务目录、来源 Schema、导入器、Worker 客户端、代码执行沙箱
-packs/                十个 Pack 的元数据与协议说明；levels/ 为三十个关卡，legacy.json 为旧练习题
-worlds/guild/         首章 / 源任务营地 Tile Map
-worlds/regions.json   十个区域的 16 × 12 地形与站点
-scripts/              隔离的本地 QA 服务启动脚本
-tests/end-to-end/      浏览器全流程、API 和模型连接器契约测试
+apps/web/              TypeScript, Canvas 2D farm/regions, input and UI; src/bench/ contains level workbenches
+apps/server/           Axum REST / WebSocket, credentials, budgets, SQLite sessions
+apps/cli/              Headless runs and GSM8K / ARC / Bundle imports
+apps/worker/           Separate process with fixed static evaluators
+crates/geb-protocol/   Versioned Observation / Action / Replay data structures
+crates/geb-core/       Collision, range, quests, budgets, rewards, and control state machine
+crates/geb-challenge/  Level engines (one per benchmark protocol), scoring-rule ports, legacy-task support
+crates/geb-agent/      Movement rule baseline and model connector
+crates/geb-eval/       Separate representations of game rewards and task results
+crates/geb-replay/     SQLite transactions, event storage, and SHA-256 chains
+crates/geb-runner/     Task catalog, provenance schema, importers, Worker client, code execution sandbox
+packs/                Ten pack metadata/protocol definitions; levels/ holds thirty levels, legacy.json old tasks
+worlds/guild/         Opening chapter / source-task camp tile map
+worlds/regions.json   Terrain and stations for ten 16 × 12 regions
+scripts/              Isolated local QA service launch scripts
+tests/end-to-end/      Full browser flows, API tests, and model connector contract tests
 ```
 
-当前农场与常规区域使用原创 Canvas 2D 像素建筑、地形与人物，无外部图片、模型或字体依赖，不需要 WebGL。旧湖区的 Three.js 场景保留兼容，只有进入旧主线时才需要 WebGL 2。真实 ARC-AGI-3 环境和底片仍使用原始像素画面，3D 镜头不改变其坐标或操作协议。十个区域具有不同的像素场景与设施，通行格子仍共用原地图模板，尚未制作规格中的每区域教学房、挑战房和 Boss 房。随机种子保存在运行配置中；当前关卡与地图是固定内容，不随种子抽题。数学题面由内置的小型 LaTeX 渲染器显示，只覆盖分数、上下标、根式和常用符号。
+The farm and regular regions use original Canvas 2D pixel buildings, terrain, and characters, without external image, model, or font dependencies or WebGL. The legacy Three.js lake remains for compatibility and requires WebGL 2 only when entering the old story. Real ARC-AGI-3 environments and snapshots retain their original pixels; the 3D camera does not change coordinates or action protocols. All ten regions have different pixel scenes and fixtures but still share the original walkable-map template; the specification's per-region tutorial, challenge, and boss rooms have not been built. The random seed is saved in run configuration, but current levels and maps are fixed rather than sampled by seed. Math prompts use a small built-in LaTeX renderer covering only fractions, sub/superscripts, roots, and common symbols.
 
 ## API
 
-目录接口：`GET /api/v1/worlds`、`GET /api/v1/benchmarks`、`GET /api/v1/tasks`、`GET /api/v1/health`。
+Catalog endpoints: `GET /api/v1/worlds`, `GET /api/v1/benchmarks`, `GET /api/v1/tasks`, and `GET /api/v1/health`.
 
-创建会话：
+Create a session:
 
 ```http
 POST /api/v1/sessions
@@ -306,7 +310,7 @@ Content-Type: application/json
 {"actor":"human","world":"guild","mode":"adventure","seed":42,"max_actions":200}
 ```
 
-返回 `run_id`、会话 `token` 和初始 `observation`。之后该会话的读写请求都需要 `Authorization: Bearer <token>`。
+Returns `run_id`, a session `token`, and the initial `observation`. All subsequent reads and writes for that session require `Authorization: Bearer <token>`.
 
 ```http
 POST /api/v1/sessions/<id>/actions
@@ -317,22 +321,22 @@ Idempotency-Key: unique-action-key
 {"observation_seq":0,"action":{"type":"move","params":{"dx":0,"dy":-1}}}
 ```
 
-`Idempotency-Key` 重试返回原响应，复用为不同动作会被拒绝。过期观察返回 409，非法动作返回 422，预算/资源限制返回 429。已拒绝的玩家动作不会修改世界状态。
+Retrying an `Idempotency-Key` returns the original response; reusing it for a different action is rejected. Stale observations return 409, invalid actions return 422, and budget/resource limits return 429. Rejected player actions do not change world state.
 
-| 接口 | 用途 |
+| Endpoint | Purpose |
 | --- | --- |
-| `GET /sessions/<id>/observation` | 公开观察，无隐藏答案 |
-| `POST /sessions/<id>/actions` | Human 动作，需观察序号和幂等键 |
-| `POST /sessions/<id>/agent-step` | Agent 决策与执行一次动作 |
-| `POST /sessions/<id>/pause`、`resume`、`cancel` | 会话控制 |
-| `POST /sessions/<id>/takeover` | 检查点接管，记录 assisted |
-| `GET /sessions/<id>/results` | 指标、成本、来源与证据引用 |
-| `GET /sessions/<id>/replay` | 配置与顺序事件，读取时校验哈希链 |
-| `GET /runs` | 本地运行目录，不含 token 或答案 |
+| `GET /sessions/<id>/observation` | Public observation, with no hidden answers |
+| `POST /sessions/<id>/actions` | Human action; requires observation sequence and idempotency key |
+| `POST /sessions/<id>/agent-step` | One Agent decision and action |
+| `POST /sessions/<id>/pause`, `resume`, `cancel` | Session control |
+| `POST /sessions/<id>/takeover` | Take over at a checkpoint; records assisted status |
+| `GET /sessions/<id>/results` | Metrics, costs, provenance, and evidence references |
+| `GET /sessions/<id>/replay` | Configuration and ordered events; verifies the hash chain when reading |
+| `GET /runs` | Local run catalog, without tokens or answers |
 
-表中路径均以 `/api/v1` 开头。WebSocket 地址为 `/api/v1/sessions/<id>/stream`；连接后 5 秒内发送 `{"token":"...","last_seq":12}`。服务端补发序号大于 `last_seq` 的帧并推送后续更新；凭据不放在 URL 中。
+All table paths start with `/api/v1`. The WebSocket endpoint is `/api/v1/sessions/<id>/stream`; send `{"token":"...","last_seq":12}` within five seconds of connecting. The server sends missed frames with sequences greater than `last_seq` and streams future updates. Credentials are not included in the URL.
 
-## 验证
+## Validation
 
 ```sh
 cargo test --workspace
@@ -341,33 +345,33 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-端到端测试会自动启动 `3100` 端口的独立游戏服务和 `3101` 端口的模型协议模拟器，使用临时 SQLite 目录，结束后清理。不会读取生产模型密钥或调用付费服务。如使用已有 Chromium，可以通过 `GEB_CHROMIUM=/absolute/path/to/chromium` 指定。
+End-to-end tests automatically start an independent game service on port `3100` and a model protocol simulator on port `3101`, using a temporary SQLite directory that is cleaned up afterward. They do not read production model keys or call paid services. To use an existing Chromium installation, set `GEB_CHROMIUM=/absolute/path/to/chromium`.
 
-测试覆盖首章键鼠通关、390px 触控通关、Agent 自动通关、100 次确定性重置；三十个关卡的参考解经公开动作接口逐关回放、确定性重置、私有数据不进入 Observation 与回放；各评分规则移植的正反例；WebArena 与 OSWorld 模拟器的页面、终端与评测器；代码沙箱的超时、逐测试隔离与（macOS 上的）禁网禁写；十个区域的真人/演示基线等价通关、顺序锁定、三关共享预算、跨关存档恢复；每个 Benchmark 区域经可见界面通关的浏览器测试；以及原有的状态原子性、预算、非法工具、会话凭据、幂等、WebSocket 重连、回放完整性、刷新恢复、模型费用熔断、非法模型输出与取消并发、真实 Worker 的协议校验与证据脱敏。截图在忽略版本控制的 `test-results/` 中。需要 Python 的测试在找不到 `python3` 时会注明跳过。
+Tests cover keyboard/mouse completion of the opening chapter, 390px touch completion, Agent completion, and 100 deterministic resets; replay of reference solutions for all thirty levels through public actions, deterministic resets, and exclusion of private data from observations and replays; positive and negative cases for each scoring-rule port; WebArena and OSWorld simulator pages, terminals, and evaluators; code-sandbox timeouts, per-case isolation, and network/write restrictions on macOS; equivalent human/demonstration-baseline completion across ten regions, sequential unlocks, shared three-level budgets, and cross-level save recovery; visible-UI completion tests for every benchmark region; and existing checks for atomic state changes, budgets, illegal tools, credentials, idempotency, WebSocket reconnects, replay integrity, reload recovery, model-cost cutoffs, invalid model output and concurrent cancellation, real Worker protocol validation, and evidence redaction. Screenshots are in the ignored `test-results/` directory. Tests requiring Python explicitly skip when `python3` cannot be found.
 
-3D 场景在 Playwright 的 headless shell 里渲染过慢，界面测试可能超时；这种情况下用 `GEB_CHROMIUM` 指向完整的 Chromium 可执行文件。
+3D rendering can be too slow in Playwright's headless shell, causing UI tests to time out. If this happens, point `GEB_CHROMIUM` to a full Chromium executable.
 
-无界面运行首章或某一区域：
+Run the opening chapter or a region without a GUI:
 
 ```sh
 cargo run -p geb-cli
 cargo run -p geb-cli -- bfcl
 ```
 
-## 规格进度与剩余工作
+## Specification progress and remaining work
 
-| 规格范围 | 当前状态 |
+| Specification area | Current status |
 | --- | --- |
-| M1 · Playable Core | 首章可通关，碰撞/交互/奖励由 Rust 判定；已有地图、终端对话、挑战、背包和结果 |
-| M2 · Agent Runtime | 演示基线可通关（区域关卡为参考解回放）；模型连接、预算和错误计费有模拟服务测试；真实模型通关尚未验证 |
-| 十个 Benchmark 区域 | 十张独立地形、三十个关卡，各按其 Benchmark 的交互协议与判定规则运行；四个区域用公开原题，六个用同协议的原创任务；真人与演示基线通关、移动端验证 |
-| M3 · Static / Grid | 全量公开题库下载与分页目录；GSM8K / MATH / ARC 本地验证、地图挑战与证据已接通；需专用环境的真实源题可阅读，受限来源报告缺口；本地验证均为 UNVERIFIED |
-| M4 · 外部环境 | ARC-AGI-3 已接官方 SDK 与真实离线环境；代码类关卡在本机进程沙箱真实执行；桌面与网站为本地模拟器；官方 Docker 镜像、桌面虚拟机与网站集群尚未接入，AC-05 / AC-06 尚未达标 |
-| M5 · Release Hardening | 已有本地鉴权、持久化、回放和移动端测试；云端多租户、资源队列、容器级沙箱、运营治理尚未实现 |
-| 可扩展性 | 现有验证类型可增加数据定义；全新任务语义仍需新增 Rust 验证器与对应 UI |
+| M1 · Playable Core | The opening chapter is completable, with collision/interactions/rewards judged by Rust; maps, terminal dialogue, challenges, inventory, and results are implemented |
+| M2 · Agent Runtime | The demonstration baseline completes levels (regional levels replay reference solutions); mock-service tests cover model connectivity, budgets, and error billing; real-model completion is not verified |
+| Ten benchmark regions | Ten independent maps and thirty levels, each using its benchmark interaction protocol and evaluation rules; four regions use public source tasks and six use original tasks under equivalent protocols; human/baseline completion and mobile validation are covered |
+| M3 · Static / Grid | Full public-task downloads and paginated catalog; GSM8K / MATH / ARC local verification, map challenges, and evidence integrated; real source tasks requiring specialized environments are readable, restricted-source gaps are reported; all local verification is UNVERIFIED |
+| M4 · External environments | ARC-AGI-3 uses the official SDK and real offline environments; code levels actually run in a local process sandbox; desktops and websites are local simulators; official Docker images, desktop VMs, and website clusters remain unconnected, and AC-05 / AC-06 remain unmet |
+| M5 · Release Hardening | Local authentication, persistence, replay, and mobile testing exist; cloud multitenancy, resource queues, container-level sandboxes, and operational governance are not implemented |
+| Extensibility | Existing validator types accept additional data definitions; entirely new task semantics still require a new Rust validator and corresponding UI |
 
-要达到原规格的 v1.0，还需要完成剩余 Pack 的数据与原生验证协议，部署并接入 OSWorld / WebArena / SWE-bench / LiveCodeBench 等隔离环境，添加真实样例测试与证据采集，并完善区域剧情及正式评测配置。
+Reaching the original v1.0 specification still requires completing data and native verification protocols for the remaining packs; deploying and connecting isolated environments such as OSWorld / WebArena / SWE-bench / LiveCodeBench; adding real-sample tests and evidence collection; and expanding regional stories and official evaluation configurations.
 
-后端默认只监听 `127.0.0.1`，按单用户本地工具设计。浏览器保存的是本地会话凭据；清理站点存储后仍保留服务端历史，但该浏览器不再能读取旧会话的私有回放。数据库含验证答案与会话凭据，不作为公开下载文件提供。事件哈希链用于发现日志损坏，不等同于独立签发的官方评测证书。
+The backend listens only on `127.0.0.1` by default and is designed as a single-user local tool. The browser stores local session credentials. Clearing site storage leaves server history intact, but that browser can no longer read private replays of old sessions. The database contains verification answers and session credentials and is not offered as a public download. The event hash chain detects log corruption; it is not an independently issued official evaluation certificate.
 
-本轮玩法设计参考 [GameAnything 的玩法流程](https://github.com/AetherLabsAI/GameAnything/blob/main/skills/gameanything/references/gameplay-flow.md) 与 [PhD 案例](https://github.com/AetherLabsAI/GameAnything/blob/main/docs/examples/phd_zh.md) 中「把主题落到操作与后果」的思路。GEB 实现与画面为原创，未引入其运行器或商业游戏素材。自动测试验证状态、输入与证据一致性；玩家是否愿意重试、理解目标、完成后继续探索，仍需真人试玩反馈。
+This iteration’s gameplay design draws on the idea of turning themes into actions and consequences in [GameAnything’s gameplay flow](https://github.com/AetherLabsAI/GameAnything/blob/main/skills/gameanything/references/gameplay-flow.md) and [PhD example](https://github.com/AetherLabsAI/GameAnything/blob/main/docs/examples/phd_zh.md). GEB’s implementation and visuals are original; neither its runner nor commercial game assets are included. Automated tests verify state, input, and evidence consistency. Whether players want to retry, understand their goals, and keep exploring after completion still needs feedback from human playtesting.

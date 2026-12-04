@@ -1,3 +1,4 @@
+import { languageMenu, translateText } from '../i18n';
 // The level workbench. Every benchmark level opens here: the client's request
 // (the benchmark's real task input) on the left, the benchmark's working
 // surface in the middle, and the evaluator's rule and verdict always in view.
@@ -100,14 +101,14 @@ export function benchPanel(c: Challenge, hooks: ShellHooks) {
   views.set(viewKey, view);
   const workspace = ['code', 'repo', 'web', 'desktop'].includes(c.kind) ? 'machine' : 'paper';
   const turns = c.kind === 'tools' && Array.isArray(c.data.question) ? c.data.question.flat() as { role: string; content: string }[] : [];
-  const originalBrief = brief ? `<section class="bench-npc"><span class="npc-mark" aria-hidden="true">${esc(String(brief.from).slice(0, 1))}</span><div><strong>${esc(brief.from)}</strong><small>${esc(brief.role)}</small></div><p>${esc(brief.text)}</p></section>` : '';
+  const originalBrief = brief ? `<section class="bench-npc"><span class="npc-mark" aria-hidden="true">${esc(translateText(String(brief.from)).slice(0, 1))}</span><div><strong>${esc(brief.from)}</strong><small>${esc(brief.role)}</small></div><p>${esc(brief.text)}</p></section>` : '';
   const html = `<form id="challenge-form" class="bench" data-kind="${esc(c.kind)}" data-workspace="${workspace}" data-challenge="${esc(`${o.run_id}:${c.id}`)}" data-bench-view="${view}" novalidate>
    <header class="bench-head"><div><div class="eyebrow">${esc(c.data.source?.benchmark ?? c.pack.toUpperCase())}${c.data.tier ? ` · ${esc(c.data.tier)}` : ''}</div><h2>${esc(c.title)}</h2></div>
     <div class="bench-badges">${origin(c)}<span class="native-badge">${esc(c.evaluation_label)}</span>${ctx.readOnly ? '<span class="tiny-tag">只读观察</span>' : ''}</div>
-    <div class="bench-exits">${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span><kbd>Esc</kbd></button></div></header>
+    <div class="bench-exits">${languageMenu()}${hooks.home ? '<button type="button" data-task-home>回到农场</button>' : ''}<button type="button" id="leave-challenge" data-leave-task aria-label="离开任务">${icon('close')}<span>离开任务</span><kbd>Esc</kbd></button></div></header>
    <nav class="bench-view-tabs" aria-label="工作台视图"><button type="button" data-bench-tab="brief" aria-pressed="${view === 'brief'}">题目与线索</button><button type="button" data-bench-tab="work" aria-pressed="${view === 'work'}">操作工作台</button></nav>
    <div class="bench-grid"><aside class="bench-brief" data-scroll="brief">
-     <section class="bench-task"><h3>${c.kind === 'repo' ? `Issue #${esc(c.data.issue?.number ?? '')}` : c.kind === 'probe' ? '环境' : '任务原文'}</h3>${turns.length ? `<div class="bench-request-turns">${turns.map(turn => `<blockquote><small>${esc(turn.role)}</small><p>${esc(turn.content)}</p></blockquote>`).join('')}</div>` : ''}<div class="bench-prompt">${rich(c.prompt, c.kind === 'math' || c.pack === 'math')}</div></section>
+     <section class="bench-task"><h3>${c.kind === 'repo' ? `Issue #${esc(c.data.issue?.number ?? '')}` : c.kind === 'probe' ? '环境' : '任务原文'}</h3>${turns.length ? `<div class="bench-request-turns" translate="no">${turns.map(turn => `<blockquote><small>${esc(turn.role)}</small><p>${esc(turn.content)}</p></blockquote>`).join('')}</div>` : ''}<div class="bench-prompt" ${c.data.source?.origin==='upstream'?'translate="no"':''}>${rich(c.data.source?.origin==='geb'?translateText(c.prompt):c.prompt, c.kind === 'math' || c.pack === 'math')}</div></section>
      ${quest ? `<section class="farm-commission bench-thanks"><span class="bench-thanks-mark" aria-hidden="true">✿</span><p><strong>${esc(quest.resident)}</strong>${outcome ? `为你备好了 <b>${esc(outcome)}</b>` : '等你来帮忙'}</p></section><details class="bench-rule bench-story"><summary>和${esc(quest.resident)}聊聊</summary><p>${esc(quest.request)}</p></details>` : ''}
      ${originalBrief ? `<details class="bench-rule"><summary>任务原有背景</summary>${originalBrief}</details>` : ''}
      ${c.data.scoring ? `<details class="bench-rule" open><summary>评测规则</summary><p>${esc(c.data.scoring)}</p></details>` : ''}${actionSpace(c)}${sourceDetail(c)}

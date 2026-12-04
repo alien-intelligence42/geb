@@ -1,16 +1,33 @@
+import { locale } from '../i18n';
 // Surface for GAIA: tools over a frozen archive, the trail of what they
 // returned, and one short final answer.
 import type { Challenge } from '../types';
 import { $in, clearDraft, draft, esc, setDraft, type Bench, type BenchCtx } from './shared';
 
+// The original archive and evaluator stay unchanged; English native input
+// resolves to the same search terms and names used by the Chinese version.
+const archiveTerms: [RegExp, string][] = [
+  [/\b(?:seventh|7th) expedition\b/gi, '第七次远征'],
+  [/\b(?:sixth|6th) expedition\b/gi, '第六次远征'],
+  [/\b(?:fifth|5th) expedition\b/gi, '第五次远征'],
+  [/\bsilver sail\b/gi, '银帆号'], [/\bmorning star\b/gi, '晨星号'], [/\bdawn\b/gi, '曙光号'],
+  [/\bmoon bay(?: shipyard)?\b/gi, '月湾船坞'], [/\bstar harbor(?: shipyard)?\b/gi, '星港船坞'],
+  [/\bgu heng\b/gi, '顾衡'], [/\bluo zheng\b/gi, '罗筝'], [/\bshen yan\b/gi, '沈砚'], [/\bbai zhou\b/gi, '柏舟'],
+  [/\btidewatch beacon\b/gi, '听潮信标'], [/\becho beacon\b/gi, '回声信标'], [/\brefraction beacon\b/gi, '折光信标'],
+  [/\bbeacons?\b/gi, '信标'], [/\becho lake\b/gi, '回声湖'], [/\bsuppl(?:y|ies)\b/gi, '补给'],
+];
+const archiveInput = (c: Challenge, value: string) => locale === 'en' && c.data.source?.origin === 'geb'
+  ? archiveTerms.reduce((text, [pattern, source]) => text.replace(pattern, source), value)
+  : value;
+
 interface Entry { tool: string; input: string; output: any }
 function output(entry: Entry, readOnly: boolean): string {
   const out = entry.output ?? {};
   if (entry.tool === 'search') return out.results?.length
-    ? `<ol class="hits">${out.results.map((r: any) => `<li><button type="button" class="hit" data-open="${esc(r.url)}" ${readOnly ? 'disabled' : ''}>${esc(r.title)}</button><code>${esc(r.url)}</code><p>${esc(r.snippet)}</p></li>`).join('')}</ol>` : '<p class="empty">没有结果。换一个检索词。</p>';
+    ? `<ol class="hits">${out.results.map((r: any) => `<li><button type="button" class="hit" data-open="${esc(r.url)}" ${readOnly ? 'disabled' : ''}>${esc(r.title)}</button><code>${esc(r.url)}</code><p>${locale==='en'?'Open this entry to read the archive.':esc(r.snippet)}</p></li>`).join('')}</ol>` : '<p class="empty">没有结果。换一个检索词。</p>';
   if (entry.tool === 'calc') return `<p class="calc-result">= ${esc(out.value)}</p>`;
   const pager = out.pages > 1 ? `<div class="pager">第 ${out.page} / ${out.pages} 页 ${out.page > 1 ? `<button type="button" class="text-button" data-page="${out.page - 1}" data-tool="${esc(entry.tool)}" data-target="${esc(entry.input)}" ${readOnly ? 'disabled' : ''}>上一页</button>` : ''}${out.page < out.pages ? `<button type="button" class="text-button" data-page="${out.page + 1}" data-tool="${esc(entry.tool)}" data-target="${esc(entry.input)}" ${readOnly ? 'disabled' : ''}>下一页</button>` : ''}</div>` : '';
-  return `${out.title ? `<h4>${esc(out.title)}</h4>` : ''}<pre class="document">${esc(out.text)}</pre>${pager}`;
+  return `${out.title ? `<h4>${esc(out.title)}</h4>` : ''}<pre class="document" translate="yes">${esc(out.text)}</pre>${pager}`;
 }
 /** Run a tool; a consumed input field is cleared before the re-render and restored on rejection. */
 async function call(ctx: BenchCtx, c: Challenge, name: string, args: Record<string, unknown>, used?: string) {
@@ -32,7 +49,7 @@ export const research: Bench = {
   },
   mount(root, c, ctx) {
     const query = $in<HTMLInputElement>(root, '#tool-query')!, expression = $in<HTMLInputElement>(root, '#tool-expr')!;
-    const search = () => { if (query.value.trim()) void call(ctx, c, 'search', { query: query.value }); };
+    const search = () => { if (query.value.trim()) void call(ctx, c, 'search', { query: archiveInput(c, query.value) }); };
     const calc = () => { if (expression.value.trim()) void call(ctx, c, 'calc', { expr: expression.value }, 'expr'); };
     $in(root, '#tool-search')!.onclick = search; $in(root, '#tool-calc')!.onclick = calc;
     query.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
@@ -41,10 +58,10 @@ export const research: Bench = {
     root.querySelectorAll<HTMLButtonElement>('[data-open]').forEach(b => b.onclick = () => void ctx.act('open', { url: b.dataset.open }));
     root.querySelectorAll<HTMLButtonElement>('[data-page]').forEach(b => b.onclick = () => void ctx.act(b.dataset.tool!, { [b.dataset.tool === 'open' ? 'url' : 'name']: b.dataset.target, page: Number(b.dataset.page) }));
   },
-  answer(root) {
+  answer(root, c) {
     const value = $in<HTMLInputElement>(root, '#answer-input')!.value.trim();
     if (!value) throw new Error('先填写最终答案');
-    return value;
+    return archiveInput(c, value);
   },
   submitLabel: () => '提交最终答案',
 };

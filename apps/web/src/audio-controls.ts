@@ -1,13 +1,14 @@
+import { localizeHTML, translateText } from './i18n';
 import type { GameAudio } from './game-audio';
 import './audio-controls.css';
 
 const musicIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/><path class="audio-slash" d="m3 3 18 18"/></svg>';
 export function mountAudioControls(audio:GameAudio){
- const farm=document.createElement('button');farm.className='farm-audio-toggle';farm.innerHTML=musicIcon;farm.type='button';
+ const farm=document.createElement('button');farm.className='farm-audio-toggle';farm.innerHTML=localizeHTML(musicIcon);farm.type='button';
  document.querySelector('.farm-viewport')!.append(farm);
- const indoor=document.querySelector<HTMLButtonElement>('#sound-toggle')!;indoor.innerHTML=musicIcon;indoor.removeAttribute('aria-pressed');
- const panel=document.createElement('section');panel.id='audio-panel';panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','声音设置');
- panel.innerHTML='<header><div><small>晨光出发</small><strong>声音设置</strong></div><button type="button" data-audio-close aria-label="关闭声音设置">×</button></header><label class="audio-option"><span>背景音乐</span><input type="checkbox" id="music-enabled"></label><label class="audio-volume" for="music-volume"><span>音乐音量</span><output id="music-volume-value">30%</output></label><input type="range" id="music-volume" min="0" max="100" step="1" value="30"><label class="audio-option"><span>操作音效</span><input type="checkbox" id="effects-enabled"></label><p data-audio-status>开始操作后，音乐会轻轻响起。</p>';
+ const indoor=document.querySelector<HTMLButtonElement>('#sound-toggle')!;indoor.innerHTML=localizeHTML(musicIcon);indoor.removeAttribute('aria-pressed');
+ const panel=document.createElement('section');panel.id='audio-panel';panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',translateText('声音设置'));
+ panel.innerHTML=localizeHTML('<header><div><small>晨光出发</small><strong>声音设置</strong></div><button type="button" data-audio-close aria-label="关闭声音设置">×</button></header><label class="audio-option"><span>背景音乐</span><input type="checkbox" id="music-enabled"></label><label class="audio-volume" for="music-volume"><span>音乐音量</span><output id="music-volume-value">30%</output></label><input type="range" id="music-volume" min="0" max="100" step="1" value="30"><label class="audio-option"><span>操作音效</span><input type="checkbox" id="effects-enabled"></label><p data-audio-status>开始操作后，音乐会轻轻响起。</p>');
  document.body.append(panel);
  const triggers=[farm,indoor],music=panel.querySelector<HTMLInputElement>('#music-enabled')!,volume=panel.querySelector<HTMLInputElement>('#music-volume')!,effects=panel.querySelector<HTMLInputElement>('#effects-enabled')!;
  let lastTrigger:HTMLButtonElement=farm;
@@ -16,9 +17,9 @@ export function mountAudioControls(audio:GameAudio){
   const state=audio.state,open=panel.matches(':popover-open');
   music.checked=state.enabled;effects.checked=state.effects;volume.value=String(Math.round(state.volume*100));
   volume.setAttribute('aria-valuetext',`${Math.round(state.volume*100)}%`);
-  panel.querySelector('output')!.textContent=`${Math.round(state.volume*100)}%`;
-  panel.querySelector('[data-audio-status]')!.textContent=!state.available?'此浏览器暂不支持声音。':!state.enabled?'背景音乐已关闭。':state.volume===0?'音乐音量为零。':state.playing?'轻声伴着你，慢慢探索。':'开始操作后，音乐会轻轻响起。';
-  for(const trigger of triggers){trigger.dataset.muted=String(!state.enabled||state.volume===0);trigger.setAttribute('aria-expanded',String(open&&lastTrigger===trigger));trigger.setAttribute('aria-label',`声音设置 · 音乐${state.enabled&&state.volume>0?'开启':'关闭'}`);trigger.title=trigger.getAttribute('aria-label')!;}
+  panel.querySelector('output')!.textContent=translateText(`${Math.round(state.volume*100)}%`);
+  panel.querySelector('[data-audio-status]')!.textContent=translateText(!state.available?'此浏览器暂不支持声音。':!state.enabled?'背景音乐已关闭。':state.volume===0?'音乐音量为零。':state.playing?'轻声伴着你，慢慢探索。':'开始操作后，音乐会轻轻响起。');
+  for(const trigger of triggers){trigger.dataset.muted=String(!state.enabled||state.volume===0);trigger.setAttribute('aria-expanded',String(open&&lastTrigger===trigger));trigger.setAttribute('aria-label',translateText(`声音设置 · 音乐${state.enabled&&state.volume>0?'开启':'关闭'}`));trigger.title=translateText(trigger.getAttribute('aria-label')!);}
  }
  for(const trigger of triggers){
   trigger.dataset.audioOpen='';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls',panel.id);
