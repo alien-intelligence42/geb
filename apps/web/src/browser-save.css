@@ -1,0 +1,13 @@
+.farm-save-actions{display:flex;align-items:center;gap:6px;min-width:0;max-width:380px;padding:5px;background:#8c6c4b;border:1px solid #594738;outline:1px solid #e2c89b;border-radius:3px;box-shadow:0 3px #3f362c66;pointer-events:auto}
+.farm-save-actions [data-current-save-name]{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px;color:#fff3d4;font-size:12px}
+.farm-save-actions button{border:1px solid #795a42;border-radius:2px;background:#f5e8c8;color:#5d503a;font:inherit;font-size:13px!important;line-height:1.2;padding:10px;white-space:nowrap}
+.farm-save-actions [data-farm-new-game]{background:#405f50;color:#fff3d4;border-color:#2f483e}
+.farm-footer:has(.farm-save-actions){flex-wrap:wrap;gap:10px}
+.farm-footer:has(.farm-save-actions) .farm-tip{display:none}
+.save-slot-list{display:flex;flex-direction:column;gap:10px;max-height:45vh;overflow:auto;margin:20px 0}
+.save-slot{display:flex;align-items:center;gap:16px;padding:15px;border:1px solid #40504d;border-radius:8px;background:#202b31;color:#e3e7e6}
+.save-slot>div{flex:1;min-width:0}.save-slot h3{color:#e3e7e6;margin:0 0 6px;font-size:16px;overflow-wrap:anywhere}.save-slot small{color:#b1c1b6;font-size:12px}.save-slot .native-badge{flex-shrink:0}.save-slot button{flex-shrink:0}
+.new-save-form #save-name{box-sizing:border-box;width:100%;font:inherit;border:1px solid #c7b58e;border-radius:6px;background:#fffaf0;color:#493b2a;padding:12px}
+.save-name-hint{font-size:12px;color:#857153;margin:8px 0 20px}.save-error{color:#9c392b;background:#fff0e8;border:1px solid #dab3a2;border-radius:6px;padding:12px;overflow-wrap:anywhere}.new-save-form>.text-button{margin-top:16px}
+@media(max-width:1000px){.farm-footer:has(.farm-save-actions){flex-direction:column;flex-wrap:nowrap;align-items:center;gap:6px}.farm-footer:has(.farm-save-actions) nav{width:100%;min-width:0;max-width:440px}.farm-save-actions{max-width:440px;width:100%;box-sizing:border-box;justify-content:flex-end}.farm-save-actions [data-current-save-name]{flex:1;max-width:none;margin-right:auto}.farm-save-actions button{padding:7px 12px}.browser-local .farm-detail{bottom:158px;max-height:calc(100% - 238px)}}
+@media(max-width:700px){.browser-local .farm-footer nav button,.browser-local .farm-footer nav:has([data-farm-resume]:not([hidden])) button{min-width:0;white-space:normal;padding:6px 4px;line-height:1.3}.browser-local .farm-touch{bottom:158px}.browser-local .farm-travel{bottom:250px}.browser-local .farm-nearby{bottom:170px}.save-slot{flex-wrap:wrap;gap:10px}.save-slot>div{flex-basis:60%}.save-slot .button{margin-left:auto}}

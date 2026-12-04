@@ -1,3 +1,4 @@
+import { gameStorage } from './browser-save-slots';
 import { browserEngineReady, engineCall } from './browser-engine';
 import { runBrowserPython } from './browser-python';
 import {
@@ -42,19 +43,19 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 function readUI(): Record<string, string> {
  return Object.fromEntries(UI_KEYS.flatMap(key => {
-  const value = localStorage.getItem(key);
+  const value = gameStorage.getItem(key);
   return value === null ? [] : [[key, value]];
  }));
 }
 function writeUI(ui: Record<string, string>): void {
  for (const key of UI_KEYS) {
-  if (Object.hasOwn(ui, key)) localStorage.setItem(key, ui[key]);
-  else localStorage.removeItem(key);
+  if (Object.hasOwn(ui, key)) gameStorage.setItem(key, ui[key]);
+  else gameStorage.removeItem(key);
  }
 }
 function savedCredentials(): Record<string, string> {
  try {
-  const value = JSON.parse(localStorage.getItem('geb.credentials') ?? '{}');
+  const value = JSON.parse(gameStorage.getItem('geb.credentials') ?? '{}');
   if (object(value)) return Object.fromEntries(Object.entries(value).filter(([, token]) => typeof token === 'string'));
  } catch { /* Rebuild browser-owned credentials from the durable store. */ }
  return {};
@@ -62,7 +63,7 @@ function savedCredentials(): Record<string, string> {
 async function rebuildCredentials(): Promise<void> {
  const credentials = savedCredentials();
  for (const session of await listBrowserSessions()) credentials[session.id] = session.token;
- localStorage.setItem('geb.credentials', JSON.stringify(credentials));
+ gameStorage.setItem('geb.credentials', JSON.stringify(credentials));
 }
 
 export function browserReady(): Promise<void> {

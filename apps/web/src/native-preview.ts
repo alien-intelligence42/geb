@@ -1,3 +1,4 @@
+import { gameStorage } from './browser-save-slots';
 import type { JourneyContext } from './journey';
 
 export interface NativePreview {
@@ -31,7 +32,7 @@ function frame(value:unknown):number[][]|null {
 function latestRuns(journeyId:string,allowed:ReadonlySet<string>):Map<string,SavedRun> {
  const result=new Map<string,SavedRun>();
  try {
-  const saved:unknown=JSON.parse(localStorage.getItem('geb.arc3.runs')??'[]');
+  const saved:unknown=JSON.parse(gameStorage.getItem('geb.arc3.runs')??'[]');
   if(!Array.isArray(saved))return result;
   for(const value of saved){
    const entry=object(value);

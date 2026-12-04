@@ -1,3 +1,4 @@
+import { gameStorage } from './browser-save-slots';
 import { FARM_PROJECTS } from './farm-quests';
 import type { Observation, Pack } from './types';
 
@@ -39,7 +40,7 @@ export class FarmProgress {
 
  constructor(private onChange: () => void) {
   try {
-   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+   const saved = JSON.parse(gameStorage.getItem(STORAGE_KEY) ?? 'null');
    if (Array.isArray(saved?.restored)) {
     for (const id of saved.restored) if (this.project(id)) this.choices.add(id);
    }
@@ -189,7 +190,7 @@ export class FarmProgress {
 
  private save() {
   try {
-   localStorage.setItem(STORAGE_KEY, JSON.stringify({
+   gameStorage.setItem(STORAGE_KEY, JSON.stringify({
     selected: this.selected,
     restored: FARM_PROJECTS.filter(project => this.choices.has(project.id)).map(project => project.id),
     recent: Object.fromEntries(this.lastUsed),

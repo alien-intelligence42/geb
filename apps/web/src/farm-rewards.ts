@@ -1,3 +1,4 @@
+import { gameStorage, gameStorageKey } from './browser-save-slots';
 import { FARM_PROJECTS, FARM_QUESTS } from './farm-quests';
 import type { FarmProgress } from './farm-progress';
 import type { Pack, Position } from './types';
@@ -63,7 +64,7 @@ export class FarmRewards {
  private placed = new Set<string>();
  private lastStorage: string | null | undefined;
  private onStorage = (event: StorageEvent) => {
-  if (event.key !== null && event.key !== STORAGE_KEY) return;
+  if (event.key !== null && event.key !== gameStorageKey(STORAGE_KEY)) return;
   this.read();
   this.onChange();
  };
@@ -127,7 +128,7 @@ export class FarmRewards {
 
  private read() {
   let raw: string | null;
-  try { raw = localStorage.getItem(STORAGE_KEY); } catch { return; }
+  try { raw = gameStorage.getItem(STORAGE_KEY); } catch { return; }
   if (raw === this.lastStorage) return;
   this.lastStorage = raw;
   let saved: { purchased?: unknown; placed?: unknown } | null = null;
@@ -139,7 +140,7 @@ export class FarmRewards {
 
  private save() {
   const raw = JSON.stringify({ purchased: this.purchases, placed: this.purchases.filter(id => this.placed.has(id)) });
-  try { localStorage.setItem(STORAGE_KEY, raw); this.lastStorage = raw; }
+  try { gameStorage.setItem(STORAGE_KEY, raw); this.lastStorage = raw; }
   catch { /* Unavailable storage still permits cosmetic changes in the current tab. */ }
  }
 }

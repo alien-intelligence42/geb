@@ -1,4 +1,5 @@
 import type { Frame } from './types';
+import { browserDatabaseName, currentSaveId } from './browser-save-slots';
 
 export interface BrowserSession {
  id: string;
@@ -18,9 +19,9 @@ export interface StoreSnapshot { sessions: BrowserSession[]; frames: StoredFrame
 let database: Promise<IDBDatabase> | undefined;
 let fallbackQueue: Promise<unknown> = Promise.resolve();
 
-export function openBrowserStore(): Promise<IDBDatabase> {
- return database ??= new Promise<IDBDatabase>((resolve, reject) => {
-  const request = indexedDB.open('geb.browser.v1', 1);
+function openSaveDatabase(name: string): Promise<IDBDatabase> {
+ return new Promise<IDBDatabase>((resolve, reject) => {
+  const request = indexedDB.open(name, 1);
   request.onupgradeneeded = () => {
    const db = request.result;
    db.createObjectStore('sessions', { keyPath: 'id' });
@@ -31,15 +32,25 @@ export function openBrowserStore(): Promise<IDBDatabase> {
   request.onerror = () => reject(new Error('无法打开浏览器存档。请允许此网站使用本地存储。'));
   request.onblocked = () => reject(new Error('请关闭此游戏的其他标签页，再打开存档。'));
   request.onsuccess = () => {
-   request.result.onversionchange = () => { request.result.close(); database = undefined; };
+   request.result.onversionchange = () => request.result.close();
    resolve(request.result);
   };
+ });
+}
+export function openBrowserStore(): Promise<IDBDatabase> {
+ return database ??= openSaveDatabase(browserDatabaseName()).then(db => {
+  db.onversionchange = () => { db.close(); database = undefined; };
+  return db;
  }).catch(error => { database = undefined; throw error; });
+}
+export async function probeBrowserSaveStore(id: string): Promise<void> {
+ const db = await openSaveDatabase(browserDatabaseName(id));
+ db.close();
 }
 
 /** Web Locks coordinate tabs; the transaction revision check also protects browsers without them. */
 export async function withBrowserWriteLock<T>(operation: () => Promise<T>): Promise<T> {
- if (globalThis.navigator?.locks) return navigator.locks.request('geb.browser.write', operation);
+ if (globalThis.navigator?.locks) return navigator.locks.request(currentSaveId === 'default' ? 'geb.browser.write' : `geb.browser.write.${currentSaveId}`, operation);
  const pending = fallbackQueue.then(operation, operation);
  fallbackQueue = pending.catch(() => undefined);
  return pending;

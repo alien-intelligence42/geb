@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+const ready = page => expect(page.locator('#connection')).toHaveText('Local saves enabled');
+const visibleLanguages = page => page.locator('[data-set-locale]:visible, [data-locale]:visible');
+
+for (const width of [390, 1440]) test(`New game preserves old saves and can switch back at ${width}px`, async ({ page }) => {
+ await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await page.goto('/');
+ await ready(page);
+ await expect(page.locator('[data-farm-new-game]')).toBeInViewport({ ratio: 1 });
+ await expect(page.locator('[data-farm-saves]')).toBeInViewport({ ratio: 1 });
+ await page.locator('#start-human').click();
+ await expect(page.locator('#farm-screen')).toBeHidden();
+ await page.locator('[data-farm-home]').click();
+ await expect(page.locator('#farm-screen')).toBeVisible();
+ const original = await page.evaluate(() => ({run:localStorage.getItem('geb.lastRun'),credentials:localStorage.getItem('geb.credentials')}));
+ expect(original.run).toBeTruthy();
+ await page.locator('[data-farm-new-game]').click();
+ await expect(page.locator('#new-save-form')).toBeVisible();
+ await expect(visibleLanguages(page)).toHaveCount(0);
+ await page.locator('#new-save-form [data-close]').click();
+ expect(await page.evaluate(() => localStorage.getItem('geb.lastRun'))).toBe(original.run);
+ expect(await page.evaluate(() => localStorage.getItem('geb.save-slots.v1'))).toBeNull();
+ await page.locator('[data-farm-new-game]').click();
+ const name = '我的新档 <Guild>';
+ await page.locator('#save-name').fill(name);
+ await Promise.all([page.waitForEvent('load'),page.locator('[data-create-save]').click()]);
+ await ready(page);
+ const newId = await page.locator('body').getAttribute('data-save-id');
+ expect(newId).toMatch(/^save_/);
+ await expect(page.locator('[data-current-save-name]')).toHaveText(name);
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-reward-coins','0');
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-completed-stages','0');
+ await expect(page.locator('[data-farm-resume]')).toBeHidden();
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+ await page.locator('[data-set-locale="zh-CN"]').click();
+ await expect(page.locator('html')).toHaveAttribute('lang','zh-CN');
+ await expect(page.locator('[data-farm-new-game]')).toHaveText('新游戏');
+ await expect(page.locator('[data-current-save-name]')).toHaveText(name);
+ await page.locator('[data-set-locale="en"]').click();
+ await ready(page);
+ await page.locator('[data-farm-saves]').click();
+ await expect(page.locator('.save-slot')).toHaveCount(2);
+ await expect(page.locator(`.save-slot[data-save-id="${newId}"] h3`)).toHaveText(name);
+ await expect(visibleLanguages(page)).toHaveCount(0);
+ await page.screenshot({path:`test-results/new-game-slots-${width}.png`,fullPage:true});
+ await Promise.all([page.waitForEvent('load'),page.locator('[data-select-save="default"]').click()]);
+ await ready(page);
+ await expect(page.locator('body')).toHaveAttribute('data-save-id','default');
+ await expect(page.locator('[data-current-save-name]')).toHaveText('Save 1');
+ await expect(page.locator('[data-farm-resume]')).toBeVisible();
+ expect(await page.evaluate(() => ({run:localStorage.getItem('geb.lastRun'),credentials:localStorage.getItem('geb.credentials')}))).toEqual(original);
+ for (const control of await page.locator('.farm-footer button:visible').all()) await expect(control).toBeInViewport({ratio:1});
+ if (width === 390) {
+  const touch = await page.locator('.farm-touch').boundingBox(), footer = await page.locator('.farm-footer').boundingBox();
+  expect(touch.y + touch.height).toBeLessThan(footer.y);
+ }
+ await page.screenshot({path:`test-results/new-game-home-${width}.png`,fullPage:true});
+ expect(errors).toEqual([]);
+});

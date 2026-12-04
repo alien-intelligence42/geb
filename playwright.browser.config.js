@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
  testDir:'./tests/end-to-end',
- testMatch:['browser-play.spec.js','browser-music.spec.js','browser-i18n.spec.js'],
+ testMatch:['browser-play.spec.js','browser-music.spec.js','browser-i18n.spec.js','browser-new-game.spec.js'],
  outputDir:'test-results/browser-play',
  timeout:90000,
  workers:1,

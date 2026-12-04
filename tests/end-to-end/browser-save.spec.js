@@ -161,3 +161,238 @@ test('corrupt parked workbench data is rejected before replacing a healthy activ
  });
  expect(result).toEqual({ rejected: true, unchanged: true, challenge: 'gsm8k-s1' });
 });
+
+async function slot(page, action, value) {
+ return page.evaluate(async ({ action, value }) => {
+  const saves = await import('/src/browser-save-slots.ts');
+  if (action === 'create') return saves.createSaveSlot(value);
+  if (action === 'select') return saves.selectSaveSlot(value);
+  if (action === 'list') return saves.listSaveSlots();
+  if (action === 'current') return saves.currentSaveId;
+  throw new Error('Unknown save operation');
+ }, { action, value });
+}
+
+const savedGame = save => ({
+ games: save.sessions.map(session => ({ id: session.id, token: session.token, game: session.game })),
+ frames: save.frames,
+ credentials: save.ui['geb.credentials'],
+ cosmetics: save.ui['geb.farm.rewards.v1'],
+ drafts: save.ui['geb.bench.drafts.v1'],
+ farm: save.ui['geb.farm.v1'],
+});
+
+test('a new save starts fresh while the original rewards, progress and drafts remain playable', async ({ page }) => {
+ await page.goto('/');
+ const run = await page.evaluate(async () => {
+  const api = await import('/src/browser-api.ts');
+  const run = await api.browserRequest('/sessions', 'POST', { actor: 'agent', world: 'gsm8k', model: 'builtin', max_actions: 1000 });
+  let observation = run.observation;
+  for (let step = 0; step < 300 && observation.status === 'RUNNING'; step++) {
+   observation = (await api.browserRequest(`/sessions/${run.run_id}/agent-step`, 'POST', {}, { Authorization: `Bearer ${run.token}` })).observation;
+  }
+  if (observation.status !== 'FINISHED') throw new Error('Fixture commission did not complete');
+  localStorage.setItem('geb.lastRun', run.run_id);
+  localStorage.setItem('geb.farm.rewards.v1', JSON.stringify({ purchased: ['flowerbox'], placed: ['flowerbox'] }));
+  const drafts = JSON.stringify({ [`live:${run.run_id}`]: [['gsm8k-s1:answer', 'original draft']] });
+  localStorage.setItem('geb.bench.drafts.v1', drafts);
+  sessionStorage.setItem('geb.bench.drafts.v1', drafts);
+  localStorage.setItem('geb.locale', 'zh-CN');
+  localStorage.setItem('geb.audio.v1', JSON.stringify({ enabled: false, effects: false, volume: .15 }));
+  return run;
+ });
+ await page.reload();
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-completed-stages', '3');
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-reward-coins', '50');
+ const before = await execute(page, 'export');
+ const originalId = await slot(page, 'current');
+ const fresh = await slot(page, 'create', '第二座农场');
+ expect(fresh.id).not.toBe(originalId);
+ await page.reload();
+ expect(await slot(page, 'current')).toBe(fresh.id);
+ await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-completed-stages', '0');
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-reward-coins', '0');
+ const empty = await execute(page, 'export');
+ expect(empty.sessions).toEqual([]);
+ expect(empty.frames).toEqual([]);
+ expect(JSON.parse(empty.ui['geb.credentials'])).toEqual({});
+ expect(empty.ui['geb.lastRun']).toBeUndefined();
+ expect(empty.ui['geb.farm.rewards.v1']).toBeUndefined();
+ expect(empty.ui['geb.bench.drafts.v1']).toBeUndefined();
+ expect(await page.evaluate(async id => {
+  const bench = await import('/src/bench/shared.ts');
+  bench.setBenchRun(id, false);
+  return bench.draft({ id: 'gsm8k-s1' }, 'answer');
+ }, run.run_id)).toBe('');
+ expect(await page.evaluate(() => JSON.parse(localStorage.getItem('geb.audio.v1')))).toEqual({ enabled: false, effects: false, volume: .15 });
+ await slot(page, 'select', originalId);
+ await page.reload();
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-completed-stages', '3');
+ await expect(page.locator('#farm-screen')).toHaveAttribute('data-reward-coins', '50');
+ expect(savedGame(await execute(page, 'export'))).toEqual(savedGame(before));
+ expect((await execute(page, 'read', run)).status).toBe('FINISHED');
+ expect((await slot(page, 'list')).map(save => save.id)).toEqual([originalId, fresh.id]);
+});
+
+test('backup import replaces only the selected save and leaves the original slot intact', async ({ page }) => {
+ await page.goto('/');
+ const originalId = await slot(page, 'current');
+ const originalRun = await execute(page, 'create');
+ await execute(page, 'pause', originalRun);
+ const original = await execute(page, 'export');
+ const fresh = await slot(page, 'create', 'Backup destination');
+ await page.reload();
+ const newRun = await execute(page, 'create');
+ await execute(page, 'pause', newRun);
+ const destination = await execute(page, 'export');
+ expect(destination.sessions.map(session => session.id)).toEqual([newRun.run_id]);
+ expect(await execute(page, 'import', original)).toEqual({ ok: true });
+ expect((await execute(page, 'export')).sessions.map(session => session.id)).toEqual([originalRun.run_id]);
+ await slot(page, 'select', originalId);
+ await page.reload();
+ const preserved = await execute(page, 'export');
+ expect(preserved.sessions).toEqual(original.sessions);
+ expect(preserved.frames).toEqual(original.frames);
+ await slot(page, 'select', fresh.id);
+ await page.reload();
+ expect((await execute(page, 'export')).sessions.map(session => session.id)).toEqual([originalRun.run_id]);
+ expect(await execute(page, 'import', destination)).toEqual({ ok: true });
+ expect((await execute(page, 'export')).sessions.map(session => session.id)).toEqual([newRun.run_id]);
+ await slot(page, 'select', originalId);
+ await page.reload();
+ expect((await execute(page, 'export')).sessions).toEqual(original.sessions);
+});
+
+test('open tabs keep their own save even when another tab starts a new game', async ({ page, context }) => {
+ await page.goto('/');
+ const originalId = await slot(page, 'current');
+ const originalRun = await execute(page, 'create');
+ await execute(page, 'pause', originalRun);
+ const second = await context.newPage();
+ await second.goto('/');
+ const fresh = await slot(second, 'create', 'Separate tab');
+ await second.reload();
+ expect(await slot(page, 'current')).toBe(originalId);
+ expect(await slot(second, 'current')).toBe(fresh.id);
+ const newRun = await execute(second, 'create');
+ await execute(second, 'pause', newRun);
+ const oldTabRun = await execute(page, 'create');
+ await execute(page, 'pause', oldTabRun);
+ await page.evaluate(async () => {
+  const { gameStorage } = await import('/src/browser-save-slots.ts');
+  gameStorage.setItem('geb.bench.drafts.v1', JSON.stringify({ old: 'only the original tab' }));
+ });
+ await second.evaluate(async () => {
+  const { gameStorage } = await import('/src/browser-save-slots.ts');
+  gameStorage.setItem('geb.bench.drafts.v1', JSON.stringify({ fresh: 'only the new tab' }));
+ });
+ const oldSave = await execute(page, 'export'), newSave = await execute(second, 'export');
+ expect(oldSave.sessions.map(session => session.id).sort()).toEqual([originalRun.run_id, oldTabRun.run_id].sort());
+ expect(newSave.sessions.map(session => session.id)).toEqual([newRun.run_id]);
+ expect(JSON.parse(oldSave.ui['geb.bench.drafts.v1'])).toEqual({ old: 'only the original tab' });
+ expect(JSON.parse(newSave.ui['geb.bench.drafts.v1'])).toEqual({ fresh: 'only the new tab' });
+ await slot(page, 'select', originalId);
+ expect(await slot(second, 'current')).toBe(fresh.id);
+ await page.reload();
+ expect((await execute(page, 'export')).sessions).toEqual(oldSave.sessions);
+ expect((await execute(second, 'export')).sessions).toEqual(newSave.sessions);
+});
+
+test('failed save creation or selection does not change the selected slot or its progress', async ({ page }) => {
+ await page.goto('/');
+ const run = await execute(page, 'create');
+ await execute(page, 'pause', run);
+ const before = await execute(page, 'export');
+ const originalId = await slot(page, 'current');
+ const other = await slot(page, 'create', 'Existing alternate');
+ await slot(page, 'select', originalId);
+ const slots = await slot(page, 'list');
+ const failed = await page.evaluate(async other => {
+  const saves = await import('/src/browser-save-slots.ts');
+  const original = Storage.prototype.setItem;
+  const registry = localStorage.getItem('geb.save-slots.v1');
+  Storage.prototype.setItem = function (key, value) {
+   if (key === 'geb.save-slots.v1') throw new DOMException('Test save registry quota failure', 'QuotaExceededError');
+   return original.call(this, key, value);
+  };
+  const rejected = [];
+  try {
+   for (const operation of [() => saves.createSaveSlot('Must not replace old save'), () => saves.selectSaveSlot(other.id)]) {
+    try { await operation(); rejected.push(false); } catch { rejected.push(true); }
+   }
+   return { rejected, unchanged: localStorage.getItem('geb.save-slots.v1') === registry };
+  } finally { Storage.prototype.setItem = original; }
+ }, other);
+ expect(failed).toEqual({ rejected: [true, true], unchanged: true });
+ expect(await slot(page, 'list')).toEqual(slots);
+ await page.reload();
+ expect(await slot(page, 'current')).toBe(originalId);
+ const after = await execute(page, 'export');
+ expect(after.sessions).toEqual(before.sessions);
+ expect(after.frames).toEqual(before.frames);
+});
+
+test('concurrent save creation without Web Locks retains both slots and the original game', async ({ page, context }) => {
+ await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }));
+ await page.goto('/');
+ const originalRun = await execute(page, 'create');
+ await execute(page, 'pause', originalRun);
+ const before = await execute(page, 'export');
+ const second = await context.newPage();
+ await second.goto('/');
+ expect(await page.evaluate(() => navigator.locks)).toBeUndefined();
+ expect(await second.evaluate(() => navigator.locks)).toBeUndefined();
+ const created = await Promise.all([slot(page, 'create', 'First simultaneous farm'), slot(second, 'create', 'Second simultaneous farm')]);
+ const saves = await slot(page, 'list');
+ expect(saves).toHaveLength(3);
+ expect(new Set(saves.map(save => save.id)).size).toBe(3);
+ expect(saves.map(save => save.number).sort()).toEqual([1, 2, 3]);
+ expect(saves.map(save => save.id).sort()).toEqual(['default', ...created.map(save => save.id)].sort());
+ const active = await page.evaluate(() => JSON.parse(localStorage.getItem('geb.save-slots.v1')).active);
+ expect(created.map(save => save.id)).toContain(active);
+ const after = await execute(page, 'export');
+ expect(after.sessions).toEqual(before.sessions);
+ expect(after.frames).toEqual(before.frames);
+ await page.reload();
+ expect(await slot(page, 'current')).toBe(active);
+ expect((await execute(page, 'export')).sessions).toEqual([]);
+ await slot(page, 'select', 'default');
+ await page.reload();
+ expect((await execute(page, 'export')).sessions).toEqual(before.sessions);
+});
+
+test('a malformed save registry rejects slot operations without overwriting the original game', async ({ page }) => {
+ await page.goto('/');
+ const run = await execute(page, 'create');
+ await execute(page, 'pause', run);
+ const before = await execute(page, 'export');
+ const malformed = '{"version":1,"active":"missing","slots":[]}';
+ await page.evaluate(raw => localStorage.setItem('geb.save-slots.v1', raw), malformed);
+ await page.reload();
+ const result = await page.evaluate(async () => {
+  const saves = await import('/src/browser-save-slots.ts');
+  const rejected = [];
+  for (const operation of [() => saves.listSaveSlots(), () => saves.createSaveSlot('Must not discard existing saves'), () => saves.selectSaveSlot('default')]) {
+   try { await operation(); rejected.push(false); } catch { rejected.push(true); }
+  }
+  const records = await new Promise((resolve, reject) => {
+   const open = indexedDB.open('geb.browser.v1', 1);
+   open.onerror = () => reject(open.error);
+   open.onsuccess = () => {
+    const db = open.result, transaction = db.transaction(['sessions', 'frames']);
+    const sessions = transaction.objectStore('sessions').getAll(), frames = transaction.objectStore('frames').getAll();
+    transaction.oncomplete = () => { db.close(); resolve({ sessions: sessions.result, frames: frames.result }); };
+    transaction.onabort = () => { db.close(); reject(transaction.error); };
+   };
+  });
+  return { rejected, registry: localStorage.getItem('geb.save-slots.v1'), records };
+ });
+ expect(result.rejected).toEqual([true, true, true]);
+ expect(result.registry).toBe(malformed);
+ expect(result.records.sessions.map(session => ({ id: session.id, token: session.token, game: session.game }))).toEqual(savedGame(before).games);
+ expect(result.records.frames).toEqual(before.frames);
+ await page.evaluate(() => localStorage.removeItem('geb.save-slots.v1'));
+ await page.reload();
+ expect((await execute(page, 'export')).sessions).toEqual(before.sessions);
+});

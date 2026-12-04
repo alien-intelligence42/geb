@@ -1,3 +1,4 @@
+import { currentSaveId, gameStorage, listSaveSlots, createSaveSlot, selectSaveSlot, type SaveSlot } from './browser-save-slots';
 import { initializeLanguage } from './i18n';
 import './i18n.css';
 import { localizeHTML, translateText, formatLocale } from './i18n';
@@ -24,6 +25,7 @@ import { benchPanel, flushBenchActions, isBench, levelResult, mountLevelResult, 
 import type { Action, Challenge, Entity, Frame, Observation, Pack, Position, ImportedTask } from './types';
 import './game-screen.css';
 import './browser-mode.css';
+import './browser-save.css';
 
 initializeLanguage();
 
@@ -73,18 +75,19 @@ hud.append($('.activity-panel'));$('.agent-panel').append($('#end-run'));
 document.querySelectorAll<HTMLButtonElement>('[data-hud-tab]').forEach(button=>button.onclick=()=>{hud.dataset.hudView=button.dataset.hudTab!;hud.querySelectorAll('[data-hud-tab]').forEach(tab=>tab.setAttribute('aria-selected',String(tab===button)));});
 
 let observation:Observation|null=null, packs:Pack[]=[], ready=false, arcReady=false, modelConfigured=false, modelId='', busy=false, auto=false, generation=0, walkGeneration=0;
-let liveSessionId=localStorage.getItem('geb.lastRun')??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null;
+let liveSessionId=gameStorage.getItem('geb.lastRun')??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null;
 let frames:Frame[]=[], seenSeq=new Set<number>(), replayFrames:Frame[]=[], replayIndex=0, isReplay=false;
 let grid:number[][]=[], gridId='', panelType='', resultsShown=false;
 let farmPause:Promise<void>=Promise.resolve();
 let activeAction:Promise<void>=Promise.resolve();
 let farmRecovery:Promise<void>=Promise.resolve();
 let navigation=0;
+let changingSave=false;
 let taskExit:{run:string;target:'region'|'farm'}|null=null,exitingTask=false,dismissedChallenge='';
 let interacting=false;
 let guidedRun='';
 const REGION_EXIT:Position={x:7,y:10.25};
-let credentials:Record<string,string>={};try{credentials=JSON.parse(localStorage.getItem('geb.credentials')??'{}');}catch{ /* Empty local credential store. */ }
+let credentials:Record<string,string>={};try{credentials=JSON.parse(gameStorage.getItem('geb.credentials')??'{}');}catch{ /* Empty local credential store. */ }
 const renderer=new WorldRenderer($('#world'));
 const dialog=$<HTMLDialogElement>('#panel');let dialogFocus:HTMLElement|null=null;
 const journey=new JourneyLog({credentials:()=>credentials,show:html=>showPanel('journey',html,true),start:world=>{selectedWorld=world;void start('human');},resume:id=>void restoreLast(id),enter:context=>void openCorridor(context),error:toast});
@@ -95,10 +98,10 @@ let rewardTab:RewardTab='gifts';
 const farmProgress=new FarmProgress(()=>{farm?.syncProgress();if(panelType==='farm-bag'&&dialog.open)renderFarmBag();});
 const farmRewards=new FarmRewards(farmProgress,()=>packs,()=>{farm?.syncRewards();if(panelType==='farm-bag'&&dialog.open)renderFarmBag();});
 farm=new FarmView({
- browser:BROWSER_LOCAL,
+ browser:BROWSER_LOCAL,newGame:()=>void openSaveMenu(true),saves:()=>void openSaveMenu(),
  enter:async(id,help=false)=>{const ticket=++navigation;await farmPause;await farmRecovery;if(ticket!==navigation)return;selectedWorld=id;if(observation?.world_view.id===id&&observation.mode==='adventure'&&!observation.task&&!isReplay&&observation.actor==='human'&&['RUNNING','PAUSED'].includes(observation.status)){farm.hide();closePanel();if(observation.status==='PAUSED')await control('resume');if(ticket!==navigation)return;render();}else{const saved=farmProgress.resumeId(id),entryTicket=navigation+1;if(saved)await restoreLast(saved);else await start('human');if(navigation!==entryTicket)return;}if(help&&!farm.isOpen&&observation?.world_view.id===id)await helpAtCurrentStation();},
  catalog:id=>taskCatalog(id??''),history:()=>void library(),guild:()=>{selectedWorld='guild';void start('human');},
- native:()=>{farm.hide();void openArcade();},resume:()=>void restoreLast(),hasResume:()=>!!localStorage.getItem('geb.lastRun'),inventory:()=>openFarmBag(),
+ native:()=>{farm.hide();void openArcade();},resume:()=>void restoreLast(),hasResume:()=>!!gameStorage.getItem('geb.lastRun'),inventory:()=>openFarmBag(),
 },farmProgress,farmRewards);
 document.querySelector<HTMLButtonElement>('[data-farm-home]')!.onclick=()=>{if(observation?.challenge&&!isReplay)void leaveTask('farm');else home();};
 async function openCorridor(context?:JourneyContext,route?:'harbor'|'benchmark'){if(BROWSER_LOCAL){toast('这段航路需要扩展环境。农场里的十处委托都可以游玩。');return;}const ticket=++navigation;farm.hide();auto=false;generation++;walkGeneration++;if(observation?.status==='RUNNING'&&!isReplay)await control('pause');if(ticket!==navigation)return;closePanel();await corridor.open(context,route);}
@@ -119,10 +122,10 @@ function showPanel(type:string,html:string,wide=false){
  if(!dialog.open){dialogFocus=document.activeElement as HTMLElement;dialog.showModal();}
  dialog.querySelector<HTMLElement>('[autofocus]')?.focus();
 }
-function closePanel(){dialog.close();panelType='';if(dialogFocus?.isConnected)dialogFocus.focus();else $('#world').focus();}
+function closePanel(){if(changingSave)return;dialog.close();panelType='';if(dialogFocus?.isConnected)dialogFocus.focus();else $('#world').focus();}
 const panelHeader=(eyebrow:string,title:string)=>`<div class="modal-heading"><div><div class="eyebrow">${eyebrow}</div><h2>${title}</h2></div><button class="icon-button" data-close aria-label="关闭">${icon('close')}</button></div>`;
 dialog.addEventListener('click',e=>{if((e.target as HTMLElement).closest('[data-close]')){if(panelType==='challenge')void leaveTask();else closePanel();}if(e.target===dialog){const r=dialog.getBoundingClientRect();const m=e as MouseEvent;if(m.clientX<r.left||m.clientX>r.right||m.clientY<r.top||m.clientY>r.bottom){if(panelType==='challenge')void leaveTask();else closePanel();}}});
-dialog.addEventListener('cancel',e=>{if(panelType==='challenge'){e.preventDefault();void leaveTask();}else panelType='';});
+dialog.addEventListener('cancel',e=>{if(changingSave){e.preventDefault();return;}if(panelType==='challenge'){e.preventDefault();void leaveTask();}else panelType='';});
 function home(){
  navigation++;taskExit=null;auto=false;generation++;walkGeneration++;walking.cancel();closePanel();farm.show();
  gameAudio.setScene('farm');
@@ -142,9 +145,9 @@ async function start(actor:string,options:Record<string,unknown>={}){
   const v=await api('/sessions','POST',{actor,world,mode:'adventure',model:'builtin',seed:42,...budgetFor(world),max_cost_usd:1,...options});
   // A cancelled navigation can still have created a server-side run. Keep its
   // credentials and park it, without replacing the session the user chose next.
-  credentials[v.run_id]=v.token;localStorage.setItem('geb.credentials',JSON.stringify(credentials));
+  credentials[v.run_id]=v.token;gameStorage.setItem('geb.credentials',JSON.stringify(credentials));
   if(ticket!==navigation){if(v.observation.status==='RUNNING')await api(`/sessions/${v.run_id}/pause`,'POST',{}, {Authorization:`Bearer ${v.token}`});return;}
-  isReplay=false;liveSessionId=v.run_id;currentToken=v.token;selectedWorld=world;localStorage.setItem('geb.lastRun',v.run_id);
+  isReplay=false;liveSessionId=v.run_id;currentToken=v.token;selectedWorld=world;gameStorage.setItem('geb.lastRun',v.run_id);
   frames=[];seenSeq.clear();startedAt=Date.now();elapsedFinal=null;resultsShown=false;gridId='';resetArcDrafts();resetBenchDrafts();farm.hide();closePanel();accept(v.observation,[]);if(actor==='agent')void runAgent();
  }catch(e){if(ticket===navigation)toast((e as Error).message);}
 }
@@ -394,7 +397,7 @@ async function loadReplay(id:string){
  }catch(e){if(ticket===navigation)toast((e as Error).message);}
 }
 async function restoreLast(requestedId?:string){
- const ticket=++navigation,id=requestedId??localStorage.getItem('geb.lastRun');
+ const ticket=++navigation,id=requestedId??gameStorage.getItem('geb.lastRun');
  const token=id?credentials[id]:undefined;
  if(!id||!token){toast('此浏览器没有可恢复的会话凭据。');return;}
  await farmPause;await walking.flush();
@@ -406,7 +409,7 @@ async function restoreLast(requestedId?:string){
   if(ticket!==navigation)return;
   // Commit the credential and its observation together only after all recovery
   // reads succeed; failed or superseded requests leave the active session alone.
-  currentToken=token;isReplay=false;liveSessionId=id;selectedWorld=o.world_view.id;localStorage.setItem('geb.lastRun',id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
+  currentToken=token;isReplay=false;liveSessionId=id;selectedWorld=o.world_view.id;gameStorage.setItem('geb.lastRun',id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
   $('#agent-name').dataset.model=['builtin-rule-agent-v1','demonstration-baseline-v2'].includes(r.provenance.model)?'演示基线':r.provenance.model;
   farm.hide();closePanel();accept(o,[]);if(o.actor==='human'&&o.status==='PAUSED')await control('resume');if(ticket===navigation)toast(o.actor==='human'&&['RUNNING','PAUSED'].includes(o.status)?'已回到这份委托，之前的进度都在。':o.status==='RUNNING'?'已恢复上次远征。Agent 需点击继续才会执行。':'已载入上次运行。');
  }catch(e){if(ticket===navigation)toast((e as Error).message);}
@@ -420,7 +423,47 @@ function replayFrame(){const f=replayFrames[replayIndex];if(!f)return;
 elapsedFinal=f.timestamp_ms-replayFrames[0].timestamp_ms;accept(f.observation,f.events,f.action);}
 async function playReplay(){auto=true;const g=++generation;while(auto&&isReplay&&g===generation&&replayIndex<replayFrames.length-1){await sleep(Number($<HTMLSelectElement>('#speed').value));if(!auto||g!==generation)break;replayIndex++;replayFrame();}if(g===generation){auto=false;render();}}
 function download(data:unknown,name:string){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function browserSaveMarkup(){return `<div class="browser-save-tools"><p>进度会自动保存在这个浏览器。清除网站数据会移除存档；换设备时，可以导出备份，再在新设备导入。</p><div class="welcome-actions"><button class="button compact" data-export-save>${icon('download')} 导出存档</button><button class="button compact" data-import-save>导入存档</button><input type="file" accept="application/json,.json" data-save-file hidden></div></div>`;}
+function saveLabel(slot:SaveSlot){return slot.name||translateText(`存档 ${slot.number}`);}
+async function refreshSaveLabel(){
+ const slots=await listSaveSlots(),current=slots.find(slot=>slot.id===currentSaveId);
+ const label=document.querySelector<HTMLElement>('[data-current-save-name]');
+ if(label&&current){label.textContent=saveLabel(current);label.title=saveLabel(current);}
+}
+async function openSaveMenu(create=false){
+ if(!BROWSER_LOCAL||changingSave)return;
+ try{
+  const slots=await listSaveSlots(),next=Math.max(...slots.map(slot=>slot.number))+1;
+  const form=`<form id="new-save-form" class="new-save-form"><p class="modal-intro">从初始农场开始。旧存档会保留，可以随时切换回来。</p><label class="field-label" for="save-name">存档名称（可选）</label><input id="save-name" name="save-name" maxlength="80" autocomplete="off" placeholder="留空使用默认名称"><p class="save-name-hint">${esc(translateText(`默认名称：存档 ${next}`))}</p><p class="save-error" data-save-error role="alert" hidden></p><div class="welcome-actions"><button type="submit" class="button primary" data-create-save>创建并开始</button><button type="button" class="button" data-close>取消</button></div><button type="button" class="text-button" data-view-saves>查看已有存档</button></form>`;
+  const list=`<p class="modal-intro">每份存档独立保存进度、金币、布置和未提交的答案。</p><div class="save-slot-list">${slots.map(slot=>`<article class="save-slot" data-save-id="${esc(slot.id)}"><div><h3 translate="no">${esc(saveLabel(slot))}</h3><small>${slot.createdAt?esc(new Date(slot.createdAt).toLocaleString(formatLocale)):'原有存档'}</small></div>${slot.id===currentSaveId?'<span class="native-badge">当前存档</span>':`<button type="button" class="button compact" data-select-save="${esc(slot.id)}">继续此存档</button>`}</article>`).join('')}</div><p class="save-error" data-save-error role="alert" hidden></p><div class="welcome-actions"><button type="button" class="button primary" data-show-new-save>新游戏</button><button type="button" class="button" data-close>关闭</button></div>`;
+  showPanel('save-slots',`${panelHeader('YOUR SAVES',create?'新建存档':'游戏存档')}${create?form:list}`);
+  dialog.querySelector('[data-show-new-save]')?.addEventListener('click',()=>void openSaveMenu(true));
+  dialog.querySelector('[data-view-saves]')?.addEventListener('click',()=>void openSaveMenu());
+  dialog.querySelector<HTMLFormElement>('#new-save-form')?.addEventListener('submit',event=>{
+   event.preventDefault();const name=dialog.querySelector<HTMLInputElement>('#save-name')!.value.trim();
+   void changeSave(()=>createSaveSlot(name));
+  });
+  dialog.querySelectorAll<HTMLButtonElement>('[data-select-save]').forEach(button=>button.onclick=()=>void changeSave(()=>selectSaveSlot(button.dataset.selectSave!)));
+  dialog.querySelector<HTMLInputElement>('#save-name')?.focus();
+ }catch(error){toast((error as Error).message);}
+}
+async function changeSave(change:()=>Promise<unknown>){
+ if(changingSave)return;changingSave=true;
+ const controls=[...dialog.querySelectorAll<HTMLButtonElement|HTMLInputElement>('button,input')];
+ controls.forEach(control=>control.disabled=true);
+ const errorMessage=dialog.querySelector<HTMLElement>('[data-save-error]')!;errorMessage.hidden=true;
+ try{
+  navigation++;auto=false;generation++;walkGeneration++;walking.cancel();
+  if(!await walking.flush())throw new Error('当前行动尚未保存，请重试后再切换存档。');
+  await flushBenchActions();await activeAction;await farmPause;await farmRecovery;
+  if(observation?.status==='RUNNING'&&!isReplay){const paused=await api(`/sessions/${observation.run_id}/pause`,'POST',{});accept(paused.observation,paused.events);}
+  // UI and database writes remain bound to the old slot until the reload.
+  await change();location.reload();
+ }catch(error){
+  changingSave=false;controls.forEach(control=>control.disabled=false);
+  errorMessage.textContent=translateText((error as Error).message);errorMessage.hidden=false;
+ }
+}
+function browserSaveMarkup(){return `<div class="browser-save-tools"><p>当前存档会自动保存在这个浏览器。导出与导入仅针对当前存档，其他存档不受影响。换设备时，可以导出备份，再在新设备导入。</p><div class="welcome-actions"><button class="button compact" data-export-save>${icon('download')} 导出存档</button><button class="button compact" data-import-save>导入存档</button><input type="file" accept="application/json,.json" data-save-file hidden></div></div>`;}
 async function exportLocalSave(){
  await walking.flush();await activeAction;await farmPause;
  download(await (await browserApi!).exportBrowserSave(),`geb-save-${new Date().toISOString().slice(0,10)}.json`);
@@ -435,7 +478,7 @@ function mountBrowserSave(){
   try{
    if(file.size>32*1024*1024)throw new Error('这份存档超过 32 MB，请选择较小的备份。');
    const save=JSON.parse(await file.text());
-   showPanel('import-save',`${panelHeader('YOUR FARM SAVE','恢复一份存档')}<p class="modal-intro">准备导入 <strong>${esc(file.name)}</strong>。这会替换当前浏览器中的游戏进度、背包和布置。</p><div class="welcome-actions"><button class="button" data-before-import>先备份当前进度</button><button class="button primary" data-confirm-import>替换存档并继续</button><button class="button" data-close>取消</button></div>`);
+   showPanel('import-save',`${panelHeader('YOUR FARM SAVE','恢复一份存档')}<p class="modal-intro">准备导入 <strong>${esc(file.name)}</strong>。这会替换当前存档中的游戏进度、背包和布置，其他存档不受影响。</p><div class="welcome-actions"><button class="button" data-before-import>先备份当前进度</button><button class="button primary" data-confirm-import>替换存档并继续</button><button class="button" data-close>取消</button></div>`);
    dialog.querySelector<HTMLButtonElement>('[data-before-import]')!.onclick=()=>void exportLocalSave().catch(error=>toast(error.message));
    dialog.querySelector<HTMLButtonElement>('[data-confirm-import]')!.onclick=async()=>{
     const button=dialog.querySelector<HTMLButtonElement>('[data-confirm-import]')!;button.disabled=true;button.textContent=translateText('正在恢复…');
@@ -463,9 +506,10 @@ setInterval(()=>{$('#metric-time').textContent=translateText(formatTime(elapsedF
 // Refresh expiry/status and cost without replacing fields while the player is editing.
 setInterval(async()=>{if(arcade.isOpen||corridor.isOpen||!observation||isReplay||busy||!currentToken)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation?.run_id!==id)return;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);if(r.evidence.last_seq>observation.seq){const o=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id)accept(o,[]);}}catch{}},4000);
 render();home();
+if(BROWSER_LOCAL){document.body.dataset.saveId=currentSaveId;void refreshSaveLabel().catch(error=>toast(error.message));}
 void(async()=>{
  try{
-  if(BROWSER_LOCAL){await (await browserApi!).browserReady();credentials=JSON.parse(localStorage.getItem('geb.credentials')??'{}');liveSessionId=localStorage.getItem('geb.lastRun')??'';}
+  if(BROWSER_LOCAL){await (await browserApi!).browserReady();credentials=JSON.parse(gameStorage.getItem('geb.credentials')??'{}');liveSessionId=gameStorage.getItem('geb.lastRun')??'';}
   const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);
   ready=true;arcReady=health.arc3_ready;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;
   farmProgress.setPacks(packs);farm.setPacks(packs,true);

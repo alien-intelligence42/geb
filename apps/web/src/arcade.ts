@@ -1,3 +1,4 @@
+import { gameStorage } from './browser-save-slots';
 import { translateText, localizeHTML } from './i18n';
 import './arcade.css';
 import './fieldwork.css';
@@ -163,7 +164,7 @@ export class ArcadeView {
  }
  private readSaved(){
   try{
-   const data=JSON.parse(localStorage.getItem('geb.arc3.runs')??'[]');if(!Array.isArray(data))return;
+   const data=JSON.parse(gameStorage.getItem('geb.arc3.runs')??'[]');if(!Array.isArray(data))return;
    for(const saved of data){
     if(typeof saved?.id!=='string'||typeof saved?.token!=='string')continue;
     const index=this.saved.findIndex(item=>item.id===saved.id);
@@ -190,7 +191,7 @@ export class ArcadeView {
   if(bound&&!saved){this.notice='正在进行的灯号留在另一次探索里，但这里没有它的恢复记录。请回到开启灯号的标签页继续或取消，再重新进入。';this.renderCatalog();return;}
   if(saved)await this.restore(saved.id);else await this.start(gameId);
  }
- private save(){if(!this.run)return;this.readSaved();const entry=this.saved.find(s=>s.id===this.run!.run_id);if(entry){entry.updated=this.run.updated;entry.status=this.run.status;}this.saved.sort((a,b)=>b.updated-a.updated);localStorage.setItem('geb.arc3.runs',JSON.stringify(this.saved));}
+ private save(){if(!this.run)return;this.readSaved();const entry=this.saved.find(s=>s.id===this.run!.run_id);if(entry){entry.updated=this.run.updated;entry.status=this.run.status;}this.saved.sort((a,b)=>b.updated-a.updated);gameStorage.setItem('geb.arc3.runs',JSON.stringify(this.saved));}
  private async start(id:string){
   if(this.busy)return;this.clearBufferedAction();this.checkpoint=false;this.busy=true;this.notice='正在唤醒真实环境…';this.renderCatalog();
   try{const v=await this.api('/runs','POST',{game_id:id,seed:0,max_actions:500,...(this.journey?{journey_id:this.journey.id}:{})});this.run=v.run;this.saved.unshift({journey_id:v.run.journey_id,id:v.run.run_id,token:v.token,title:v.run.title,game_id:id,updated:v.run.updated,status:v.run.status});this.save();this.notice='尝试一个动作，观察画面发生了什么变化。';this.playback=null;this.comparison=null;this.lens='now';this.note='';this.noteStatus='';}catch(e){this.notice=(e as Error).message;}finally{this.busy=false;this.run?this.renderRun():this.renderCatalog();}

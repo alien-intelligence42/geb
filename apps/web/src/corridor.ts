@@ -1,3 +1,4 @@
+import { gameStorage } from './browser-save-slots';
 import { translateText, localizeHTML } from './i18n';
 import './corridor.css';
 import './lake-opening.css';
@@ -105,7 +106,7 @@ export class CorridorView {
  }
  private resumeInterface(){void this.overlayPause.then(()=>{if(this.root&&!this.interfacePaused){this.helm?.resume();this.focusMap();this.renderFerry();this.presentRecovery();}});}
  private setExploration(open:boolean){
-  this.explorationOpen=open;localStorage.setItem('geb.lake.explore',String(open));
+  this.explorationOpen=open;gameStorage.setItem('geb.lake.explore',String(open));
   if(open&&document.fullscreenElement)void document.exitFullscreen();
   this.renderOpening();
  }
@@ -123,12 +124,12 @@ export class CorridorView {
   if(gate!==null&&!this.context.state.nodes[gate]?.unlocked)return;
   this.selectedGate=route==='benchmark'?gate:null;this.saveGate();
   this.pendingRecovery=null;this.recoveryTarget=null;clearTimeout(this.recoveryTimer);
-  this.selectedRoute=route;localStorage.setItem(`geb.lake.route.${this.context.id}`,route);
+  this.selectedRoute=route;gameStorage.setItem(`geb.lake.route.${this.context.id}`,route);
   this.menu?.closeMenu();this.setExploration(false);this.guidePathKey='';this.render();
   const target=this.currentTask().target;if(target)this.renderer?.lookAt(target.x,target.y,.6);
   this.focusMap();
  }
- private saveGate(){if(!this.context)return;const key=`geb.lake.gate.${this.context.id}`;if(this.selectedGate===null)localStorage.removeItem(key);else localStorage.setItem(key,String(this.selectedGate));}
+ private saveGate(){if(!this.context)return;const key=`geb.lake.gate.${this.context.id}`;if(this.selectedGate===null)gameStorage.removeItem(key);else gameStorage.setItem(key,String(this.selectedGate));}
  private async openRoute(){await this.menu?.openMenu();if(this.menu?.open)this.route?.focus();}
  private async request(suffix:string,body:unknown){
   const c=this.context!;
@@ -142,25 +143,25 @@ export class CorridorView {
    if(context)this.context=context;
    else {
     let saved:{id:string;token:string}|null=null;
-    try{saved=JSON.parse(localStorage.getItem('geb.corridor.trial')??'null');}catch{}
+    try{saved=JSON.parse(gameStorage.getItem('geb.corridor.trial')??'null');}catch{}
     if(saved?.id&&saved.token){
      try{this.context={...saved,state:await fetchJourney(saved)};}
-     catch(e){if((e as {status?:number}).status!==404)throw e;localStorage.removeItem('geb.corridor.trial');}
+     catch(e){if((e as {status?:number}).status!==404)throw e;gameStorage.removeItem('geb.corridor.trial');}
     }
     if(!this.context){
      const r=await fetch('/api/v1/arc3/trials',{method:'POST',signal:AbortSignal.timeout(40000)});const v=await r.json();
      if(!r.ok)throw new Error(v.error?.message??'无法开始回廊远征');
-     this.context=v;localStorage.setItem('geb.corridor.trial',JSON.stringify({id:v.id,token:v.token}));
+     this.context=v;gameStorage.setItem('geb.corridor.trial',JSON.stringify({id:v.id,token:v.token}));
     }
    }
    this.context!.state=await this.request('/corridor',{});
    const c=this.context!.state.corridor!;
-   const preference=route??localStorage.getItem(`geb.lake.route.${this.context!.id}`);
+   const preference=route??gameStorage.getItem(`geb.lake.route.${this.context!.id}`);
    this.selectedRoute=preference==='harbor'||preference==='benchmark'?preference:this.context!.state.mode==='story'||c.ferry?.skiff.recovered||this.context!.state.signals>0?'benchmark':'harbor';
    if(!this.context!.state.arc_ready)this.selectedRoute='harbor';
-   const savedGate=localStorage.getItem(`geb.lake.gate.${this.context!.id}`);
+   const savedGate=gameStorage.getItem(`geb.lake.gate.${this.context!.id}`);
    this.selectedGate=savedGate!==null&&/^[0-2]$/.test(savedGate)&&this.context!.state.nodes[Number(savedGate)]?.unlocked?Number(savedGate):null;
-   if(route){localStorage.setItem(`geb.lake.route.${this.context!.id}`,this.selectedRoute);this.setExploration(false);}
+   if(route){gameStorage.setItem(`geb.lake.route.${this.context!.id}`,this.selectedRoute);this.setExploration(false);}
    const task=this.currentTask();
    const resumeObjective=c.ferry?.skiff.recovered&&this.explorationOpen?c.objective:`${task.title}。${task.detail}`;
    this.notice=c.active?'你重新展开了上次的石板。留下的刻痕还在，可以继续研究。':c.seq?`已恢复远征。${resumeObjective}`:'艾琳的无线电里传来雨声：「北边的渡口灯灭了。旧探照灯还在，试着把光送过去，我在湖上等你的信号。」';
@@ -168,7 +169,7 @@ export class CorridorView {
  }
  private mount(){
   this.audio=new LakeAudio();
-  this.explorationOpen=localStorage.getItem('geb.lake.explore')==='true';
+  this.explorationOpen=gameStorage.getItem('geb.lake.explore')==='true';
   document.querySelector<HTMLElement>('#app')!.inert=true;document.body.classList.add('corridor-open');
   this.root=document.createElement('section');this.root.className='corridor-shell';this.root.setAttribute('aria-label',translateText('异律回廊'));
   this.root.innerHTML=localizeHTML(`<header class="corridor-header"><div class="corridor-brand">GEB<span> ECHO LAKE</span></div><div class="lake-header-actions"><button class="button compact" id="lake-sound" aria-pressed="false">声音：关</button><button class="button compact" id="lake-explore" aria-expanded="false">营地与远方</button><button class="button compact" id="corridor-close">保存并离开</button></div></header>
@@ -227,7 +228,7 @@ export class CorridorView {
   this.root.querySelector('#corridor-interact')!.addEventListener('click',()=>void this.interactNearby());
   this.root.querySelectorAll<HTMLButtonElement>('[data-corridor-move]').forEach(b=>{const [dx,dy]=b.dataset.corridorMove!.split(',').map(Number);this.walking!.bindButton(b,dx,dy);this.helm!.bindButton(b,dx,dy);});
   this.puzzle!.addEventListener('cancel',e=>{e.preventDefault();void this.send({type:'leave'});});
-  this.puzzle!.addEventListener('click',()=>queueMicrotask(()=>{const c=this.context?.state.corridor?.active;if(c)localStorage.setItem(`geb.corridor.draft.${c.id}`,JSON.stringify(arcAnswer(c)));}));
+  this.puzzle!.addEventListener('click',()=>queueMicrotask(()=>{const c=this.context?.state.corridor?.active;if(c)gameStorage.setItem(`geb.corridor.draft.${c.id}`,JSON.stringify(arcAnswer(c)));}));
   this.menu=new LakeMenu(this.root,this.root.querySelector('.world-viewport')!,{pause:()=>this.pauseInterface(),resume:()=>this.resumeInterface()});
   this.route=new LakeRoute(this.root.querySelector('#lake-menu .lake-menu-body')!,route=>this.chooseRoute(route),index=>this.chooseRoute('benchmark',index));
   this.renderer.onPause=()=>{void this.menu?.openMenu();};
@@ -406,7 +407,7 @@ export class CorridorView {
   try{
    if(await this.walking?.flush()===false||await this.helm?.flush()===false)return;
    const ok=await this.send(action);
-   if(ok){this.audio.play(action.type==='moor'&&this.state.ferry.phase==='returned'?'light':'hitch');if(action.type==='moor'){if(this.context?.state.arc_ready&&this.selectedRoute==='benchmark')this.chooseRoute('benchmark');else{localStorage.setItem(`geb.lake.route.${this.context!.id}`,'harbor');this.renderer?.lookAt(-1.7,2.5,.06);this.renderGuidance();}}this.focusMap();}
+   if(ok){this.audio.play(action.type==='moor'&&this.state.ferry.phase==='returned'?'light':'hitch');if(action.type==='moor'){if(this.context?.state.arc_ready&&this.selectedRoute==='benchmark')this.chooseRoute('benchmark');else{gameStorage.setItem(`geb.lake.route.${this.context!.id}`,'harbor');this.renderer?.lookAt(-1.7,2.5,.06);this.renderGuidance();}}this.focusMap();}
   }finally{this.ferryActionPending=false;this.helm?.resume();this.renderFerry();}
  }
  private async ferryInteract(){
@@ -678,7 +679,7 @@ export class CorridorView {
  private renderPuzzle(){
   const modal=this.puzzle,c=this.context?.state.corridor?.active;if(!modal)return;
   if(!c){modal.close();return;}
-  if(this.loadedDraft!==c.id){this.loadedDraft=c.id;try{restoreArcSubmission(c,JSON.parse(localStorage.getItem(`geb.corridor.draft.${c.id}`)??'null'));}catch{}}
+  if(this.loadedDraft!==c.id){this.loadedDraft=c.id;try{restoreArcSubmission(c,JSON.parse(gameStorage.getItem(`geb.corridor.draft.${c.id}`)??'null'));}catch{}}
   modal.innerHTML=localizeHTML(`<div class="corridor-puzzle-heading"><div><div class="eyebrow">旧日刻痕 · 可选研究</div><h2>${esc(c.title)}</h2></div><button class="text-button" id="corridor-leave" ${this.busy?'disabled':''}>暂时离开</button></div><p class="corridor-puzzle-prompt">${esc(c.prompt)}</p><form id="corridor-answer">${arcMarkup(c,this.busy,true)}<p class="corridor-puzzle-feedback" role="status">${esc(this.notice)}</p><button class="button primary full" type="submit" ${this.busy?'disabled':''}>让石碑回应</button></form>`);
   mountArc(c,modal,()=>this.renderPuzzle(),m=>{this.setNotice(m);this.renderPuzzle();});
   modal.querySelector('#corridor-leave')!.addEventListener('click',()=>void this.send({type:'leave'}));
@@ -702,7 +703,7 @@ export class CorridorView {
    else if(action.type==='interact'&&action.entity_id==='lamp-source')this.audio.play('power');
    else if(action.type==='move')this.playFootstep();
    if(v.message)this.notice=v.message;
-   if(v.enter_game_id&&interactionTicket===this.ticket&&!this.interfacePaused&&!document.hidden){this.ticket++;this.selectedRoute='benchmark';localStorage.setItem(`geb.lake.route.${this.context.id}`,'benchmark');this.notice='进入 ARC-AGI-3 原生环境。完成其中一关，湖上的下一段桥就会接通。';this.setSurveying(true);await this.hooks.chamber(this.context,v.enter_game_id,this.root!.querySelector<HTMLElement>('#corridor-fieldwork')!);}
+   if(v.enter_game_id&&interactionTicket===this.ticket&&!this.interfacePaused&&!document.hidden){this.ticket++;this.selectedRoute='benchmark';gameStorage.setItem(`geb.lake.route.${this.context.id}`,'benchmark');this.notice='进入 ARC-AGI-3 原生环境。完成其中一关，湖上的下一段桥就会接通。';this.setSurveying(true);await this.hooks.chamber(this.context,v.enter_game_id,this.root!.querySelector<HTMLElement>('#corridor-fieldwork')!);}
    return true;
   }catch(e){this.reportError(e);try{this.context.state=await fetchJourney(this.context);}catch{}return false;}
   finally{this.busy=false;this.interactionPending=false;if(!this.root?.hidden)this.render();}

@@ -1,3 +1,4 @@
+import { currentSaveId, gameStorage } from '../browser-save-slots';
 // Contracts and unsent-input storage shared by the workbench and its surfaces.
 import type { Challenge, Observation } from '../types';
 export { esc, latex, rich } from './text';
@@ -32,11 +33,12 @@ export interface Bench {
 // Unsent input belongs to a run. Leaving a workbench, visiting another house,
 // or refreshing must not replace the player's draft with an empty form.
 const storageKey='geb.bench.drafts.v1';
-const draftStorage=()=>typeof __GEB_BROWSER__!=='undefined'&&__GEB_BROWSER__?localStorage:sessionStorage;
+const browserDrafts=typeof __GEB_BROWSER__!=='undefined'&&__GEB_BROWSER__;
+const draftStorage=()=>browserDrafts?gameStorage:sessionStorage;
 const drafts = new Map<string, Map<string,string>>();
 let activeScope='';
 try{
-  const saved=JSON.parse(draftStorage().getItem(storageKey)??sessionStorage.getItem(storageKey)??'null');
+  const saved=JSON.parse(draftStorage().getItem(storageKey)??(!browserDrafts||currentSaveId==='default'?sessionStorage.getItem(storageKey):null)??'null');
   if(saved&&typeof saved==='object')for(const [run,entries] of Object.entries(saved)){
     if(!run.startsWith('live:')||!Array.isArray(entries))continue;
     drafts.set(run,new Map(entries.filter((entry:unknown):entry is [string,string]=>Array.isArray(entry)&&entry.length===2&&typeof entry[0]==='string'&&typeof entry[1]==='string')));
