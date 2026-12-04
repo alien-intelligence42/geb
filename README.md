@@ -3,6 +3,9 @@
 **English** | [简体中文](README.zh-CN.md)
 
 Play the browser edition: [GEB · Among the Fields](https://alien-intelligence42.github.io/geb/).
+
+In the online browser edition, choose **New game** on the farm homepage to start a fresh save, with an optional name. Old saves stay available under **Save files**, so you can switch back at any time. Language and audio settings are shared across saves.
+
 A **locally playable v0.4 implementation** of the [GEB v1.0 specification](GEB_v1_Game_Specification.html): an authoritative Rust game core, a browser Canvas pixel RPG, Human / Agent / Replay modes, ten regional maps, thirty original trials, and real local ARC-AGI-3 interactive environments.
 
 The opening chapter and all ten original regions are playable, and public source tasks from the supported benchmarks can be imported in bulk. GSM8K, MATH, and ARC grid tasks support local verification through an independent Rust Worker; tasks requiring specialized environments provide their real prompts and provenance. Original tasks are labeled `GEB_NATIVE`, and local verification is labeled `UNVERIFIED`. **This is not v1.0 with completed official benchmark integrations**: isolated desktop, code, and browser environments and the full official protocols are still missing.

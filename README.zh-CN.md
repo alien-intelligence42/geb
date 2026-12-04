@@ -3,6 +3,9 @@
 [English](README.md) | **简体中文**
 
 在线游玩浏览器版: [GEB · Among the Fields](https://alien-intelligence42.github.io/geb/).
+
+在线浏览器版可在农场首页点击 **新游戏** 创建新档，名称可选填。旧档会保留，可通过 **存档** 随时切换回来。各份存档共用语言和音频设置。
+
 根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.4 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 像素 RPG、Human / Agent / Replay，十张区域地图、三十处原创试炼，以及真实 ARC-AGI-3 本地交互环境。
 
 当前可以完成首章与十个原创区域，并批量收录各 Benchmark 的公开源题。GSM8K、MATH 与 ARC 网格任务支持独立 Rust Worker 本地验证，其余需要专用环境的任务提供真实题干和来源。原创任务标记 `GEB_NATIVE`，本地验证标记 `UNVERIFIED`。**这不是已完成官方 Benchmark 集成的 v1.0**：桌面/代码/浏览器隔离环境与完整官方协议仍未接入。
