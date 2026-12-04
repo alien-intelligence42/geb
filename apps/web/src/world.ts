@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import { drawPastoral } from './pastoral';
 import { voyageBoatPosition } from './lake-voyage';
 import type { Entity, WorldScene, Position } from './types';
@@ -62,7 +63,7 @@ export class WorldRenderer {
  private diamond(x: number, y: number, size: number, color: string) { const c = this.sc; c.fillStyle = color; c.beginPath(); c.moveTo(x, y-size); c.lineTo(x+size,y); c.lineTo(x,y+size); c.lineTo(x-size,y); c.fill(); }
  private tree(x: number, y: number, n: number) { this.rect(x-13,y+5,28,9,'#223a36'); this.rect(x-3,y-7,7,18,'#76624a');this.rect(x-15,y-20,30,18,'#254c43');this.rect(x-10,y-29,22,12,'#315e4c');this.rect(x-17,y-17,34,11,'#35674f');this.rect(x-10,y-26,14,8,'#41785b');this.rect(x-5,y-29,10,3,'#588866');this.rect(x+7,y-12,7,5,'#2b5746'); if(n%3===0){this.rect(x-8,y-14,3,3,'#d9a16d');this.rect(x+6,y-22,3,3,'#d9a16d');} }
  private lantern(x: number, y: number, t: number) { this.rect(x-2,y-1,4,19,'#3c4440');this.rect(x-5,y-8,10,11,'#424843');this.rect(x-3,y-6,6,7,'#efc987');this.rect(x-1,y-5,2,5,'#fff2ba'); const c=this.sc;const g=c.createRadialGradient(x,y,2,x,y,22);g.addColorStop(0,`rgba(255,204,130,${.14+Math.sin(t/600)*.03})`);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-22,y-22,44,44); }
- private building(x: number, y: number, roof: string, label: string) { this.rect(x-40,y,84,38,'#243f3b');this.rect(x-36,y-12,76,40,'#a39c7c');this.rect(x-32,y-9,68,34,'#c1b28c');this.rect(x-40,y-30,84,23,'#33413d');this.rect(x-36,y-35,76,22,roof);this.rect(x-30,y-40,64,8,roof);this.rect(x-23,y-44,50,5,roof); for(let i=0;i<4;i++){this.rect(x-35,y-32+i*6,74,1,'#ffffff15');}this.rect(x-10,y+6,21,23,'#4b5146');this.rect(x-6,y+9,13,20,'#725f49');this.rect(x+3,y+18,2,2,'#e3c788');this.rect(x-25,y+1,10,12,'#3e635e');this.rect(x+18,y+1,10,12,'#3e635e');this.rect(x-22,y+3,2,8,'#b9b98b');this.rect(x+21,y+3,2,8,'#b9b98b');this.sc.font='6px monospace';this.sc.textAlign='center';this.sc.fillStyle='#f0dba7';this.sc.fillText(label,x+2,y-17); }
+ private building(x: number, y: number, roof: string, label: string) { this.rect(x-40,y,84,38,'#243f3b');this.rect(x-36,y-12,76,40,'#a39c7c');this.rect(x-32,y-9,68,34,'#c1b28c');this.rect(x-40,y-30,84,23,'#33413d');this.rect(x-36,y-35,76,22,roof);this.rect(x-30,y-40,64,8,roof);this.rect(x-23,y-44,50,5,roof); for(let i=0;i<4;i++){this.rect(x-35,y-32+i*6,74,1,'#ffffff15');}this.rect(x-10,y+6,21,23,'#4b5146');this.rect(x-6,y+9,13,20,'#725f49');this.rect(x+3,y+18,2,2,'#e3c788');this.rect(x-25,y+1,10,12,'#3e635e');this.rect(x+18,y+1,10,12,'#3e635e');this.rect(x-22,y+3,2,8,'#b9b98b');this.rect(x+21,y+3,2,8,'#b9b98b');this.sc.font='6px monospace';this.sc.textAlign='center';this.sc.fillStyle='#f0dba7';this.sc.fillText(translateText(label),x+2,y-17); }
  private character(x: number, y: number, kind: string, facing: string, t: number, walking: boolean) {
   const bob = this.reduced ? 0 : Math.round(Math.sin(t/(walking?95:500))*(walking?1.4:.6));y+=bob;
   const step = walking && !this.reduced ? Math.round(Math.sin(t/95)*2) : 0;
@@ -127,7 +128,7 @@ export class WorldRenderer {
     else if(['osworld','swebench'].includes(this.o!.world_view.id)){this.rect(px-8,py-5,16,11,'#263234');this.rect(px-5,py-2,3,3,theme[4]);this.rect(px+2,py-2,3,3,theme[4]);}
     else {this.rect(px-8,py-3,16,3,theme[4]);this.rect(px-6,py+2,12,2,'#00000035');}
    }
-   c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=theme[4];c.fillText(this.o!.world_view.name.toUpperCase(),W/2,20);
+   c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=theme[4];c.fillText(translateText(this.o!.world_view.name.toUpperCase()),W/2,20);
   }
   const entities=this.o?.world_view.entities??[{id:'guild_portal',kind:'portal',position:{x:7,y:2},name:'公会传送门',challenge_id:null,completed:false},{id:'mentor',kind:'mentor',position:{x:7,y:5},name:'公会导师',challenge_id:null,completed:false}];
   for(const e of entities){const x=e.position.x*T+16,y=e.position.y*T+18;
@@ -143,8 +144,8 @@ export class WorldRenderer {
    if(this.hovered===e.id||nearby){c.strokeStyle='#cee6b2';c.lineWidth=1;c.strokeRect(e.position.x*T+2,e.position.y*T+2,28,28);}
    if(e.completed){this.diamond(x,y-25,4,'#bce6a8');}else if(e.kind==='mentor'&&!this.o?.progress.quest_started){this.rect(x-3,y-33,7,10,'#dacf9d');this.rect(x,y-31,1,4,'#424b40');this.rect(x,y-26,1,1,'#424b40');}
    c.globalAlpha=1;
-   if(['seal','gate','bell'].includes(e.kind)){c.font='8px sans-serif';c.textAlign='center';const label=e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':'归航钟';this.rect(x-19,y+18,38,13,'#111d2bda');c.fillStyle=locked?'#87949e':e.completed?'#c3eab3':'#eee1bc';c.fillText(label,x,y+27);}
-   if(index>=0){this.rect(x-6,y-30,12,10,locked?'#353d41':'#243c36');c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=locked?'#98a29c':theme?.[4]??'#dce9c0';c.fillText(String(index+1),x,y-22);}
+   if(['seal','gate','bell'].includes(e.kind)){c.font='8px sans-serif';c.textAlign='center';const label=e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':'归航钟';const labelWidth=c.measureText(translateText(label)).width+8;this.rect(x-labelWidth/2,y+18,labelWidth,13,'#111d2bda');c.fillStyle=locked?'#87949e':e.completed?'#c3eab3':'#eee1bc';c.fillText(translateText(label),x,y+27);}
+   if(index>=0){this.rect(x-6,y-30,12,10,locked?'#353d41':'#243c36');c.font='bold 8px monospace';c.textAlign='center';c.fillStyle=locked?'#98a29c':theme?.[4]??'#dce9c0';c.fillText(translateText(String(index+1)),x,y-22);}
   }
   const target=this.o?.world_view.player??{x:7,y:9};const moving=Math.abs(target.x-this.at.x)+Math.abs(target.y-this.at.y)>.05;
   this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);

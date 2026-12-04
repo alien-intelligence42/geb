@@ -1,8 +1,9 @@
+import { formatLocale, localizeHTML, translateText } from './i18n';
 import './catalog.css';
 import type { ImportedTask, Pack, TaskDetail, TaskPage } from './types';
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const count = (value: number) => value.toLocaleString('zh-CN');
+const count = (value: number) => value.toLocaleString(formatLocale);
 const playable = (task: ImportedTask) => task.playable ?? ['gsm8k', 'arc'].includes(task.kind);
 const sourceLink = (url: string, label: string) => /^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noreferrer">${label} ↗</a>` : '';
 
@@ -34,7 +35,7 @@ export class TaskCatalog {
   }
 
   private render() {
-    this.host.innerHTML = `
+    this.host.innerHTML = localizeHTML(`
       <p class="modal-intro">浏览已收录的 Benchmark 原题，按题目、来源 ID 或数据切分查找。可挑战的题目使用本地验证协议，成绩标为 UNVERIFIED。</p>
       <form class="catalog-filters" role="search">
         <label class="catalog-query">搜索题目<input type="search" id="catalog-query" placeholder="题目关键词、标题或来源 ID" value="${esc(this.query)}" maxlength="200"></label>
@@ -46,7 +47,7 @@ export class TaskCatalog {
       <div id="catalog-status"></div>
       <div class="imported-list" id="catalog-list" aria-busy="true"></div>
       <nav class="catalog-pagination" aria-label="题库分页"><button class="button compact" id="catalog-prev" disabled>上一页</button><span id="catalog-page" aria-live="polite"></span><button class="button compact" id="catalog-next" disabled>下一页</button></nav>
-      <button class="text-button catalog-back" id="catalog-worlds">返回远征地图</button>`;
+      <button class="text-button catalog-back" id="catalog-worlds">返回远征地图</button>`);
     const query = this.host.querySelector<HTMLInputElement>('#catalog-query')!;
     query.oninput = () => {
       this.query = query.value.trim();
@@ -89,7 +90,7 @@ export class TaskCatalog {
     this.host.querySelector('#catalog-list')?.setAttribute('aria-busy', 'true');
     this.host.querySelectorAll<HTMLButtonElement>('.catalog-pagination button, [data-import-human], [data-import-agent], [data-task-detail]').forEach(button => button.disabled = true);
     const status = this.host.querySelector('#catalog-summary');
-    if (status) status.textContent = '正在读取题库…';
+    if (status) status.textContent = translateText('正在读取题库…');
   }
 
   private async load(scroll = false) {
@@ -105,22 +106,22 @@ export class TaskCatalog {
       if (!this.host.isConnected || revision !== this.revision) return;
       this.workerReady = page.worker_ready;
       this.offset = page.offset;
-      this.host.querySelector('#catalog-summary')!.textContent = `共收录 ${count(page.catalog_total)} 题 · 当前筛选 ${count(page.total)} 题${page.total ? ` · 显示 ${count(page.offset + 1)}–${count(page.offset + page.tasks.length)}` : ''}`;
+      this.host.querySelector('#catalog-summary')!.textContent = translateText(`共收录 ${count(page.catalog_total)} 题 · 当前筛选 ${count(page.total)} 题${page.total ? ` · 显示 ${count(page.offset + 1)}–${count(page.offset + page.tasks.length)}` : ''}`);
       const sourceIssues = (page.sources ?? []).filter(source => (!this.pack || source.pack === this.pack) && !['complete', 'native'].includes(source.status));
-      this.host.querySelector('#catalog-status')!.innerHTML = `${page.import_errors ? `<p class="setup-note">有 ${count(page.import_errors)} 个题目文件未能载入，请检查导入记录。</p>` : ''}${!page.worker_ready && page.tasks.some(playable) ? '<p class="setup-note">本地验证服务尚未就绪，仍可阅读原题。</p>' : ''}${sourceIssues.map(source => `<p class="setup-note"><strong>${esc(this.options.packs.find(pack => pack.id === source.pack)?.name ?? source.pack)} · ${source.status === 'blocked' ? '待导入' : '导入未完成'}</strong><br>${esc(source.reason ?? '请查看题库导入记录。')} ${sourceLink(source.source_url, '查看来源')}</p>`).join('')}`;
-      this.host.querySelector('#catalog-split')!.innerHTML = `<option value="">全部切分</option>${page.splits.map(item => `<option value="${esc(item.split)}" ${item.split === this.split ? 'selected' : ''}>${esc(item.split)}（${count(item.count)}）</option>`).join('')}`;
+      this.host.querySelector('#catalog-status')!.innerHTML = localizeHTML(`${page.import_errors ? `<p class="setup-note">有 ${count(page.import_errors)} 个题目文件未能载入，请检查导入记录。</p>` : ''}${!page.worker_ready && page.tasks.some(playable) ? '<p class="setup-note">本地验证服务尚未就绪，仍可阅读原题。</p>' : ''}${sourceIssues.map(source => `<p class="setup-note"><strong>${esc(this.options.packs.find(pack => pack.id === source.pack)?.name ?? source.pack)} · ${source.status === 'blocked' ? '待导入' : '导入未完成'}</strong><br>${esc(source.reason ?? '请查看题库导入记录。')} ${sourceLink(source.source_url, '查看来源')}</p>`).join('')}`);
+      this.host.querySelector('#catalog-split')!.innerHTML = localizeHTML(`<option value="">全部切分</option>${page.splits.map(item => `<option value="${esc(item.split)}" ${item.split === this.split ? 'selected' : ''}>${esc(item.split)}（${count(item.count)}）</option>`).join('')}`);
       const list = this.host.querySelector<HTMLElement>('#catalog-list')!;
-      list.innerHTML = page.tasks.length ? page.tasks.map(task => this.card(task)).join('') : this.empty();
+      list.innerHTML = localizeHTML(page.tasks.length ? page.tasks.map(task => this.card(task)).join('') : this.empty());
       list.setAttribute('aria-busy', 'false');
-      this.host.querySelector('#catalog-page')!.textContent = page.total ? `第 ${Math.floor(page.offset / this.limit) + 1} / ${Math.ceil(page.total / this.limit)} 页` : '0 题';
+      this.host.querySelector('#catalog-page')!.textContent = translateText(page.total ? `第 ${Math.floor(page.offset / this.limit) + 1} / ${Math.ceil(page.total / this.limit)} 页` : '0 题');
       this.host.querySelector<HTMLButtonElement>('#catalog-prev')!.disabled = page.offset === 0;
       this.host.querySelector<HTMLButtonElement>('#catalog-next')!.disabled = page.offset + page.tasks.length >= page.total;
       this.bindTasks(page.tasks);
       if (scroll) this.host.querySelector('.catalog-filters')!.scrollIntoView({block: 'start'});
     } catch (error) {
       if (!this.host.isConnected || revision !== this.revision) return;
-      this.host.querySelector('#catalog-summary')!.textContent = '题库读取失败';
-      this.host.querySelector('#catalog-list')!.innerHTML = `<div class="empty-state">${esc((error as Error).message)}<br><button class="button compact" id="catalog-retry">重新读取</button></div>`;
+      this.host.querySelector('#catalog-summary')!.textContent = translateText('题库读取失败');
+      this.host.querySelector('#catalog-list')!.innerHTML = localizeHTML(`<div class="empty-state">${esc((error as Error).message)}<br><button class="button compact" id="catalog-retry">重新读取</button></div>`);
       this.host.querySelector('#catalog-list')!.setAttribute('aria-busy', 'false');
       this.host.querySelector<HTMLButtonElement>('#catalog-retry')!.onclick = () => void this.load();
     }
@@ -133,7 +134,7 @@ export class TaskCatalog {
   }
 
   private card(task: ImportedTask) {
-    return `<article data-task-id="${esc(task.id)}"><div class="challenge-meta"><span class="native-badge">${playable(task) ? '可挑战 · UNVERIFIED' : '已收录原题'}</span><span>${esc(task.provenance.split)}</span></div><h3>${esc(task.title)}</h3><p>${esc(this.options.packs.find(pack => pack.id === task.pack)?.name ?? task.pack)} · ${esc(task.provenance.license)}<br>版本 ${esc(task.provenance.upstream_version.slice(0, 12))}<br>源任务 ID：${esc(task.upstream_task_id)}</p>${!playable(task) ? `<p class="catalog-availability">${esc(task.availability_reason ?? '可阅读题目，评测环境尚未接入。')}</p>` : ''}<div class="catalog-links"><button class="text-button" data-task-detail="${esc(task.id)}">阅读原题</button>${sourceLink(task.provenance.source_url, '查看来源')}</div>${this.actions(task)}</article>`;
+    return `<article data-task-id="${esc(task.id)}"><div class="challenge-meta"><span class="native-badge">${playable(task) ? '可挑战 · UNVERIFIED' : '已收录原题'}</span><span>${esc(task.provenance.split)}</span></div><h3 translate="no">${esc(task.title)}</h3><p>${esc(this.options.packs.find(pack => pack.id === task.pack)?.name ?? task.pack)} · ${esc(task.provenance.license)}<br>版本 ${esc(task.provenance.upstream_version.slice(0, 12))}<br>源任务 ID：${esc(task.upstream_task_id)}</p>${!playable(task) ? `<p class="catalog-availability" ${task.availability_reason?'translate="no"':''}>${esc(task.availability_reason ?? '可阅读题目，评测环境尚未接入。')}</p>` : ''}<div class="catalog-links"><button class="text-button" data-task-detail="${esc(task.id)}">阅读原题</button>${sourceLink(task.provenance.source_url, '查看来源')}</div>${this.actions(task)}</article>`;
   }
 
   private actions(task: ImportedTask) {
@@ -150,22 +151,22 @@ export class TaskCatalog {
   private async detail(task: ImportedTask) {
     const revision = ++this.revision;
     window.clearTimeout(this.debounce);
-    this.host.innerHTML = '<p class="empty-state" role="status">正在读取原题…</p><button class="text-button" id="catalog-return">返回题目列表</button>';
+    this.host.innerHTML = localizeHTML('<p class="empty-state" role="status">正在读取原题…</p><button class="text-button" id="catalog-return">返回题目列表</button>');
     this.bindReturn();
     try {
       const detail = await this.options.request(`/tasks/${encodeURIComponent(task.id)}`) as TaskDetail;
       if (!this.host.isConnected || revision !== this.revision) return;
       const data = detail.public_data as {context?: unknown; requirements?: unknown} | null;
-      const context = typeof data?.context === 'string' ? `<section class="catalog-context"><h4>任务上下文</h4><div class="catalog-prompt">${esc(data.context)}</div></section>` : '';
-      const requirements = typeof data?.requirements === 'string' ? `<p class="setup-note">${esc(data.requirements)}</p>` : '';
+      const context = typeof data?.context === 'string' ? `<section class="catalog-context"><h4>任务上下文</h4><div class="catalog-prompt" translate="no">${esc(data.context)}</div></section>` : '';
+      const requirements = typeof data?.requirements === 'string' ? `<p class="setup-note" translate="no">${esc(data.requirements)}</p>` : '';
       const otherData = detail.public_data && Object.fromEntries(Object.entries(Object(detail.public_data)).filter(([key]) => !['context', 'requirements'].includes(key)));
-      this.host.innerHTML = `<button class="text-button" id="catalog-return">返回题目列表</button><article class="catalog-detail"><div class="challenge-meta"><span class="native-badge">${playable(detail.task) ? 'UNVERIFIED' : '已收录原题'}</span><span>${esc(detail.task.provenance.split)}</span></div><h3>${esc(detail.task.title)}</h3><div class="catalog-prompt">${esc(detail.prompt)}</div>${context}${requirements}${otherData && Object.keys(otherData).length ? `<details><summary>公开任务资料</summary><pre>${esc(JSON.stringify(otherData, null, 2))}</pre></details>` : ''}<p class="catalog-provenance">源任务 ID：${esc(detail.task.upstream_task_id)}<br>${esc(detail.task.provenance.license)} · 版本 ${esc(detail.task.provenance.upstream_version)}<br>${sourceLink(detail.task.provenance.source_url, '查看来源')}</p>${!playable(detail.task) ? `<p class="setup-note">${esc(detail.task.availability_reason ?? '此题已收录，所需评测环境尚未接入。')}</p>` : ''}${this.actions(detail.task)}</article>`;
+      this.host.innerHTML = localizeHTML(`<button class="text-button" id="catalog-return">返回题目列表</button><article class="catalog-detail"><div class="challenge-meta"><span class="native-badge">${playable(detail.task) ? 'UNVERIFIED' : '已收录原题'}</span><span>${esc(detail.task.provenance.split)}</span></div><h3 translate="no">${esc(detail.task.title)}</h3><div class="catalog-prompt" translate="no">${esc(detail.prompt)}</div>${context}${requirements}${otherData && Object.keys(otherData).length ? `<details><summary>公开任务资料</summary><pre>${esc(JSON.stringify(otherData, null, 2))}</pre></details>` : ''}<p class="catalog-provenance">源任务 ID：${esc(detail.task.upstream_task_id)}<br>${esc(detail.task.provenance.license)} · 版本 ${esc(detail.task.provenance.upstream_version)}<br>${sourceLink(detail.task.provenance.source_url, '查看来源')}</p>${!playable(detail.task) ? `<p class="setup-note" ${detail.task.availability_reason?'translate="no"':''}>${esc(detail.task.availability_reason ?? '此题已收录，所需评测环境尚未接入。')}</p>` : ''}${this.actions(detail.task)}</article>`);
       this.bindReturn();
       this.bindTasks([detail.task]);
       this.host.scrollIntoView({block: 'start'});
     } catch (error) {
       if (!this.host.isConnected || revision !== this.revision) return;
-      this.host.innerHTML = `<p class="empty-state">${esc((error as Error).message)}</p><button class="text-button" id="catalog-return">返回题目列表</button>`;
+      this.host.innerHTML = localizeHTML(`<p class="empty-state">${esc((error as Error).message)}</p><button class="text-button" id="catalog-return">返回题目列表</button>`);
       this.bindReturn();
     }
   }

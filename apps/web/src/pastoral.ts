@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import type { WorldScene, Position } from './types';
 import { echoColors } from './field-notes';
 import { drawLakeVoyage } from './lake-voyage';
@@ -152,8 +153,8 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:WorldScene,at:Position
   const nearby=Math.abs(e.position.x-w.player.x)+Math.abs(e.position.y-w.player.y)<=1;
   if(hovered===e.id||nearby){c.strokeStyle='#ffed9d';c.lineWidth=1;c.strokeRect(e.position.x*T+2,e.position.y*T+2,28,28);}
   if(hovered===e.id||nearby||['gate','seal','find'].includes(e.kind)){
-   const label=e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':e.name;c.font='8px sans-serif';c.textAlign='center';
-   rect(x-label.length*4-4,y+19,label.length*8+8,12,'#334f35df');c.fillStyle=e.locked?'#d5d5a5':'#fff0c5';c.fillText(label,x,y+28);
+   const label=translateText(e.kind==='gate'?'回声门':e.kind==='seal'?'石碑':e.name);c.font='8px sans-serif';c.textAlign='center';
+   const labelWidth=c.measureText(label).width+8;rect(x-labelWidth/2,y+19,labelWidth,12,'#334f35df');c.fillStyle=e.locked?'#d5d5a5':'#fff0c5';c.fillText(translateText(label),x,y+28);
   }
  }
  if(!reduced){
@@ -183,7 +184,7 @@ export function drawPastoral(c:CanvasRenderingContext2D,o:WorldScene,at:Position
   rect(x-4,y,2,playful?1:3,'#394e3d');rect(x+3,y,2,playful?1:3,'#394e3d');rect(x,y+4,2,1,'#a98554');
   rect(x-7,y+3,2,1,'#e6ae87');rect(x+6,y+3,2,1,'#e6ae87');rect(x-2,y+7,5,2,color);
   friend.colors.forEach((col,i)=>{const a=t/650+i*2.1;rect(x+(reduced?(i-1)*10:Math.sin(a)*14),y+(reduced?-14:Math.cos(a)*10)-5,2,2,echoColors[col]);});
-  if(playful){c.font='7px sans-serif';c.textAlign='center';c.fillStyle='#fff0c5';c.fillText(friend.name,x,y-16);}
+  if(playful){c.font='7px sans-serif';c.textAlign='center';c.fillStyle='#fff0c5';c.fillText(friend.name==='小满'?translateText(friend.name):friend.name,x,y-16);}
  }
 
 }

@@ -1,3 +1,4 @@
+import { translateText } from './i18n';
 import type { Challenge } from './types';
 interface Draft { grids: number[][][]; selected: number; color: number; examplesOpen: boolean }
 const drafts = new Map<string, Draft>();
@@ -29,7 +30,7 @@ export function mountArc(c: Challenge, root: HTMLElement, redraw: () => void, no
   root.querySelector<HTMLSelectElement>('#arc-test')!.onchange = e => { d.selected = Number((e.target as HTMLSelectElement).value); redraw(); };
   root.querySelectorAll<HTMLButtonElement>('[data-arc-cell]').forEach(button => button.onclick = () => {
     const [x,y] = button.dataset.arcCell!.split(',').map(Number); d.grids[d.selected][y][x] = d.color;
-    button.className = `arc-cell arc-color-${d.color}`;button.setAttribute('aria-label',`输出第 ${y+1} 行第 ${x+1} 列，颜色 ${d.color}`);
+    button.className = `arc-cell arc-color-${d.color}`;button.setAttribute('aria-label',translateText(`输出第 ${y+1} 行第 ${x+1} 列，颜色 ${d.color}`));
   });
   root.querySelectorAll<HTMLButtonElement>('[data-arc-color]').forEach(button => button.onclick = () => {
     d.color = Number(button.dataset.arcColor);
