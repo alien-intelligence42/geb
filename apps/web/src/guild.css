@@ -119,6 +119,7 @@
 .runes-chip svg, .quest-reward svg { color: #c8b5ff; fill: #8450ad; }
 #sound-toggle { color: var(--subtext); border-color: #485976; }
 #sound-toggle[aria-pressed="true"] { color: var(--brass); }
+.world-stage { position: relative; }
 #world {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -170,6 +171,56 @@ kbd {
 }
 #coordinates { margin-left: auto; margin-right: 12px; font-family: ui-monospace, monospace; }
 .mobile-controls { display: none; }
+
+#interaction-prompt {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 9px));
+  width: max-content;
+  max-width: 42%;
+  min-height: 38px;
+  padding: 5px 12px 5px 7px;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  color: var(--parchment);
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.25;
+  border: 1px solid var(--brass);
+  border-radius: 9px;
+  background: linear-gradient(#243961, #101e39);
+  box-shadow: 0 0 0 2px #0a112be6, 0 4px 10px #05092280, inset 0 1px #fff2;
+  touch-action: manipulation;
+}
+#interaction-prompt:not([hidden]) { display: flex; }
+#app:has(#panel[open]) #interaction-prompt { display: none; }
+#interaction-prompt::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  border: 6px solid transparent;
+  border-top-color: var(--brass);
+}
+#interaction-prompt[data-placement="below"] { transform: translate(-50%, 9px); }
+#interaction-prompt[data-placement="below"]::after { top: auto; bottom: 100%; transform: rotate(180deg); }
+#interaction-prompt[data-placement="right"] { transform: translate(6px, -50%); }
+#interaction-prompt[data-placement="right"]::after { top: calc(50% - 6px); right: 100%; transform: rotate(90deg); }
+#interaction-prompt kbd {
+  min-width: 25px;
+  padding: 3px;
+  color: #33200d;
+  font: 750 15px/1.1 ui-monospace, monospace;
+  border-color: #ffecb7 #ffdb94 #bd7435;
+  background: linear-gradient(#ffe8b1, #ffc462);
+}
+#interaction-prompt svg { display: none; color: var(--brass); }
+#interaction-prompt:hover { border-color: #fff1c1; background: #29406b; }
+#interaction-prompt:active { background: #101d37; }
+@media (pointer: coarse) {
+  #interaction-prompt { min-height: 44px; padding-inline: 10px 6px; gap: 2px; font-size: .8125rem; }
+  #interaction-prompt kbd { display: none; }
+  #interaction-prompt svg { display: block; }
+}
 
 .hud { grid-row: 1 / span 2; grid-column: 2; display: grid; gap: var(--gap); min-width: 0; }
 .hud section { padding: 18px 20px; }

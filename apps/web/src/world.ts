@@ -12,6 +12,9 @@ const T = 32, W = 512, H = 384;
 function entityLift(entity: Entity) {
   return entity.kind === 'engineer' ? 10 : 0;
 }
+export function nearbyEntity({player, entities}: WorldScene['world_view']) {
+  return entities.find(({position}) => Math.abs(player.x - position.x) + Math.abs(player.y - position.y) <= 1);
+}
 export class WorldRenderer {
  private ctx: CanvasRenderingContext2D;
  private scene = document.createElement('canvas');
@@ -22,6 +25,7 @@ export class WorldRenderer {
  private companionAt:Position|null=null;
  private last = 0;
  private hovered: string | null = null;
+ private prompted?: string;
  private motion = matchMedia('(prefers-reduced-motion: reduce)');
  private reduced = this.motion.matches;
  private stillFrame = '';
@@ -98,6 +102,20 @@ export class WorldRenderer {
   }
   this.o = o;
   this.stillFrame = '';
+ }
+ // Use the sprite's map coordinates so the prompt stays attached on resize.
+ positionPrompt(button: HTMLButtonElement, entity?: Entity) {
+  this.prompted = entity?.id;
+  button.hidden = !entity;
+  if (!entity || !this.o) return;
+  const {x, y} = entity.position;
+  const player = this.o.world_view.player;
+  // Keep the tile occupied by the player clear, even on the portal's north edge.
+  const side = entity.kind === 'portal' && player.y > y;
+  const below = entity.kind === 'portal' || player.y < y;
+  button.dataset.placement = side ? 'right' : below ? 'below' : 'above';
+  button.style.left = (x + (side ? 1.5 : .5)) * T / W * 100 + '%';
+  button.style.top = ((y + (side ? .25 : below ? 1 : 0)) * T - entityLift(entity)) / H * 100 + '%';
  }
  destroy() { this.destroyed = true; }
  private rect(x: number, y: number, w: number, h: number, color: string) { this.sc.fillStyle = color; this.sc.fillRect(Math.round(x), Math.round(y), w, h); }
@@ -177,7 +195,7 @@ export class WorldRenderer {
   const regional=!!this.o?.world_view.quest_order?.length;
   if (this.reduced && !this.o?.world_view.camp) {
    // A quiet courtyard needs repainting only after input, a move or an unlock.
-   const frame = [this.o?.run_id, this.hovered, this.route.length, this.garden?.blooms, this.garden?.favorite, this.destination, regional ? expeditionReady() : courtyardReady()].join(':');
+   const frame = [this.o?.run_id, this.hovered, this.prompted, this.route.length, this.garden?.blooms, this.garden?.favorite, this.destination, regional ? expeditionReady() : courtyardReady()].join(':');
    if (this.stillFrame === frame) return;
    this.stillFrame = frame;
   } else this.stillFrame = '';
@@ -224,6 +242,7 @@ export class WorldRenderer {
    this.diamond(p.x*T+16, p.y*T+16, 2.5, '#ffe5a6');
   }
   const entities=this.o?.world_view.entities??[{id:'guild_portal',kind:'portal',position:{x:7,y:2},name:'公会传送门',challenge_id:null,completed:false},{id:'mentor',kind:'mentor',position:{x:7,y:5},name:'公会导师',challenge_id:null,completed:false}];
+  const nearby = this.o && nearbyEntity(this.o.world_view);
   for(const e of entities){
    const x=e.position.x*T+16, y=e.position.y*T+18-entityLift(e);
    const order=this.o?.world_view.quest_order??[];const index=e.challenge_id?order.indexOf(e.challenge_id):-1;
@@ -260,14 +279,14 @@ export class WorldRenderer {
    }
    else if(e.kind==='seal'){this.rect(x-12,y+3,25,10,'#767e72');this.rect(x-10,y,21,8,'#9fa996');this.diamond(x,y-7+Math.sin(t/600)*2,7,e.completed?'#b8ebbc':'#b4b0e5');this.diamond(x,y-8+Math.sin(t/600)*2,3,'#e4e0ff');}
    else drawCharacter(c,x,y,e.kind,'down',t,false,this.reduced);
-   const nearby=this.o&&Math.abs(e.position.x-this.o.world_view.player.x)+Math.abs(e.position.y-this.o.world_view.player.y)<=1;
-   if(this.hovered===e.id||nearby){
+   if(this.hovered===e.id || nearby === e){
     for (const dx of [-1,1]) for (const dy of [-1,1]) {
      const bx=x+dx*14, by=y-2+dy*17;
      this.rect(bx,by,-dx*5,1,'#ffe4a0');
      this.rect(bx,by,1,-dy*5,'#ffe4a0');
     }
    }
+   if (this.prompted === e.id) { c.globalAlpha = 1; continue; }
    if(e.completed) {
     this.diamond(x,y-27,7,'#17354a');
     this.rect(x-3,y-27,2,2,'#aaf5bc');

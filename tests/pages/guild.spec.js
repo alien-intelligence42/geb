@@ -50,6 +50,41 @@ async function resume(page) {
   await expect(page.locator('#world')).toBeVisible();
 }
 
+test('Nearby characters offer the same action by keyboard and on the map', async ({ page }) => {
+  await page.locator('#start-human').click();
+  await expect(page.locator('#panel')).toBeHidden();
+  const prompt = page.locator('#interaction-prompt');
+  await page.locator('#world').focus();
+  for (const y of [8, 7, 6]) {
+    await page.keyboard.press('w');
+    await expect(page.locator('#coordinates')).toHaveText(`07 : 0${y}`);
+    if (y > 6) await expect(prompt).toBeHidden();
+  }
+  await expect(prompt.locator('kbd')).toBeVisible();
+  await expect(prompt.locator('kbd')).toHaveText('E');
+  await expect(prompt).toContainText('Talk to Eileen');
+  await page.keyboard.press('w');
+  await expect(page.locator('#toast')).not.toHaveClass(/visible/);
+  await page.locator('#clock-pause').click();
+  await expect(prompt).toBeHidden();
+  await page.locator('#clock-pause').click();
+  await expect(prompt).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#coordinates')).toHaveText('06 : 06');
+  await expect(prompt).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(prompt).toBeVisible();
+  await page.keyboard.press('e');
+  await page.locator('#accept-quest').click();
+  await expect(prompt).toBeHidden();
+
+  await tile(page, 3, 5);
+  await expect(prompt).toContainText('Talk to Milo');
+  await prompt.click();
+  await expect(page.locator('#answer-input')).toBeVisible();
+  await expect(prompt).toBeHidden();
+});
+
 test('The static build completes the Guild, restores a partial run and reads its replay', async ({ page }) => {
   await page.locator('#start-human').click();
   await tile(page, 7, 8);
@@ -84,6 +119,10 @@ test('The static build completes the Guild, restores a partial run and reads its
   await expect(page.locator('#mode-tag')).toHaveText('REPLAY');
   await page.locator('#step').click();
   await expect(page.locator('#agent-detail')).toHaveText(/^(?:Frame 2 of |第 2 \/ )\d+/);
+  await page.locator('#step').click();
+  await page.locator('#step').click();
+  await expect(page.locator('#coordinates')).toHaveText('07 : 06');
+  await expect(page.locator('#interaction-prompt')).toBeHidden();
 });
 
 test.describe('Touch controls', () => {
@@ -105,7 +144,10 @@ test.describe('Touch controls', () => {
     await page.locator('[data-zone="bfcl"]').tap();
     await page.locator('#zone-human').tap();
     await expect(page.locator('#world-title')).toContainText('Tool Sanctum');
-    await page.locator('#meet-mentor').tap();
+    const prompt = page.locator('#interaction-prompt');
+    await expect(prompt).toContainText('Talk to Eileen');
+    await expect(prompt.locator('kbd')).toBeHidden();
+    await prompt.tap();
     await page.locator('#accept-quest').tap();
     await expect(page.locator('[data-quest-entity="tool"]')).toBeEnabled();
     await expect(page.locator('[data-quest-entity="tool-2"]')).toBeDisabled();

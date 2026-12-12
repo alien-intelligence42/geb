@@ -4,12 +4,12 @@ import { icon } from './icons';
 import { homeMenu } from './home';
 import { guildLayout } from './guild';
 import { Garden } from './garden';
-import { guidance, locked } from './guidance';
+import { blockedReason, guidance, interactionLabel } from './guidance';
 import { ArcadeView } from './arcade';
 import { JourneyLog, type JourneyContext } from './journey';
 import { CorridorView } from './corridor';
 import { arcMarkup, mountArc, arcAnswer, resetArcDrafts, restoreArcSubmission } from './arc';
-import { WorldRenderer } from './world';
+import { nearbyEntity, WorldRenderer } from './world';
 import { drawCharacter } from './characters';
 import { replayTimes } from './replay-time';
 import { pages, saveKey } from './runtime';
@@ -31,6 +31,7 @@ let frames:Frame[]=[], seenSeq=new Set<number>(), replayFrames:Frame[]=[], repla
 let grid:number[][]=[], gridId='', panelType='', resultsShown=false, audioContext:AudioContext|null=null;
 let credentials:Record<string,string>={};try{credentials=JSON.parse(localStorage.getItem(saveKey('credentials'))??'{}');}catch{ /* Empty local credential store. */ }
 const renderer=new WorldRenderer($('#world'));
+const promptButton = $<HTMLButtonElement>('#interaction-prompt');
 const garden = new Garden();
 let manualAdventure = false;
 let pausedAt = 0;
@@ -255,6 +256,17 @@ function accept(o:Observation,events:Frame['events'],action:Action|null=null){
  render();
  if(!isReplay&&o.actor==='human'&&events.some(e=>e.kind==='quest.started')){showPanel('dialogue',`${panelHeader('THE GUILD · QUEST','公会导师 · 艾琳')}<p class="challenge-prompt">${esc(o.message)}</p><button id="accept-quest" class="button primary full" autofocus>接受委托</button>`);$('#accept-quest').onclick=()=>{closePanel();$('#world').focus();};}
 }
+function syncGuidance() {
+  const o = observation;
+  const target = o?.actor === 'human' && o.status === 'RUNNING' && !isReplay && !renderer.route.length
+    ? nearbyEntity(o.world_view) : undefined;
+  const label = o && target ? interactionLabel(o, target) : '';
+  renderer.destination = guidance(o, isReplay, target);
+  const text = translateText(label);
+  const caption = promptButton.querySelector('span')!;
+  if (caption.textContent !== text) caption.textContent = text;
+  renderer.positionPrompt(promptButton, label ? target : undefined);
+}
 function render(){
  const o=observation;$('.provenance-note p').innerHTML=localizeHTML(o?.task?'<strong>源任务 · 本地验证</strong><br>保留来源版本与 Worker 证据。UNVERIFIED 不代表官方兼容成绩。':'<strong>探索，不止于分数。</strong><br>当前为 GEB 原创冒险。官方 Benchmark 与游戏奖励独立记录。');const required=o?o.world_view.entities.filter(e=>e.challenge_id).length:3;const chain=o?.world_view.quest_order??[];const done=o?.progress.completed.length??0;
  $('#world-title').textContent=translateText(o?.world_view.name??'The Guild');
@@ -273,7 +285,7 @@ function render(){
  const portal=o?.progress.portal_open;$('#quest-title').textContent=translateText(o?.task?verbatim(o.task.title):chain.length?(o?.world_view.id==='arc12'?'复原失联航路的拓印':`${o?.world_view.area} · 三阶段试炼`):o?.world_view.id==='guild'||!o?'重启公会传送门':packs.find(p=>p.id===o?.world_view.id)?.challenge_title??'区域试炼');
  $('#quest-description').textContent=translateText(o?.task?'完成源任务，获取独立 Worker 的验证记录，再激活传送门。':chain.length?(o?.world_view.id==='arc12'?'从示例中复原三段拓印，激活传送门后回主线日志交给艾琳。拓印将标出未知迷宫的入口。':'依次完成三处试炼，收集符文，点亮本区域的传送门。'):o?.world_view.id==='guild'||!o?'收集散落的三枚能量符文，让沉睡的传送门再次苏醒。':'与导师交谈，完成本区域的原创练习，然后激活传送门。');
  $('#quest-progress-label').textContent=translateText(`${done+(portal?1:0)} / ${required+1}`);$('#quest-progress-bar').style.width=`${(done+(portal?1:0))/(required+1)*100}%`;
- renderer.destination = guidance(o, isReplay);
+ syncGuidance();
  syncAdventureControls(o);
  $('#agent-name').textContent=translateText(isReplay?'运行回放':o?.actor==='agent'?$('#agent-name').dataset.model??'本地规则 Agent':o?.actor==='human'?'人类冒险者':'你的冒险者');
  $('#agent-detail').textContent=translateText(isReplay?`第 ${replayIndex+1} / ${replayFrames.length} 帧`:o?.actor==='agent'?'仅使用公开 Observation / Action 接口':o?.actor==='human'?'键盘、鼠标或触控操作':'人类与 Agent，共享同一个世界');
@@ -351,15 +363,8 @@ async function walk(target: Position, entity?: Entity) {
   if (!o || o.actor !== 'human' || isReplay || busy || o.status !== 'RUNNING') return;
   if (o.challenge) { resumeChallenge(); return; }
   stopWalking();
-  if (entity?.challenge_id && !o.progress.quest_started) {
-    toast('请先与公会导师交谈并接受任务');
-    return;
-  }
-  if (entity?.challenge_id && locked(o, entity.challenge_id)) {
-    toast('这处试炼尚未解锁，请先完成任务列表中的前置试炼');
-    return;
-  }
-  if (entity?.completed) { toast('这个挑战已经完成'); return; }
+  const reason = entity && blockedReason(o, entity);
+  if (reason) { toast(reason); return; }
   const ticket = walkGeneration;
   const path = pathTo(target, !!entity);
   const player = o.world_view.player;
@@ -380,6 +385,8 @@ async function walk(target: Position, entity?: Entity) {
     if (entity && ticket === walkGeneration) await act({ type:'interact', params:{ entity_id:entity.id } });
   } finally {
     if (ticket === walkGeneration) renderer.route = [];
+    // A cancelled walk can also leave us beside an objective.
+    syncGuidance();
   }
 }
 
@@ -403,8 +410,7 @@ function interact() {
   if (!observation) { home(); return; }
   if (observation.status === 'PAUSED' && manualAdventure && !isReplay) { void control('resume'); return; }
   if (observation.challenge) { resumeChallenge(); return; }
-  const p = observation.world_view.player;
-  const target = observation.world_view.entities.find(e => Math.abs(p.x-e.position.x)+Math.abs(p.y-e.position.y)<=1);
+  const target = nearbyEntity(observation.world_view);
   if (target) void walk(target.position, target);
   else toast('先走近 NPC 或机关，再按 E 交互。');
 }
@@ -586,8 +592,24 @@ $('#next-stop').onclick = () => {
   else renderer.onEntity($('#next-stop').dataset.target!);
 };
 $('#meet-mentor').onclick = () => renderer.onEntity('mentor');
-$('#interact').onclick=interact;$('#touch-interact').onclick=interact;
-document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>b.onclick=()=>{stopWalking();const [dx,dy]=b.dataset.move!.split(',').map(Number);void act({type:'move',params:{dx,dy}});});
+for (const button of [$('#interact'), $('#touch-interact'), promptButton]) button.onclick = interact;
+function move(dx: number, dy: number) {
+  stopWalking();
+  // Holding a direction against a character should leave the action prompt
+  // visible without repeatedly sending invalid moves.
+  const o = observation;
+  if (o?.actor === 'human' && !o.challenge) {
+    const { player } = o.world_view;
+    const target = nearbyEntity(o.world_view);
+    if (target && target.position.x === player.x + dx && target.position.y === player.y + dy
+        && interactionLabel(o, target)) return;
+  }
+  void act({type:'move',params:{dx,dy}});
+}
+document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>b.onclick=()=>{
+  const [dx,dy]=b.dataset.move!.split(',').map(Number);
+  move(dx,dy);
+});
 $('#pause').onclick=()=>{if(isReplay){if(auto){auto=false;generation++;render();}else void playReplay();return;}if(observation?.status==='PAUSED')void control('resume');else if(auto||observation?.actor==='human')void control('pause');else void runAgent();};
 $('#step').onclick=()=>{auto=false;generation++;if(isReplay){replayIndex=Math.min(replayIndex+1,replayFrames.length-1);replayFrame();}else if(observation?.status==='PAUSED'){void api(`/sessions/${observation.run_id}/resume`,'POST',{}).then(r=>{accept(r.observation,r.events);return agentStep();}).catch(e=>toast(e.message));}else void agentStep();};
 $('#takeover').onclick=()=>{auto=false;generation++;void control('takeover');};$('#end-run').onclick=()=>void control('cancel');$('#log-filter').onchange=renderLog;
@@ -621,9 +643,8 @@ window.addEventListener('keydown', e => {
   if (key === ' ' && target.closest('button,summary,a')) return;
   if (Object.hasOwn(moves, key)) {
     e.preventDefault();
-    stopWalking();
     const [dx,dy] = moves[key];
-    void act({type:'move',params:{dx,dy}});
+    move(dx,dy);
   } else if (key === 'e' || key === ' ') {
     e.preventDefault();
     if (!e.repeat) interact();

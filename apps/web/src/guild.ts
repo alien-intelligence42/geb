@@ -33,10 +33,17 @@ export const guildLayout = `
         <button class="icon-button" data-quiet aria-label="静谧模式">${icon('moon')}</button>
         <button class="icon-button" id="sound-toggle" data-sound aria-label="开启游戏音效"></button>
       </div>
-      <canvas id="world" tabindex="0"></canvas>
+      <div class="world-stage">
+        <canvas id="world" tabindex="0"></canvas>
+        <div aria-live="polite" aria-atomic="true">
+          <button id="interaction-prompt" aria-keyshortcuts="E" hidden>
+            <kbd>E</kbd><span></span>${icon('chevron')}
+          </button>
+        </div>
+      </div>
       <div class="map-message">
         ${icon('compass')}<span id="map-hint"></span>
-        <button class="text-button" id="meet-mentor" hidden>找艾琳 ${icon('chevron')}</button>
+        <button class="text-button" id="meet-mentor" hidden></button>
         <button class="text-button" id="next-stop" hidden></button>
       </div>
       <div class="game-controlbar">
