@@ -115,7 +115,14 @@ export class WorldRenderer {
   const below = entity.kind === 'portal' || player.y < y;
   button.dataset.placement = side ? 'right' : below ? 'below' : 'above';
   button.style.left = (x + (side ? 1.5 : .5)) * T / W * 100 + '%';
-  button.style.top = ((y + (side ? .25 : below ? 1 : 0)) * T - entityLift(entity)) / H * 100 + '%';
+  const top = (y * T - entityLift(entity)) / H * 100;
+  button.style.setProperty('--normal-y', top + (side ? .25 : below ? 1 : 0) * T / H * 100 + '%');
+  button.style.setProperty('--sprite-y', top + .5 * T / H * 100 + '%');
+  // On tiny maps edge rows lack space for the full-height touch target.
+  const nearEdge = below ? y >= 8 : y < 5;
+  if (entity.kind !== 'portal' && nearEdge) {
+   button.dataset.compact = player.x !== x ? 'below' : x < this.o.world_view.width / 2 ? 'right' : 'left';
+  } else delete button.dataset.compact;
  }
  destroy() { this.destroyed = true; }
  private rect(x: number, y: number, w: number, h: number, color: string) { this.sc.fillStyle = color; this.sc.fillRect(Math.round(x), Math.round(y), w, h); }

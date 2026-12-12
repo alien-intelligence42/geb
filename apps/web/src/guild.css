@@ -487,6 +487,51 @@ kbd {
            .grid-equals, .tiny-tag, .device-row small, .grid-workspace small) { color: var(--subtext); }
 #panel :is(.device-screen, .grid-example, .challenge-feedback) { background: #0d1b35; border-color: #435880; }
 #panel .challenge-feedback { border-left: 3px solid var(--brass); color: var(--parchment); }
+.maze-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 5vw, 40px);
+}
+.maze-board .maze {
+  width: clamp(120px, 30dvh, 244px);
+  padding: 6px;
+  gap: 4px;
+  margin: 0;
+  background: #09162d;
+  border: 1px solid #496282;
+  box-shadow: inset 0 0 12px #020b1b;
+}
+.maze-board .maze-cell { background: #354f76; box-shadow: inset 0 1px #ffffff17; }
+.maze-board .wall { background: #101e37; box-shadow: inset 0 2px 5px #040e20; }
+.maze-board .visited::before {
+  content: '';
+  width: 17%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #94cacd;
+}
+.maze-board .player::before {
+  width: 42%;
+  background: #fff6cb;
+  box-shadow: 0 0 0 3px #ffca7470, 0 0 14px 2px #ffc461;
+}
+.maze-board .goal { border-color: var(--brass); color: #ffda95; }
+.maze-board .goal.visited::before { display: none; }
+.maze-board .goal.player { background: #226166; color: #c5fff3; border-color: #98ead9; }
+.maze-board .goal svg { width: 66%; height: auto; }
+.maze-board .maze-controls { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; }
+.maze-board [data-navigate] { width: clamp(44px, 6vw, 52px); aspect-ratio: 1; padding: 0; touch-action: manipulation; }
+.maze-board [data-navigate] svg { width: 22px; height: 22px; stroke-width: 2; }
+.maze-board [data-navigate="up"] { grid-column: 2; }
+.maze-board [data-navigate="left"] { grid-column: 1; }
+.maze-board [data-navigate="up"] svg { transform: rotate(-90deg); }
+.maze-board [data-navigate="left"] svg { transform: rotate(180deg); }
+.maze-board [data-navigate="down"] svg { transform: rotate(90deg); }
+@media (max-width: 480px) and (min-height: 710px) {
+  .maze-board { flex-direction: column; gap: 10px; }
+  .maze-board .maze { width: min(26dvh, 210px); }
+}
 #panel .device-header { letter-spacing: .08em; color: #a2cbff; }
 #panel .device-row { border-color: #334669; }
 #panel .device-number { color: #b8cced; background: #192d51; border-color: #435a81; }
@@ -568,3 +613,26 @@ html.quiet #app :is(.game-window, .map-tools, .activity-panel, .hud section) { b
 html.quiet :is(#world, #corridor-map) { filter: saturate(.82) brightness(.92); }
 html.quiet #app #panel::backdrop { backdrop-filter: none; background: #0d1826f5; }
 html.quiet .stream-board { filter: saturate(.85); }
+
+.run-tools, #run-pager:not([hidden]), .run-actions { display: flex; align-items: center; gap: 8px; }
+.run-tools #run-search { flex: 1; min-width: 0; }
+#run-pager { font-size: .8125rem; color: var(--parchment); white-space: nowrap; }
+#run-pager button { width: 40px; height: 40px; }
+#run-prev svg { transform: rotate(180deg); }
+#panel .run-row small { font-size: .75rem; line-height: 1.5; }
+@media (max-width: 620px), (max-height: 620px) {
+  #panel[data-panel="library"] { max-height: calc(100dvh - 14px); padding: 10px; }
+  #panel[data-panel="library"] .modal-heading { padding-bottom: 8px; margin-bottom: 8px; }
+  #panel[data-panel="library"] h2 { margin: 0; font-size: 1.125rem; }
+  #panel[data-panel="library"] .eyebrow { display: none; }
+  #panel .run-list { margin-top: 10px; gap: 8px; }
+  #panel .run-row { padding: 9px; gap: 8px; }
+  #panel .run-row small:last-child { display: none; }
+}
+@media (max-width: 620px) {
+  #panel .run-row { flex-wrap: wrap; }
+  #panel .run-row > div { flex-basis: calc(100% - 54px); }
+  #panel .run-row .native-badge { display: none; }
+  .run-actions { width: 100%; justify-content: flex-end; }
+  #panel .run-row .run-actions button { font-size: .8125rem; min-height: 40px; min-width: 40px; }
+}

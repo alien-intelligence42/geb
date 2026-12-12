@@ -30,6 +30,21 @@
   grid-template-areas: "map tools" "map hud";
 }
 .game-window { grid-area: map; align-self: center; }
+.world-stage { container: map / inline-size; }
+#interaction-prompt { top: var(--normal-y); }
+@container map (width < 290px) {
+  #interaction-prompt { padding: 3px 5px; font-size: .75rem; gap: 3px; }
+  #interaction-prompt svg { display: none; }
+  #interaction-prompt kbd { min-width: 16px; padding: 1px; font-size: .75rem; }
+  /* Keep the pointer on the character as the map rotates or resizes. */
+  #interaction-prompt[data-compact] { top: var(--sprite-y); }
+  #interaction-prompt[data-compact="right"] { transform: translate(calc(6.25cqw + 5px), -50%); }
+  #interaction-prompt[data-compact="left"] { transform: translate(calc(-100% - 6.25cqw - 5px), -50%); }
+  #interaction-prompt[data-compact="right"]::after { top: calc(50% - 6px); right: 100%; transform: rotate(90deg); }
+  #interaction-prompt[data-compact="left"]::after { top: calc(50% - 6px); left: 100%; transform: rotate(-90deg); }
+  #interaction-prompt[data-compact="below"] { transform: translate(-50%, calc(3.125cqw + 7px)); }
+  #interaction-prompt[data-compact="below"]::after { top: auto; bottom: 100%; transform: rotate(180deg); }
+}
 .map-tools { grid-area: tools; container: tools / inline-size; }
 .hud {
   grid-area: hud;
@@ -99,6 +114,11 @@
   .quest-list li, .quest-list li + li { gap: 6px; border: 0; }
   .quest-list li > svg { display: none; }
   .quest-link { font-size: .8125rem; line-height: 1.3; }
+}
+@container quest (height < 204px) and (width < 270px) {
+  .quest-check { width: 23px; height: 23px; }
+  .quest-list li, .quest-list li + li { gap: 4px; }
+  .quest-link { font-size: .75rem; }
 }
 @container quest (height < 125px) {
   .quest-panel h3, .quest-progress { display: none; }
@@ -243,6 +263,15 @@
   .rail-button svg { width: 19px; height: 19px; }
 }
 
+/* Size the touch row and map independently on short phones. */
+@media (max-height: 565px) and (max-aspect-ratio: 6/5) {
+  #app { --frame: min(100% - 2 * var(--gap), 400px); }
+  .game-window { width: min(100%, (var(--play-height) - 274px) * 4 / 3); justify-self: center; }
+}
+@media (max-width: 550px) and (min-aspect-ratio: 6/5) {
+  #app { --sidebar: 276px; }
+}
+
 /* Square windows can use the whole lower strip for controls and tasks. */
 @media (min-width: 600px) and (min-aspect-ratio: 9/10) and (max-aspect-ratio: 6/5) and (min-height: 540px) {
   #app { --bar: 52px; --frame: calc(100% - 2 * var(--gap)); }
@@ -259,6 +288,31 @@
   .location-label { display: none; }
 }
 
+/* Keep directions and verification together in landscape on short phones. */
+@media (min-width: 460px) and (max-width: 599px) and (max-height: 539px) {
+  #panel[data-panel="challenge"]:has(.maze-board) {
+    width: calc(100% - 12px);
+    max-width: none;
+    padding: 8px;
+  }
+  #panel-content:has(.maze-board) {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    column-gap: 10px;
+    align-items: center;
+  }
+  #panel-content:has(.maze-board) .modal-heading { grid-column: 1 / -1; }
+  #panel-content:has(.maze-board) .eyebrow { display: none; }
+  #panel-content:has(.maze-board) #challenge-form { grid-area: 2 / 2 / 5 / 3; }
+  #app #panel[data-panel="challenge"]:has(.maze-board) .challenge-prompt {
+    font-size: .8125rem;
+    line-height: 1.32;
+    margin-block: 4px;
+  }
+  #panel .maze-board { gap: 8px; }
+  #panel .maze-board .maze { width: 106px; }
+  #panel-content:has(.maze-board) .leave-challenge { margin-top: 0; }
+}
 /* In a wide window the example and editable grid share a row. */
 @media (min-width: 800px) and (min-height: 540px) {
   #panel[data-panel="challenge"]:has(.grid-example) { width: 836px; max-width: calc(100% - 32px); }
@@ -310,17 +364,17 @@
   #panel .grid-workspace .pixel-grid { width: 104px; }
 }
 @media (min-width: 600px) and (max-height: 539px) {
-  #panel[data-panel="challenge"]:has(.grid-example, .device-screen, .answer-wrap) {
+  #panel[data-panel="challenge"]:has(.grid-example, .device-screen, .answer-wrap, .maze-board) {
     width: min(980px, 100% - 16px);
     max-width: none;
   }
-  #panel[data-panel="challenge"] #panel-content:has(.grid-example, .device-screen, .answer-wrap) {
+  #panel[data-panel="challenge"] #panel-content:has(.grid-example, .device-screen, .answer-wrap, .maze-board) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(302px, 1.05fr);
     column-gap: 16px;
     align-items: center;
   }
-  #panel-content:has(.grid-example, .device-screen, .answer-wrap) #challenge-form { grid-area: 1 / 2 / 6 / 3; }
+  #panel-content:has(.grid-example, .device-screen, .answer-wrap, .maze-board) #challenge-form { grid-area: 1 / 2 / 6 / 3; }
   #panel[data-panel="challenge"] .modal-heading[data-trial]::before { display: none; }
   #panel .grid-example { margin: 0; }
   #panel .grid-example > span { float: left; font-size: .6875rem; max-width: 25%; }

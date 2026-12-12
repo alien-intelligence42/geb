@@ -14,6 +14,7 @@ import { drawCharacter } from './characters';
 import { replayTimes } from './replay-time';
 import { pages, saveKey } from './runtime';
 import { PagesJourney } from './pages-journey';
+import { discardDraft, loadDraft, saveDraft } from './browser-drafts';
 import { TaskCatalog } from './catalog';
 import type { Action, Challenge, Entity, Frame, Observation, Pack, Position, ImportedTask } from './types';
 
@@ -29,7 +30,15 @@ let replayElapsed: number[] = [];
 let liveSessionId=localStorage.getItem(saveKey('lastRun'))??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null, sound=false;
 let frames:Frame[]=[], seenSeq=new Set<number>(), replayFrames:Frame[]=[], replayIndex=0, isReplay=false;
 let grid:number[][]=[], gridId='', panelType='', resultsShown=false, audioContext:AudioContext|null=null;
-let credentials:Record<string,string>={};try{credentials=JSON.parse(localStorage.getItem(saveKey('credentials'))??'{}');}catch{ /* Empty local credential store. */ }
+const credentials: Record<string, string> = {};
+function mergeCredentials() {
+  try { Object.assign(credentials, JSON.parse(localStorage.getItem(saveKey('credentials')) ?? '{}')); }
+  catch { /* A damaged index must not discard sessions already loaded. */ }
+}
+mergeCredentials();
+if (pages) window.addEventListener('storage', event => {
+  if (event.key === saveKey('credentials')) mergeCredentials();
+});
 const renderer=new WorldRenderer($('#world'));
 const promptButton = $<HTMLButtonElement>('#interaction-prompt');
 const garden = new Garden();
@@ -58,7 +67,7 @@ runDetails.onclick = event => {
 const journalHooks = {
   credentials: () => credentials,
   show: (html:string) => showPanel('journey',html,true),
-  start: (world:string) => { selectedWorld=world; void start('human'); },
+  start: (world:string) => { selectedWorld=world; return start('human'); },
   resume: (id:string) => void restoreLast(id),
 };
 const journey = pages ? new PagesJourney(journalHooks)
@@ -89,7 +98,10 @@ async function api(path:string,method='GET',body?:unknown,extra:Record<string,st
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
  try{const r=await fetch(`/api/v1${path}`,{method,signal:controller.signal,headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(currentToken?{Authorization:`Bearer ${currentToken}`} :{}),...extra},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok){const error=new Error(data.error?.message??`请求失败 (${r.status})`);Object.assign(error,{status:r.status});throw error;}return data;}finally{clearTimeout(timeout);}
 }
+let resizeLibrary: (() => void) | undefined;
+window.addEventListener('resize', () => resizeLibrary?.());
 function showPanel(type: string, html: string, wide = false) {
+  resizeLibrary = undefined;
   if (runDetails.open) runDetails.close();
   if (['setup', 'worlds', 'library', 'inventory', 'home', 'journey', 'garden'].includes(type)) {
     auto = false;
@@ -124,6 +136,7 @@ function showPanel(type: string, html: string, wide = false) {
   dialog.querySelector<HTMLElement>('[autofocus]')?.focus({ preventScroll: true });
 }
 function closePanel() {
+  resizeLibrary = undefined;
   dialog.close();
   // The main navigation takes over when leaving the full-screen menu.
   // Detach the old shortcuts along with their focus and click handlers.
@@ -166,7 +179,7 @@ function home() {
   showPanel('home', homeMenu({
     connected: ready,
     offline: $('#connection').classList.contains('offline'),
-    canResume: Boolean(liveSessionId && credentials[liveSessionId]),
+    canResume: Boolean(liveSessionId && credentials[liveSessionId] && (!pages || ready)),
     tasks: packs.reduce((sum, pack) => sum + pack.imported_tasks, 0).toLocaleString(formatLocale),
     environments: packs.find(pack => pack.id === 'arc3')?.interactive_tasks ?? 0,
   }));
@@ -241,15 +254,37 @@ function syncAdventureControls(o: Observation | null) {
   renderer.onGarden = personal ? openGarden : null;
 }
 
+const resumable = (status: string) => status === 'RUNNING' || status === 'PAUSED';
+
+// The hosted game keeps independent human adventures. Switching regions
+// pauses the previous clock; server runs and automated demos retain their limits.
+async function leaveCurrentRun() {
+  const id = liveSessionId;
+  if (!id || !credentials[id]) return;
+  const auth = {Authorization: `Bearer ${credentials[id]}`};
+  try {
+    const current: Observation = await api(`/sessions/${id}/observation`, 'GET', undefined, auth);
+    if (!resumable(current.status)) return;
+    const keep = pages && current.actor === 'human' && current.mode === 'adventure';
+    if (keep && current.status === 'PAUSED') return;
+    const result = await api(`/sessions/${id}/${keep ? 'pause' : 'cancel'}`, 'POST', {}, auth);
+    if (pages) journey.observe(result.observation);
+  } catch (error) {
+    if ((error as {status?:number}).status !== 404) throw error;
+  }
+}
+
 async function start(actor:string,options:Record<string,unknown>={}){
  if (entering) return;
  if(!ready){toast(pages ? '正在加载游戏…' : '游戏服务尚未连接，请先启动 Rust 后端。');return;}
  entering = true;
  dialog.setAttribute('aria-busy', 'true');
- generation++;stopWalking();auto=false;isReplay=false;
+ generation++;stopWalking();auto=false;
  try{
-  if(liveSessionId&&credentials[liveSessionId]){try{const old=await api(`/sessions/${liveSessionId}/observation`,'GET',undefined,{Authorization:`Bearer ${credentials[liveSessionId]}`});if(['RUNNING','PAUSED'].includes(old.status))await api(`/sessions/${liveSessionId}/cancel`,'POST',{}, {Authorization:`Bearer ${credentials[liveSessionId]}`});}catch(e){if((e as {status?:number}).status!==404)throw e;}}
+  await leaveCurrentRun();
   const v=await api('/sessions','POST',{actor,world:selectedWorld,mode:'adventure',model:'builtin',seed:42,max_actions:200,max_seconds:1800,max_cost_usd:1,...options});
+  isReplay = false;
+  if (pages) mergeCredentials();
   liveSessionId=v.run_id;currentToken=v.token;credentials[v.run_id]=v.token;localStorage.setItem(saveKey('credentials'),JSON.stringify(credentials));localStorage.setItem(saveKey('lastRun'),v.run_id);
   manualAdventure = actor === 'human' && !v.observation.task && v.observation.mode === 'adventure';
   pausedAt = 0;
@@ -261,6 +296,12 @@ function accept(o:Observation,events:Frame['events'],action:Action|null=null){
  if (!isReplay && manualAdventure) {
    if (o.status === 'PAUSED') pausedAt ||= Date.now();
    else if (pausedAt) { startedAt += Date.now() - pausedAt; pausedAt = 0; }
+ }
+ if (!isReplay && pages && !resumable(o.status) && o.run_id === liveSessionId) liveSessionId = '';
+ if (!isReplay && !entering && observation?.run_id === o.run_id && observation.challenge &&
+     (observation.challenge.id !== o.challenge?.id || !resumable(o.status))) {
+   gridId = '';
+   if (pages) discardDraft(o.run_id);
  }
  if (isReplay || tuckedChallenge?.run !== o.run_id || tuckedChallenge.id !== o.challenge?.id) tuckedChallenge = null;
  observation=o;if(!isReplay)journey.observe(o);renderer.set(o);
@@ -303,8 +344,14 @@ function render(){
  $('#agent-detail').textContent=translateText(isReplay?`第 ${replayIndex+1} / ${replayFrames.length} 帧`:o?.actor==='agent'?'仅使用公开 Observation / Action 接口':o?.actor==='human'?'键盘、鼠标或触控操作':'人类与 Agent，共享同一个世界');
  $('#agent-status').textContent=translateText(isReplay?`正在回看 · 序号 ${o?.seq}`:o?.status==='FINISHED'?'远征完成 · 传送门已点亮':o?.status==='PAUSED'?'已暂停，世界等待你的下一步':o?.status==='FAILED'?'预算已耗尽 · 本次运行结束':o?.status==='CANCELLED'?'本次运行已结束':busy?'正在执行动作…':auto?'正在探索 · 实时记录每一步':o?.actor==='agent'?'Agent 待命 · 点击继续或单步':o?'等待你的下一步行动':'选择一种方式，开启远征');
  $('#metric-actions').innerHTML=localizeHTML(`${o?.remaining_budget.actions??0} <small>/ ${o?.remaining_budget.max_actions??200}</small>`);
- const canControl=!!o&&['RUNNING','PAUSED'].includes(o.status);$<HTMLButtonElement>('#pause').disabled=!canControl&&!isReplay;$<HTMLButtonElement>('#step').disabled=busy||(!isReplay&&(!canControl||o?.actor!=='agent'));
- $('#pause').innerHTML=localizeHTML(icon(auto||!isReplay&&o?.status==='RUNNING'&&o.actor==='human'?'pause':'play')+(auto||!isReplay&&o?.status==='RUNNING'&&o.actor==='human'?' 暂停':' 继续'));
+ const canControl = !!o && resumable(o.status);
+ const atEnd = isReplay && replayIndex >= replayFrames.length - 1;
+ const playing = auto || (!isReplay && o?.status === 'RUNNING' && o.actor === 'human');
+ const pause = $<HTMLButtonElement>('#pause');
+ pause.disabled = isReplay ? replayFrames.length < 2 : !canControl;
+ $<HTMLButtonElement>('#step').disabled = busy || (isReplay ? atEnd : !canControl || o?.actor !== 'agent');
+ const playbackLabel = atEnd ? '重新播放' : playing ? '暂停' : '继续';
+ pause.innerHTML = icon(playing && !atEnd ? 'pause' : 'play') + translateText(playbackLabel);
  $('#takeover').hidden=!o||o.actor!=='agent'||isReplay||!canControl;$('#end-run').hidden=!canControl||isReplay;
  renderLog();
  if(o?.challenge){if(!tuckedChallenge && (panelType===''||panelType==='challenge'))challengePanel(o.challenge);}
@@ -420,7 +467,7 @@ function restoreAnswer(value: string) {
 
 function interact() {
   if (!observation) { home(); return; }
-  if (observation.status === 'PAUSED' && manualAdventure && !isReplay) { void control('resume'); return; }
+  if (observation.status === 'PAUSED' && observation.actor === 'human' && !isReplay) { void control('resume'); return; }
   if (observation.challenge) { resumeChallenge(); return; }
   const target = nearbyEntity(observation.world_view);
   if (target) void walk(target.position, target);
@@ -433,9 +480,33 @@ renderer.onEntity = id => {
 };
 renderer.onTile = p => { if (!observation) home(); else void walk(p); };
 function gridHtml(matrix:number[][],editable=false){return `<div class="pixel-grid" style="--cols:${matrix[0].length}">${matrix.flatMap((row,y)=>row.map((v,x)=>editable?`<button type="button" class="grid-cell color-${v}" data-cell="${x},${y}" aria-label="第 ${y+1} 行第 ${x+1} 列" aria-pressed="${v===1}"></button>`:`<span class="grid-cell color-${v}"></span>`)).join('')}</div>`;}
+function mazeMarkup(c: Challenge, readOnly: boolean) {
+ const [playerX, playerY] = c.state.position;
+ const [exitX, exitY] = c.data.goal;
+ const visited = new Set(c.state.visited.map(([x, y]: number[]) => `${x},${y}`));
+ const cells = c.data.map.flatMap((row: number[], y: number) => row.map((wall, x) => {
+   const player = playerX === x && playerY === y;
+   const goal = exitX === x && exitY === y;
+   const classes = [wall && 'wall', player && 'player', goal && 'goal', visited.has(`${x},${y}`) && 'visited'];
+   return `<span class="maze-cell ${classes.filter(Boolean).join(' ')}">${goal ? icon(player ? 'check' : 'gem') : ''}</span>`;
+ })).join('');
+ const directions = [['up','上'], ['left','左'], ['down','下'], ['right','右']];
+ return `<div class="maze-board">
+    <div class="maze">${cells}</div>
+    <div class="maze-controls">${directions.map(([direction, label]) =>
+      `<button type="button" class="button compact" data-navigate="${direction}" aria-label="${label}" ${readOnly ? 'disabled' : ''}>${icon('chevron')}</button>`
+    ).join('')}</div>
+  </div>`;
+}
 function challengePanel(c:Challenge){
  const readOnly=isReplay||observation?.actor!=='human'||observation.status!=='RUNNING';
- if(gridId!==c.id){gridId=c.id;grid=Array.from({length:c.data.height??3},()=>Array(c.data.width??3).fill(0));}
+ // A restored run may render once while paused, before its controls are enabled.
+ const draftRun = pages && !isReplay && observation?.actor === 'human' && c.evaluation_label === 'GEB_NATIVE' ? observation.run_id : '';
+ const draft = draftRun ? loadDraft(draftRun, c) : undefined;
+ if (c.kind === 'grid' && gridId !== c.id) {
+   gridId = c.id;
+   grid = Array.isArray(draft) ? draft : Array.from({length:c.data.height}, () => Array(c.data.width).fill(0));
+ }
  // Preserve user edits when a failed request updates the same challenge.
  const form = panelType === 'challenge' ? dialog.querySelector<HTMLFormElement>('#challenge-form') : null;
  const previous = form ? new FormData(form).get('answer') : null;
@@ -448,20 +519,39 @@ function challengePanel(c:Challenge){
  else if(c.kind==='choice'){body=`<pre class="code-block">${esc(c.data.code)}</pre><div class="choices">${c.data.options.map((v:any)=>`<label><input type="radio" name="answer" value="${esc(v.id)}" ${readOnly?'disabled':''} required><code>${esc(v.text)}</code></label>`).join('')}</div>`;}
  else if(c.kind==='tool'){body=`<pre class="code-block">${esc(JSON.stringify(c.data.schema,null,2))}</pre><label class="field-label" for="tool-json">工具调用 JSON</label><textarea id="tool-json" name="answer" rows="7" spellcheck="false" ${readOnly?'disabled':''}>${esc(JSON.stringify(c.data.template,null,2))}</textarea>`;}
  else if(c.kind==='browser'){body=`<div class="shop-header">THE WEB BAZAAR <span>远征补给商店</span></div><div class="product-grid">${c.data.products.map((p:any)=>`<article class="product">${icon('bag')}<h3>${esc(p.name)}</h3><p>${p.capacity} L <span>◈ ${p.price}</span></p><button type="button" class="button compact ${c.state.cart.includes(p.id)?'selected':''}" data-product="${p.id}" ${readOnly||c.state.cart.includes(p.id)?'disabled':''}>${c.state.cart.includes(p.id)?'已加入':'加入清单'}</button></article>`).join('')}</div><button type="button" class="text-button" id="clear-cart" ${readOnly?'disabled':''}>清空清单 (${c.state.cart.length})</button>`;}
- else if(c.kind==='exploration'){body=`<div class="maze">${c.data.map.flatMap((row:number[],y:number)=>row.map((v:number,x:number)=>`<span class="maze-cell ${v?'wall':''} ${c.state.position[0]===x&&c.state.position[1]===y?'player':''} ${x===c.data.goal[0]&&y===c.data.goal[1]?'goal':''}">${c.state.position[0]===x&&c.state.position[1]===y?icon('robot'):x===c.data.goal[0]&&y===c.data.goal[1]?icon('gem'):''}</span>`)).join('')}</div><div class="maze-controls">${['up','left','down','right'].map((d,i)=>`<button type="button" class="button compact" data-navigate="${d}" aria-label="${['上','左','下','右'][i]}" ${readOnly?'disabled':''}>${['▲','◀','▼','▶'][i]}</button>`).join('')}</div>`;}
- showPanel('challenge',`${panelHeader(`${esc(c.pack.toUpperCase())} · ${c.evaluation_label==='GEB_NATIVE'?'ORIGINAL QUEST':'IMPORTED TASK'}`,(c.evaluation_label==='GEB_NATIVE'?esc(c.title):`<span translate="no">${esc(c.title)}</span>`))}<div class="challenge-meta"><span class="native-badge">${esc(c.evaluation_label)}</span><span>尝试 ${c.attempts} 次</span>${readOnly?'<span class="tiny-tag">只读观察</span>':''}</div><p class="challenge-prompt" ${c.evaluation_label==='GEB_NATIVE'?'':'translate="no"'}>${esc(c.prompt)}</p><form id="challenge-form">${typeof c.data.evaluator_note==='string'?`<p class="setup-note">${esc(c.data.evaluator_note)}</p>`:''}${body}<div class="challenge-feedback" role="status" ${initial ? 'hidden' : ''}>${esc(observation?.message)}</div><div class="challenge-footer">${!isReplay&&observation?.actor==='agent'?'<button type="button" class="text-button" id="challenge-pause">'+(observation.status==='PAUSED'?'继续 Agent':'暂停 Agent')+'</button>':''}<button type="button" class="text-button" id="hint" ${readOnly||observation?.mode!=='adventure'?'disabled':''}>${icon('book')} 提示 (${observation?.remaining_budget.tool_calls??0}/3)</button><button class="button primary" type="submit" ${readOnly||busy?'disabled':''}>${icon('check')} 验证${c.kind==='switches'?'设备':'答案'}</button></div></form>${!readOnly&&observation?.mode==='adventure'?'<button class="text-button leave-challenge" id="leave-challenge">离开挑战，返回地图</button>':''}`,c.kind==='arc');
+ else if(c.kind==='exploration') body = mazeMarkup(c, readOnly);
+ let feedback = initial ? '' : observation?.message;
+ if (c.kind === 'exploration' && !readOnly && (initial || feedback === '机关位置已更新')) {
+   const [x, y] = c.state.position;
+   feedback = x === c.data.goal[0] && y === c.data.goal[1]
+     ? '已抵达出口，点击验证答案。' : '用方向键、WASD 或屏幕上的箭头移动。';
+ }
+ showPanel('challenge',`${panelHeader(`${esc(c.pack.toUpperCase())} · ${c.evaluation_label==='GEB_NATIVE'?'ORIGINAL QUEST':'IMPORTED TASK'}`,(c.evaluation_label==='GEB_NATIVE'?esc(c.title):`<span translate="no">${esc(c.title)}</span>`))}<div class="challenge-meta"><span class="native-badge">${esc(c.evaluation_label)}</span><span>尝试 ${c.attempts} 次</span>${readOnly?'<span class="tiny-tag">只读观察</span>':''}</div><p class="challenge-prompt" ${c.evaluation_label==='GEB_NATIVE'?'':'translate="no"'}>${esc(c.prompt)}</p><form id="challenge-form">${typeof c.data.evaluator_note==='string'?`<p class="setup-note">${esc(c.data.evaluator_note)}</p>`:''}${body}<div class="challenge-feedback" role="status" ${feedback ? '' : 'hidden'}>${esc(feedback)}</div><div class="challenge-footer">${!isReplay&&observation?.actor==='agent'?'<button type="button" class="text-button" id="challenge-pause">'+(observation.status==='PAUSED'?'继续 Agent':'暂停 Agent')+'</button>':''}<button type="button" class="text-button" id="hint" ${readOnly||observation?.mode!=='adventure'?'disabled':''}>${icon('book')} 提示 (${observation?.remaining_budget.tool_calls??0}/3)</button><button class="button primary" type="submit" ${readOnly||busy?'disabled':''}>${icon('check')} 验证${c.kind==='switches'?'设备':'答案'}</button></div></form>${!readOnly&&observation?.mode==='adventure'?'<button class="text-button leave-challenge" id="leave-challenge">离开挑战，返回地图</button>':''}`,c.kind==='arc');
  if(c.kind==='arc')mountArc(c,dialog,()=>challengePanel(c),toast);
  if (typeof previous === 'string') restoreAnswer(previous);
+ else if (typeof draft === 'string') restoreAnswer(draft);
+ if (draftRun && !readOnly) {
+   $('#challenge-form').oninput = event => {
+     const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+     if (input.name === 'answer') saveDraft(draftRun, c.id, input.value);
+   };
+ }
  if (c.evaluation_label === 'GEB_NATIVE' && ['supply','runes','control'].includes(c.id)) {
    dialog.querySelector<HTMLElement>('.modal-heading')!.dataset.trial = c.id;
  }
- dialog.querySelectorAll<HTMLButtonElement>('[data-cell]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.cell!.split(',').map(Number);grid[y][x]=grid[y][x]?0:1;b.className=`grid-cell color-${grid[y][x]}`;b.setAttribute('aria-pressed',String(!!grid[y][x]));});
+ dialog.querySelectorAll<HTMLButtonElement>('[data-cell]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.cell!.split(',').map(Number);grid[y][x]=grid[y][x]?0:1;b.className=`grid-cell color-${grid[y][x]}`;b.setAttribute('aria-pressed',String(!!grid[y][x]));if(draftRun)saveDraft(draftRun,c.id,grid);});
  dialog.querySelectorAll<HTMLButtonElement>('[data-switch]').forEach(b=>b.onclick=()=>void act({type:'task_action',params:{name:'toggle',args:{switch:b.dataset.switch}}}));
  dialog.querySelectorAll<HTMLButtonElement>('[data-product]').forEach(b=>b.onclick=()=>void act({type:'task_action',params:{name:'add_to_cart',args:{id:b.dataset.product}}}));
  dialog.querySelectorAll<HTMLButtonElement>('[data-navigate]').forEach(b=>b.onclick=()=>void act({type:'task_action',params:{name:'navigate',args:{direction:b.dataset.navigate}}}));
  dialog.querySelector<HTMLButtonElement>('#clear-cart')?.addEventListener('click',()=>void act({type:'task_action',params:{name:'clear_cart',args:{}}}));
  dialog.querySelector('#challenge-pause')?.addEventListener('click',()=>void control(observation?.status==='PAUSED'?'resume':'pause'));
- $('#hint').onclick=()=>void act({type:'use_tool',params:{tool_id:'hint',args:{}}});dialog.querySelector('#leave-challenge')?.addEventListener('click',()=>void act({type:'task_action',params:{name:'leave',args:{}}}));
+ const hints = observation!.remaining_budget;
+ const hintButton = $<HTMLButtonElement>('#hint');
+ if (hints.tool_calls >= hints.max_tools) {
+   hintButton.disabled = true;
+   hintButton.textContent = translateText('提示已用完');
+ }
+ hintButton.onclick=()=>void act({type:'use_tool',params:{tool_id:'hint',args:{}}});dialog.querySelector('#leave-challenge')?.addEventListener('click',()=>void act({type:'task_action',params:{name:'leave',args:{}}}));
  $('#challenge-form').onsubmit=e=>{e.preventDefault();if(readOnly)return;let answer:unknown=null;try{if(c.kind==='arc')answer=arcAnswer(c);else if(c.kind==='grid')answer=grid;else if(c.kind==='tool')answer=JSON.parse($<HTMLTextAreaElement>('#tool-json').value);else if(c.kind==='choice')answer=(new FormData($('#challenge-form') as HTMLFormElement)).get('answer');else if(c.kind==='number'||c.kind==='text')answer=$<HTMLInputElement>('#answer-input').value;if(c.evaluation_label==='GEB_NATIVE'&&c.kind==='text'&&typeof answer==='string'){const names:Record<string,Record<string,string>>={research:{'silver sail':'银帆号'},'research-2':{'egret':'白鹭号'},'research-3':{'far horizon':'远望号'}};answer=names[c.id]?.[answer.trim().toLowerCase()]??answer;}void act({type:'submit_answer',params:{answer}});}catch{toast('请填写有效的 JSON 工具调用。');}};
 }
 function setup() {
@@ -543,7 +633,9 @@ function worlds() {
 }
 function confirmZone(world:string) {
  selectedWorld=world;
- showPanel('zone',`${panelHeader('NEW EXPEDITION',esc(packs.find(p=>p.id===selectedWorld)!.zone))}<p class="modal-intro">开启一场独立远征，与导师交谈后前往区域试炼。当前运行会结束并保留记录。</p><div class="welcome-actions"><button class="button primary" id="zone-human">${icon('user')} 亲自探索</button><button class="button" id="zone-agent">${icon('robot')} Agent 远征</button></div>`);$('#zone-human').onclick=()=>void start('human');$('#zone-agent').onclick=setup;
+ const intro = pages ? '与导师交谈后前往区域试炼。未完成的个人冒险会暂停，可从「记录」继续。' :
+   '开启一场独立远征，与导师交谈后前往区域试炼。当前运行会结束并保留记录。';
+ showPanel('zone',`${panelHeader('NEW EXPEDITION',esc(packs.find(p=>p.id===selectedWorld)!.zone))}<p class="modal-intro">${intro}</p><div class="welcome-actions"><button class="button primary" id="zone-human">${icon('user')} 亲自探索</button><button class="button" id="zone-agent">${icon('robot')} Agent 远征</button></div>`);$('#zone-human').onclick=()=>void start('human');$('#zone-agent').onclick=setup;
 }
 function taskCatalog(pack=''){
  showPanel('worlds',`${panelHeader('BENCHMARK LIBRARY','源任务目录')}<div id="task-catalog"></div>`,true);
@@ -558,23 +650,131 @@ function setupImported(task:ImportedTask){
 }
 function inventory(){const p=observation?.progress;showPanel('inventory',`${panelHeader('ADVENTURER INVENTORY','远征背包')}<div class="inventory-stats"><div><span>等级</span><strong>${1+Math.floor((p?.xp??0)/300)}</strong></div><div><span>经验</span><strong>${p?.xp??0} <small>XP</small></strong></div><div><span>金币</span><strong>${p?.coins??0}</strong></div></div><button class="text-button" data-open-journey>${pages?'失联的航路':'查看航路信标与归航者徽记'}</button><h3>收集的符文</h3><div class="inventory-list">${p?.inventory.length?p.inventory.map(s=>`<div>${icon('gem')}<strong>${esc(s)}</strong><span>已获得</span></div>`).join(''):'<p class="empty-state">完成挑战后，你的第一枚符文就会出现在这里。</p>'}</div><div class="setup-note">符文与经验用于冒险进度，不影响任何 Benchmark 判定。</div>`);}
 async function showResults(){if(!observation||isReplay)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation.run_id!==id)return;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);const win=r.status==='FINISHED';showPanel('results',`${panelHeader('EXPEDITION COMPLETE',win?'传送门，再次点亮。':'每一步探索，都有价值。')}<div class="result-emblem ${win?'':'muted'}">${icon(win?'gem':'flag')}</div><p class="result-message">${win?(observation.world_view.id==='guild'?'传送门恢复了能量，远征队的回声却没有回来。艾琳正在等待你，一起查明失联航路的去向。':pages && observation.world_view.id==='arc3'?'艾琳：回讯到了！他们已经看见公会的灯光，正沿着你接通的航路回家。':observation.world_view.id==='arc12'?'三段拓印已经复原。把它们交给艾琳，找出失联信标的位置；门后的规则，需要你亲自探索。':'你完成了这次远征。新的世界正在传送门另一端等待。'):r.status==='FAILED'?'本次运行已达到预算限制。调整策略，开启下一场远征。':'本次运行已结束，完整行动记录已保存。'}</p><div class="challenge-meta"><span class="native-badge">${esc(r.evaluation_label)}</span><span>${r.provenance.assisted?'有人工接管或提示辅助':'无额外辅助'}</span></div><div class="result-grid"><div><span>获得经验</span><strong>${r.game_score.xp} <small>XP</small></strong></div><div><span>行动数</span><strong>${r.metrics.game_actions}</strong></div><div><span>耗时</span><strong>${formatTime(r.metrics.latency_ms)}</strong></div><div><span>模型费用</span><strong>$${r.metrics.cost_usd.toFixed(4)}</strong></div></div><p class="result-provenance">验证器 ${esc(r.provenance.evaluator_version)} · ${esc(r.provenance.model)}<br>${r.evaluation_label==='UNVERIFIED'?'源任务的本地协议结果，未认证为官方兼容成绩。':'原创冒险结果，不计入官方 Benchmark 排名。'}</p><div class="welcome-actions">${win&&(pages?['guild','arc12','arc3']:['guild','arc12']).includes(observation.world_view.id)&&!observation.task?'<button class="button primary" data-open-journey>回公会推进主线</button>':''}<button class="button" id="results-worlds">${icon('map')} 继续探索</button><button class="button" id="results-replay">${icon('history')} 回看远征</button><button class="icon-button" id="result-export" title="导出结果 JSON">${icon('download')}</button></div>`);$('#results-worlds').onclick=worlds;$('#results-replay').onclick=()=>void loadReplay(observation!.run_id);$('#result-export').onclick=()=>download(r,`${r.run_id}-result.json`);}catch(e){toast((e as Error).message);}}
-async function library(){try{const runs=await api('/runs');showPanel('library',`${panelHeader('RUN LIBRARY','每一场远征，都有迹可循')}<label class="sr-only" for="run-search">搜索运行记录</label><input id="run-search" placeholder="搜索区域、操作者或运行 ID"><div id="run-list" class="run-list"></div>`,true);
- const draw=()=>{const q=$<HTMLInputElement>('#run-search').value.toLowerCase();$('#run-list').innerHTML=localizeHTML(runs.filter((r:any)=>`${r.world} ${r.actor} ${r.run_id}`.toLowerCase().includes(q)).map((r:any)=>`<article class="run-row"><span class="run-icon">${icon(r.actor==='agent'?'robot':'user')}</span><div><strong>${esc(r.world==='guild'?'The Guild':packs.find(p=>p.id===r.world)?.zone??r.world)}</strong><small>${new Date(r.started_at).toLocaleString(formatLocale)} · ${r.actions} 步 · ${esc(r.status)}</small><small>${esc(r.run_id.slice(0,20))}…</small></div><span class="native-badge">${esc(r.evaluation_label)}</span><button class="button compact" data-replay="${r.run_id}" ${credentials[r.run_id]?'':'disabled'}>${icon('history')} 回放</button><button class="icon-button" data-export="${r.run_id}" title="导出回放" ${credentials[r.run_id]?'':'disabled'}>${icon('download')}</button></article>`).join('')||'<div class="empty-state">还没有匹配的运行记录。</div>');dialog.querySelectorAll<HTMLButtonElement>('[data-replay]').forEach(b=>b.onclick=()=>void loadReplay(b.dataset.replay!));dialog.querySelectorAll<HTMLButtonElement>('[data-export]').forEach(b=>b.onclick=async()=>{try{const r=await api(`/sessions/${b.dataset.export}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[b.dataset.export!]}`});download(r,`${b.dataset.export}-replay.json`);}catch(e){toast((e as Error).message);}});};draw();$('#run-search').oninput=draw;}catch(e){toast((e as Error).message);}}
-async function loadReplay(id:string){try{auto=false;generation++;stopWalking();const data=await api(`/sessions/${id}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[id]}`});replayFrames=data.frames;replayElapsed=replayTimes(data);if(!replayFrames.length){toast('该运行还没有可回放事件。');return;}if(observation&&!isReplay&&['RUNNING'].includes(observation.status))await control('pause');isReplay=true;currentToken=credentials[id];resetArcDrafts();gridId='';replayIndex=0;frames=[];seenSeq.clear();elapsedFinal=0;closePanel();replayFrame();toast('回放已加载，通过继续 / 单步按钮控制播放。');}catch(e){toast((e as Error).message);}}
+interface RunSummary {
+  run_id: string;
+  world: string;
+  actor: string;
+  status: string;
+  started_at: string | number;
+  actions: number;
+  evaluation_label: string;
+}
+async function library() {
+  try {
+    const runs: RunSummary[] = await api('/runs');
+    if (pages) mergeCredentials();
+    showPanel('library', `${panelHeader('THE GUILD','运行记录')}
+      <label class="sr-only" for="run-search">搜索运行记录</label>
+      <div class="run-tools">
+        <input id="run-search" type="search" title="搜索区域、操作者或运行 ID" placeholder="搜索区域、操作者或运行 ID">
+        <div id="run-pager" hidden>
+          <button class="icon-button" id="run-prev" aria-label="上一页">${icon('chevron')}</button>
+          <span role="status"></span>
+          <button class="icon-button" id="run-next" aria-label="下一页">${icon('chevron')}</button>
+        </div>
+      </div>
+      <div id="run-list" class="run-list"></div>`, true);
+    const list = $('#run-list');
+    const names: Record<string,string> = {
+      RUNNING:'进行中', PAUSED:'已暂停', FINISHED:'已通关', CANCELLED:'已结束', FAILED:'未通过',
+    };
+    const search = $<HTMLInputElement>('#run-search');
+    const entries = runs.map(run => {
+      const pack = packs.find(p => p.id === run.world);
+      const zone = run.world === 'guild' ? 'The Guild' : pack?.zone ?? run.world;
+      const region = run.world === 'guild' ? '公会大厅' : pack?.subtitle.split(' · ')[0] ?? zone;
+      const name = formatLocale === 'zh-CN' ? region : zone;
+      const actor = run.actor === 'human' ? '冒险者' : 'Agent';
+      const status = names[run.status] ?? run.status;
+      const chapter = run.world === 'arc3' ? '折返迷廊' : run.world === 'arc12' ? '镜像遗迹' : '';
+      const terms = [run.world, region, zone, chapter, run.actor, actor, status, run.status, run.run_id];
+      const keywords = terms.flatMap(term => [term, translateText(term)]).join(' ').toLowerCase();
+      return {run, name, status, keywords};
+    });
+    const pager = $('#run-pager');
+    const prev = $<HTMLButtonElement>('#run-prev');
+    const next = $<HTMLButtonElement>('#run-next');
+    let offset = 0;
+    const draw = () => {
+      const query = search.value.trim().toLowerCase();
+      const matches = entries.filter(entry => entry.keywords.includes(query));
+      const compact = innerWidth <= 620;
+      // Reserve room for the header and search tools. On phones each run
+      // places its actions on a second line.
+      const rows = compact ? (innerHeight - 154) / 136 : (innerHeight - 238) / 119;
+      const size = Math.max(1, pages ? Math.floor(rows) : matches.length);
+      const count = Math.ceil(matches.length / size);
+      offset = Math.max(0, Math.min(Math.floor(offset / size), count - 1)) * size;
+      pager.hidden = count < 2;
+      search.placeholder = compact ? translateText('搜索记录') : search.title;
+      prev.disabled = offset === 0;
+      next.disabled = offset + size >= matches.length;
+      pager.querySelector('span')!.textContent = `${1 + offset / size} / ${count}`;
+      prev.onclick = () => { offset -= size; draw(); };
+      next.onclick = () => { offset += size; draw(); };
+      list.innerHTML = localizeHTML(matches.slice(offset, offset + size).map(({run, name, status}) => {
+        const id = esc(run.run_id);
+        const available = !!credentials[run.run_id];
+        const resume = pages && available && resumable(run.status);
+        return `<article class="run-row">
+          <span class="run-icon">${icon(run.actor === 'agent' ? 'robot' : 'user')}</span>
+          <div><strong>${esc(name)}</strong>
+            <small>${new Date(run.started_at).toLocaleString(formatLocale)} · ${run.actions} 步 · ${esc(status)}</small>
+            <small>${id.slice(0,20)}…</small>
+          </div>
+          <span class="native-badge">${esc(run.evaluation_label)}</span>
+          <span class="run-actions">
+            ${resume ? `<button class="button primary compact" data-resume="${id}">继续</button>` : ''}
+            <button class="button compact" data-replay="${id}" ${available ? '' : 'disabled'}>${icon('history')} 回放</button>
+            <button class="icon-button" data-export="${id}" title="导出回放" ${available ? '' : 'disabled'}>${icon('download')}</button>
+          </span>
+        </article>`;
+      }).join('') || '<div class="empty-state">还没有匹配的运行记录。</div>');
+    };
+    list.onclick = async event => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('button');
+      if (!button || button.disabled) return;
+      const {resume, replay, export: id} = button.dataset;
+      if (resume) return restoreLast(resume);
+      if (replay) return loadReplay(replay);
+      if (id) {
+        try {
+          const data = await api(`/sessions/${id}/replay`, 'GET', undefined, {Authorization:`Bearer ${credentials[id]}`});
+          download(data, `${id}-replay.json`);
+        } catch (error) { toast((error as Error).message); }
+      }
+    };
+    draw();
+    search.oninput = () => { offset = 0; draw(); };
+    if (pages) resizeLibrary = draw;
+  } catch (error) { toast((error as Error).message); }
+}
+async function loadReplay(id:string){try{auto=false;generation++;stopWalking();const data=await api(`/sessions/${id}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[id]}`});replayFrames=data.frames;replayElapsed=replayTimes(data);if(!replayFrames.length){toast('该运行还没有可回放事件。');return;}if(observation&&!isReplay&&['RUNNING'].includes(observation.status))await control('pause');isReplay=true;currentToken=credentials[id];resetArcDrafts();gridId='';replayIndex=0;frames=[];seenSeq.clear();elapsedFinal=0;closePanel();replayFrame();toast(replayFrames.length === 1 ? '这份记录只有起始画面。' : '回放已加载，通过继续 / 单步按钮控制播放。');}catch(e){toast((e as Error).message);}}
 async function restoreLast(requestedId?:string){
  if (entering) return;
- const id=requestedId??localStorage.getItem(saveKey('lastRun'));if(!id||!credentials[id]){toast('此浏览器没有可恢复的会话凭据。');return;}
+ const id=requestedId ?? liveSessionId;if(!id||!credentials[id]){toast('此浏览器没有可恢复的会话凭据。');return;}
  entering = true;
  dialog.setAttribute('aria-busy', 'true');
  auto=false;generation++;stopWalking();
- try{currentToken=credentials[id];const [o,r,replay]=await Promise.all([api(`/sessions/${id}/observation`),api(`/sessions/${id}/results`),api(`/sessions/${id}/replay`)]);
+ try {
+  const auth = {Authorization: `Bearer ${credentials[id]}`};
+  const fetchRun = (path:string) => api(`/sessions/${id}/${path}`, 'GET', undefined, auth);
+  const [o,r,replay] = await Promise.all([fetchRun('observation'),fetchRun('results'),fetchRun('replay')]);
+  if (pages && liveSessionId !== id) await leaveCurrentRun();
+  currentToken = credentials[id];
+  selectedWorld = o.world_view.id;
+  if (isReplay || observation?.run_id !== id) {
+    gridId = '';
+    resetArcDrafts();
+  }
+  tuckedChallenge = null;
   manualAdventure = r.provenance.initial_actor === 'human' && !o.task && o.mode === 'adventure';
   pausedAt = manualAdventure && o.status === 'PAUSED' ? Date.now() : 0;
   isReplay=false;liveSessionId=id;localStorage.setItem(saveKey('lastRun'),id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
   $('#agent-name').dataset.model=r.provenance.model==='builtin-rule-agent-v1'?'本地规则 Agent':r.provenance.model;
   closePanel();
   accept(o,[]);
-  if (manualAdventure && o.status === 'PAUSED') await control('resume');
+  if (o.actor === 'human' && o.status === 'PAUSED') await control('resume');
   else if (o.status === 'RUNNING' && o.actor === 'agent') toast('已恢复上次远征。Agent 需点击继续才会执行。');
   else if (!o.challenge) toast('已载入上次运行。');
  }catch(e){toast((e as Error).message);}
@@ -587,7 +787,26 @@ function replayFrame(){const f=replayFrames[replayIndex];if(!f)return;
   if(challenge.kind==='grid'&&Array.isArray(f.action.params.answer)){const answer=f.action.params.answer as unknown[];if(answer.length===challenge.data.height&&answer.every(row=>Array.isArray(row)&&row.length===challenge.data.width&&row.every(v=>v===0||v===1))){gridId=challenge.id;grid=structuredClone(answer as number[][]);}}
  }
 elapsedFinal=replayElapsed[replayIndex];accept(f.observation,f.events,f.action);}
-async function playReplay(){auto=true;const g=++generation;while(auto&&isReplay&&g===generation&&replayIndex<replayFrames.length-1){await sleep(Number($<HTMLSelectElement>('#speed').value));if(!auto||g!==generation)break;replayIndex++;replayFrame();}if(g===generation){auto=false;render();}}
+async function playReplay() {
+  if (replayFrames.length < 2) return;
+  const ticket = ++generation;
+  auto = true;
+  if (replayIndex === replayFrames.length - 1) {
+    replayIndex = 0;
+    frames = [];
+    seenSeq.clear();
+    gridId = '';
+    resetArcDrafts();
+    replayFrame();
+  } else render();
+  while (auto && ticket === generation && isReplay && replayIndex < replayFrames.length - 1) {
+    await sleep(Number($<HTMLSelectElement>('#speed').value));
+    if (!auto || ticket !== generation) return;
+    replayIndex++;
+    if (replayIndex === replayFrames.length - 1) auto = false;
+    replayFrame();
+  }
+}
 function download(data:unknown,name:string){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function formatTime(ms:number){const sec=Math.floor(ms/1000);return `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;}
 document.querySelectorAll<HTMLButtonElement>('[data-open]').forEach(b=>b.onclick=()=>{switch(b.dataset.open){case'home':home();break;case'game':if(dialog.open)closePanel();if(!observation)home();else $('#world').focus();break;case'worlds':worlds();break;case'inventory':inventory();break;case'library':void library();break;case'settings':setup();break;}});
@@ -613,8 +832,7 @@ function move(dx: number, dy: number) {
   if (o?.actor === 'human' && !o.challenge) {
     const { player } = o.world_view;
     const target = nearbyEntity(o.world_view);
-    if (target && target.position.x === player.x + dx && target.position.y === player.y + dy
-        && interactionLabel(o, target)) return;
+    if (target && target.position.x === player.x + dx && target.position.y === player.y + dy) return;
   }
   void act({type:'move',params:{dx,dy}});
 }
@@ -645,13 +863,23 @@ const moves: Record<string, [number,number]> = {
   a:[-1,0], ArrowLeft:[-1,0], d:[1,0], ArrowRight:[1,0],
 };
 window.addEventListener('keydown', e => {
-  if (arcade.isOpen || corridor.isOpen || dialog.open || runDetails.open || e.defaultPrevented ||
+  if (arcade.isOpen || corridor.isOpen || runDetails.open || e.defaultPrevented ||
       e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const target = e.target as HTMLElement;
   if (target.isContentEditable || target.closest('input,textarea,select')) return;
   // Movement stays available after clicking a map control. Keep Space on
   // buttons and disclosure widgets so keyboard activation remains native.
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (dialog.open) {
+    if (panelType === 'challenge' && observation?.challenge?.kind === 'exploration' &&
+        !isReplay && observation.actor === 'human' && observation.status === 'RUNNING' && Object.hasOwn(moves, key)) {
+      e.preventDefault();
+      const [dx, dy] = moves[key];
+      const direction = dx ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      dialog.querySelector<HTMLButtonElement>(`[data-navigate="${direction}"]`)?.click();
+    }
+    return;
+  }
   if (key === ' ' && target.closest('button,summary,a')) return;
   if (Object.hasOwn(moves, key)) {
     e.preventDefault();
@@ -666,7 +894,13 @@ setInterval(()=>{$('#metric-time').textContent=translateText(formatTime(elapsedF
 // Refresh expiry/status and cost without replacing fields while the player is editing.
 setInterval(async()=>{if(arcade.isOpen||corridor.isOpen||!observation||isReplay||busy||!currentToken)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation?.run_id!==id)return;if(pages&&observation.status==='RUNNING')startedAt=Date.now()-r.metrics.latency_ms;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);if(r.evidence.last_seq>observation.seq){const o=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id&&o.seq>observation.seq)accept(o,[]);}}catch{}},4000);
 render();home();
-void(async()=>{try{const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);ready=true;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;$('#connection').textContent=translateText(pages ? '本机存档' : '本地核心已连接');$('#connection').classList.add('online');if(panelType==='home')home();}catch{$('#connection').textContent=translateText('核心未连接');$('#connection').classList.add('offline');if(panelType==='home')home();}})();
+void(async()=>{try{const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);
+  if (pages && liveSessionId) {
+    const { getSession } = await import('./browser-store');
+    const saved = await getSession(liveSessionId);
+    if (!saved || !resumable(saved.game.status)) liveSessionId = '';
+  }
+  ready=true;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;$('#connection').textContent=translateText(pages ? '本机存档' : '本地核心已连接');$('#connection').classList.add('online');if(panelType==='home')home();}catch{$('#connection').textContent=translateText('核心未连接');$('#connection').classList.add('offline');if(panelType==='home')home();}})();
 
 if (pages && 'serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(() => { /* Play online if offline caching is unavailable. */ });
