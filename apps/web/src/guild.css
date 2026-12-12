@@ -6,10 +6,6 @@
   --parchment: #fff2d6;
   --brass: #ffcf79;
   --subtext: #bac9d5;
-  --gap: clamp(14px, 1.5vw, 24px);
-  --map-width: clamp(640px, (100svh - 252px) * 4 / 3, 1024px);
-  --sidebar: clamp(318px, 25vw, 376px);
-  --frame: min(calc(100% - 4vw), var(--map-width) + var(--gap) + var(--sidebar));
   min-height: 100dvh;
   color: #edf1fd;
   font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -17,21 +13,14 @@
 }
 #app :is(button, select, input, textarea, canvas):focus-visible { outline-color: var(--brass); }
 .rail { background: #08112bf2; border-bottom: 1px solid #dba5624a; }
-.rail nav {
-  width: var(--frame);
-  margin: auto;
-  display: flex;
-  align-items: center;
-  gap: clamp(8px, 1.5vw, 24px);
-}
 .brand, .rail-button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
-  min-height: 64px;
+  height: 100%;
 }
-.brand { padding: 0; margin-right: 2vw; color: var(--parchment); }
+.brand { padding: 0; margin-right: 1vw; color: var(--parchment); }
 .brand b { font: bold 26px Georgia, serif; letter-spacing: .06em; }
 .brand .guild-compass { width: 38px; }
 .rail-button {
@@ -50,18 +39,7 @@
   background: var(--brass);
   box-shadow: 0 -3px 14px #ffc97a75;
 }
-.rail .connection { margin-left: auto; color: var(--subtext); }
-.play-layout {
-  width: var(--frame);
-  margin: 0 auto;
-  padding-block: var(--gap);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--sidebar);
-  grid-template-rows: auto 1fr auto;
-  gap: var(--gap);
-  align-items: start;
-}
-.game-window, .activity-panel, .hud section {
+.game-window, .map-tools, .activity-panel, .hud section {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -80,7 +58,7 @@
   align-items: center;
   gap: 9px;
 }
-.game-toolbar { min-height: 58px; padding: 8px 15px 8px 20px; gap: 9px; }
+.game-toolbar { min-width: 0; }
 .location-label { margin-right: auto; gap: 12px; flex-wrap: wrap; }
 .location-label h1, .quest-panel h3, #panel .modal-heading h2 {
   font: 600 1.45rem/1.3 Georgia, "Songti SC", "SimSun", serif;
@@ -129,8 +107,8 @@
   outline-offset: -3px;
 }
 .map-message {
-  min-height: 50px;
-  padding: 6px 18px;
+  min-height: 54px;
+  padding: 6px 14px;
   border-bottom: 1px solid var(--border);
   background: #101f40;
   font-size: .9375rem;
@@ -153,7 +131,7 @@
 }
 #app .map-message .text-button:hover { color: #281906; filter: brightness(1.08); }
 #app .map-message .text-button:active { transform: translateY(1px); box-shadow: none; }
-.game-controlbar { min-height: 46px; padding: 4px 18px; justify-content: space-between; }
+.game-controlbar { min-height: 40px; padding: 3px 14px; justify-content: space-between; }
 .key-hints, #coordinates { font-size: .75rem; color: var(--subtext); }
 .key-hints { gap: 4px; }
 .key-hints span { padding: 0 8px; }
@@ -222,8 +200,6 @@ kbd {
   #interaction-prompt svg { display: block; }
 }
 
-.hud { grid-row: 1 / span 2; grid-column: 2; display: grid; gap: var(--gap); min-width: 0; }
-.hud section { padding: 18px 20px; }
 .section-heading { justify-content: space-between; min-height: 24px; }
 .section-heading h2 { color: var(--parchment); font-size: .9375rem; font-weight: 600; }
 .section-heading h2 svg { width: 18px; height: 18px; color: var(--brass); }
@@ -233,7 +209,7 @@ kbd {
   letter-spacing: .1em;
   font-weight: 600;
 }
-.quest-panel h3 { font-size: 1.25rem; margin: 17px 0 8px; }
+.quest-panel h3 { font-size: 1.25rem; margin: 10px 0 5px; }
 .quest-description, .agent-status, .log-row p, .log-empty {
   color: var(--subtext);
   font-size: .9rem;
@@ -289,7 +265,6 @@ kbd {
   overflow-wrap: anywhere;
 }
 .quest-link:disabled { color: var(--subtext); opacity: .85; cursor: default; }
-.quest-link:enabled::after { content: ''; position: absolute; inset: 0; }
 .quest-link:enabled::after { content: ""; position: absolute; inset: 0; }
 .quest-list li:has(:enabled):hover .quest-link { color: var(--brass); text-decoration: underline; }
 .quest-list small, .agent-identity small {
@@ -327,9 +302,8 @@ kbd {
   background: #203456;
   border: 1px solid #465c7b;
   border-radius: 7px;
-  margin-top: 16px;
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   font-size: .8125rem;
   text-align: left;
   color: var(--parchment);
@@ -372,18 +346,9 @@ kbd {
 .provenance-note strong { color: var(--subtext); }
 #end-run { margin-left: auto; flex: none; }
 
-@media (max-width: 1050px) {
-  .hud section { padding: 15px; }
-  .rail nav { gap: 6px; }
-  .key-hints span + span { display: none; }
-}
-@media (max-width: 900px) {
-  .rail .connection { display: none; }
-  .rail nav { justify-content: space-between; }
-  .play-layout { display: flex; flex-direction: column; align-items: stretch; }
-  .hud { grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 900px), (pointer: coarse) {
   .game-controlbar { display: none; }
-  .mobile-controls { display: flex; padding: 10px; gap: 6px; }
+  .mobile-controls { display: flex; padding: 6px 10px; gap: 6px; }
   .mobile-controls button {
     min-width: 44px;
     min-height: 44px;
@@ -398,14 +363,6 @@ kbd {
   #touch-interact { margin-left: auto; padding: 0 15px; background: #ffcf79; color: #302313; font-weight: 650; }
 }
 @media (max-width: 700px) {
-  #app { --frame: calc(100% - 24px); }
-  .rail nav { gap: 0; }
-  .brand { margin-right: 0; }
-  .brand b { display: none; }
-  .brand .guild-compass { width: 34px; }
-  .rail-button { flex-direction: column; gap: 4px; font-size: .6875rem; padding-inline: 3px; min-width: 44px; }
-  .hud { grid-template-columns: 1fr; }
-  .game-toolbar { padding: 8px 10px 8px 13px; gap: 5px; }
   .location-label { display: block; }
   .location-label h1 { font-size: 1.13rem; }
   .in-guild #world-title { width: min(28vw, 108px); height: 22px; }
@@ -440,7 +397,7 @@ kbd {
 #app .button.primary:enabled:hover { filter: brightness(1.08); }
 #app .text-button { color: #ffda95; }
 #app .text-button:enabled:hover { color: #fff2d6; }
-#panel:not([data-panel="home"]) {
+#run-details, #panel:not([data-panel="home"]) {
   background: linear-gradient(145deg, #1b2f50, #101e38 64%);
   color: #e6edf9;
   border-color: #998358;
@@ -583,12 +540,8 @@ kbd {
   #touch-interact { padding-inline: 10px; }
 }
 
-/* Human adventures keep the controls on the map and the telemetry folded. */
 #app .game-toolbar .icon-button { flex: none; color: var(--subtext); }
 #app [data-quiet][aria-pressed="true"] { color: #f5d89f; background: #34435b; border-color: #a0906d; }
-#app .run-info { min-width: 0; }
-.run-info summary { font-size: .875rem; color: var(--subtext); cursor: pointer; padding: 4px 14px 9px; }
-.run-info:not(.personal) summary, .run-info.personal :is(.agent-controls,.agent-identity,.agent-status) { display: none; }
 #map-hint { min-width: 0; }
 .quest-list li > div { flex: 1; min-width: 0; }
 .quest-list li > svg { width: 15px; margin-left: auto; color: #c5d3d3; }
@@ -611,7 +564,7 @@ html.quiet *, html.quiet *::before, html.quiet *::after {
 html.quiet .guild-sky i { display: none; }
 html.quiet .guild-sky { filter: saturate(.74) brightness(.82); }
 html.quiet #app { background: #101c2b; --brass: #edd19d; --parchment: #eee9d9; }
-html.quiet #app :is(.game-window, .activity-panel, .hud section) { background: #192b3b; box-shadow: none; }
+html.quiet #app :is(.game-window, .map-tools, .activity-panel, .hud section) { background: #192b3b; box-shadow: none; }
 html.quiet :is(#world, #corridor-map) { filter: saturate(.82) brightness(.92); }
 html.quiet #app #panel::backdrop { backdrop-filter: none; background: #0d1826f5; }
 html.quiet .stream-board { filter: saturate(.85); }

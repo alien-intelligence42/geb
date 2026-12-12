@@ -412,3 +412,29 @@ html:has(#panel[open][data-panel="home"]) { overflow: hidden; }
   .welcome:has(#resume-last) .guild-caption { display: none; }
   .welcome:has(#resume-last) .menu-actions { margin-top: 8px; }
 }
+@media (max-height: 620px) and (orientation: portrait) {
+  .welcome :is(.welcome-header, .welcome-bottom) { padding-block: 6px; }
+  .welcome .guild-caption { margin-block: 3px 6px; }
+  .welcome:has(#resume-last) .menu-rule { margin-top: 8px; }
+  .welcome .menu-actions { gap: 6px; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  .welcome .title-menu { padding-block: 4px; }
+  .welcome .guild-title { width: min(74%, 60dvh); }
+  .welcome .menu-actions, .welcome .menu-routes { gap: 4px; margin-top: 5px; }
+}
+@media (orientation: landscape) and (min-height: 581px) and (max-height: 715px) {
+  .welcome :is(.welcome-header, .welcome-bottom),
+  .welcome:has(#resume-last) :is(.welcome-header, .welcome-bottom) { padding-block: 7px; }
+  .welcome .title-menu, .welcome:has(#resume-last) .title-menu { padding-block: 8px; }
+  .welcome .guild-title { width: min(96%, 52dvh); margin: auto; }
+  .welcome .guild-caption, .welcome:has(#resume-last) .guild-caption { margin-block: 7px 12px; }
+  .welcome .menu-actions { gap: 8px; }
+  .welcome .menu-action, .welcome:has(#resume-last) .menu-action { min-height: 46px; padding-block: 6px; }
+  .welcome .menu-rule, .welcome:has(#resume-last) .menu-rule { margin-block: 12px 4px; }
+  .welcome .menu-routes button { min-height: 40px; }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .welcome:has(#resume-last) .menu-action { min-height: 36px; }
+  .welcome .menu-routes button { min-height: 32px; }
+}

@@ -50,6 +50,39 @@ async function resume(page) {
   await expect(page.locator('#world')).toBeVisible();
 }
 
+test('The map and adventure controls stay on one screen after resizing', async ({ page }) => {
+  await page.locator('#start-human').click();
+  await expect(page.locator('#meet-mentor')).toBeVisible();
+  await expect(page.locator('[data-quest-entity]')).toHaveCount(4);
+  const sizes = [
+    [1280, 720], [1366, 768, 870], [1440, 900], [1920, 1080, 1220], [1024, 768],
+    [768, 1024], [844, 390], [320, 568], [375, 667], [390, 844],
+  ];
+  for (const [width, height, minMapWidth = 0] of sizes) {
+    await test.step(`${width} × ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      const controls = ['#world', '#meet-mentor', '.journal-link', '.garden-link', '#open-details'];
+      if (width === 390) controls.push('[data-move]', '#touch-interact');
+      for (const selector of [...controls, '[data-quest-entity]']) {
+        const matches = page.locator(selector);
+        await expect(matches.first()).toBeVisible();
+        for (const item of await matches.all()) await expect(item).toBeInViewport({ ratio: 1 });
+      }
+      const map = await page.locator('#world').boundingBox();
+      expect(map.width).toBeGreaterThan(minMapWidth);
+      expect(Math.abs(map.width - map.height * 4 / 3)).toBeLessThan(1);
+      const extent = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+      expect(extent).toEqual([width, height]);
+    });
+  }
+  await page.locator('#open-details').click();
+  const details = page.locator('dialog#run-details');
+  await expect(details.locator('#event-log')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+  await expect(page.locator('#world')).toBeInViewport({ ratio: 1 });
+});
+
 test('Nearby characters offer the same action by keyboard and on the map', async ({ page }) => {
   await page.locator('#start-human').click();
   await expect(page.locator('#panel')).toBeHidden();

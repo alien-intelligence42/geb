@@ -1,0 +1,331 @@
+/* Keep the whole 16 × 12 map in view. The same frame sizes the header and
+   the play area, with room on the right for the current objective. */
+#app {
+  --bar: clamp(52px, 7.2dvh, 68px);
+  --gap: clamp(7px, 1.5dvh, 18px);
+  --play-height: calc(100dvh - var(--bar) - 2 * var(--gap));
+  --map-limit: calc((var(--play-height) - 2px) * 4 / 3 + 2px);
+  --sidebar: clamp(304px, 22vw, 400px);
+  --frame: min(100% - 2 * var(--gap), var(--map-limit) + var(--gap) + clamp(380px, 29vw, 530px));
+}
+.rail { height: var(--bar); }
+.rail-inner, .play-layout { width: var(--frame); margin-inline: auto; }
+.rail-inner, .rail nav { display: flex; align-items: center; height: 100%; }
+.rail-inner { justify-content: space-between; gap: var(--gap); }
+.rail nav { gap: clamp(4px, .7vw, 16px); }
+.location-label { flex-wrap: nowrap; min-width: 0; margin-right: 1vw; }
+.location-label h1, #map-area, .quest-panel h3, .quest-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-link { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.play-layout {
+  height: var(--play-height);
+  margin-top: var(--gap);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, min(var(--map-limit), 100% - var(--sidebar) - var(--gap))) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "map tools" "map hud";
+}
+.game-window { grid-area: map; align-self: center; }
+.map-tools { grid-area: tools; container: tools / inline-size; }
+.hud {
+  grid-area: hud;
+  min-width: 0;
+  min-height: 0;
+  container: hud / size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+@container tools (width < 540px) {
+  .key-hints span + span, .map-message > svg { display: none; }
+  .map-message { padding: 8px 12px; font-size: .875rem; line-height: 1.45; }
+  #app .map-message .text-button { padding-inline: 9px; font-size: .875rem; }
+  .game-controlbar { padding-inline: 12px; gap: 4px; }
+  #coordinates { margin-right: 5px; }
+}
+@container tools (width < 344px) {
+  #coordinates, .key-hints span { display: none; }
+  .mobile-controls { gap: 3px; padding-inline: 5px; }
+  #touch-interact { padding-inline: 7px; }
+}
+
+/* The quest has the space left after the shortcuts and playback controls.
+   Compact the supporting text first, never the map or its hit targets. */
+.hud .quest-panel {
+  flex: 1;
+  min-height: 0;
+  container: quest / size;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(8px, 2cqh, 20px) clamp(10px, 4cqw, 22px);
+}
+.quest-list {
+  flex: 1;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  margin-block: clamp(4px, 2cqh, 14px);
+}
+.quest-list li { min-width: 0; min-height: 0; padding: 0; gap: 9px; }
+.quest-list li + li { border-top: 1px solid #a8c6ff16; }
+.quest-panel h3 { flex: none; }
+.quest-panel .quest-description, .quest-list small, #map-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.quest-list small { -webkit-line-clamp: 1; }
+.quest-progress { margin-top: 10px; }
+@container quest (height < 410px) {
+  .quest-panel .quest-description, .quest-list small, #world-subtitle { display: none; }
+  .quest-panel h3 { margin: 6px 0 0; font-size: 1.1rem; }
+  .quest-progress { margin-top: 6px; gap: 4px; }
+  .quest-reward { padding-top: 8px; }
+}
+@container quest (height < 326px) {
+  .quest-reward, .quest-panel .section-heading { display: none; }
+  .quest-panel h3 { margin: 0; font-size: 1rem; }
+  .quest-progress :is(span, strong) { display: none; }
+  .quest-progress { gap: 0; }
+  .quest-check { width: 27px; height: 27px; }
+  .quest-link { font-size: .875rem; }
+}
+@container quest (height < 204px) {
+  .quest-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; margin-bottom: 0; }
+  .quest-list li, .quest-list li + li { gap: 6px; border: 0; }
+  .quest-list li > svg { display: none; }
+  .quest-link { font-size: .8125rem; line-height: 1.3; }
+}
+@container quest (height < 125px) {
+  .quest-panel h3, .quest-progress { display: none; }
+  .quest-list { margin: 0; }
+}
+.destinations { display: grid; gap: var(--gap); }
+.journal-link { margin: 0; padding-inline: 14px; font-size: .9rem; }
+#app .hud .garden-link[hidden] { display: none; }
+#app .hud .garden-link {
+  position: relative;
+  isolation: isolate;
+  height: clamp(64px, 19cqh, 170px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.hud .garden-link .meadow-view {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 74%;
+  aspect-ratio: auto;
+  background-size: cover;
+  background-position: center;
+  mask-image: linear-gradient(to right, transparent, black 48%);
+  z-index: -1;
+}
+.hud .garden-link :is(.garden-link-text, .garden-link-cta) {
+  padding: 3px 14px;
+  gap: 8px;
+  text-shadow: 0 1px 4px #030a22;
+}
+.hud .garden-link-text strong { font-size: 1rem; }
+.hud .garden-link-text span { font-size: .75rem; color: var(--parchment); }
+.hud .garden-link-cta { font-size: .8125rem; }
+.map-tools:has(.agent-panel:not([hidden])) :is(.game-controlbar, .mobile-controls) { display: none; }
+.agent-panel { padding: 12px; }
+.agent-identity { margin-block: 6px; }
+@media (max-height: 800px), (max-aspect-ratio: 3/2) {
+  .agent-panel :is(.section-heading, .agent-status), .agent-panel:has(#takeover:not([hidden])) #agent-detail { display: none; }
+  .agent-panel { padding: 8px 10px; display: grid; gap: 6px; grid-template-columns: 1fr auto; align-items: center; }
+  .agent-panel[hidden] { display: none; }
+  .agent-identity, #takeover { margin: 0; }
+  .agent-identity small { display: inline; margin-left: 6px; }
+  .agent-controls { grid-row: 2; grid-column: 1 / -1; }
+  .map-tools:has(.agent-panel:not([hidden])) .map-message { min-height: 0; padding-block: 5px; }
+  .map-tools:has(.agent-panel:not([hidden])) #map-hint { -webkit-line-clamp: 1; }
+}
+@media (max-height: 700px), (max-aspect-ratio: 6/5) {
+  .map-tools:has(.agent-panel:not([hidden])) .map-message { display: none; }
+}
+@container hud (height < 520px) {
+  .destinations { grid-template-columns: repeat(auto-fit, minmax(40%, 1fr)); gap: 8px; }
+  #app .hud .garden-link { height: 48px; border-radius: 7px; }
+  .hud .garden-link .garden-link-cta, .hud .garden-link-text span, .journal-link svg { display: none; }
+  .hud .garden-link .garden-link-text, .journal-link { padding: 4px 8px; gap: 5px; }
+  .hud .garden-link-text strong, .journal-link { font: 600 .8125rem/1.25 system-ui, sans-serif; }
+  .journal-link .map-art { width: 22px; flex: none; }
+  .hud .garden-link .meadow-view { opacity: .62; }
+}
+#run-details { overscroll-behavior: contain; }
+#run-details .section-heading { flex-wrap: wrap; }
+#run-details h3 { margin: 16px 0 6px; color: var(--parchment); overflow-wrap: anywhere; }
+#run-details .activity-panel { margin-block: 16px; }
+#run-details .event-log { height: clamp(124px, 32dvh, 400px); overscroll-behavior: contain; }
+#run-details .provenance-note { flex-wrap: wrap; }
+#run-details .provenance-note p { flex: 1 1 200px; }
+@media (max-height: 680px), (max-width: 380px) {
+  #run-details { padding: 12px; max-height: calc(100dvh - 12px); }
+  #run-details .section-heading { gap: 5px; }
+  #run-details > .section-heading { display: grid; grid-template-columns: 1fr auto; }
+  #run-details #close-details { grid-column: 2; grid-row: 1 / span 2; }
+  #run-details h3 { margin-block: 8px 4px; }
+  #run-details .activity-panel { margin-block: 8px; }
+  #run-details .activity-panel .section-heading { padding: 5px 8px; }
+  #run-details .event-log { height: 18dvh; }
+  #run-details #log-filter { max-width: 44%; }
+  #run-details .run-metrics { padding-top: 6px; margin-top: 6px; }
+}
+@media (min-width: 600px) and (max-height: 500px) {
+  #run-details[open] {
+    width: min(900px, 100% - 20px);
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 16px;
+  }
+  #run-details .activity-panel { grid-area: 1 / 2 / 5 / 3; margin: 0; }
+  #run-details .event-log { height: 33dvh; }
+  #run-details .provenance-note { padding-top: 12px; }
+}
+
+/* On squarer displays, put the controls in the spare room under the map. */
+@media (max-aspect-ratio: 3/2) and (min-height: 570px) {
+  #app { --map-limit: calc((var(--play-height) - 128px) * 4 / 3); }
+  .play-layout {
+    grid-template-areas: "map hud" "tools hud";
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 1320px) {
+  .location-label .small-muted, #map-area { display: none; }
+  .rail-button { padding-inline: 6px; gap: 6px; }
+}
+@media (max-width: 1100px) {
+  .brand b, .rail-button.active { display: none; }
+  .rail-button { flex-direction: column; gap: 2px; font-size: .6875rem; min-width: 44px; }
+  .location-label h1 { font-size: 1rem; }
+  .game-toolbar { gap: 5px; }
+}
+@media (max-aspect-ratio: 6/5), (max-width: 700px) and (min-height: 570px) {
+  #app { --frame: min(100% - 2 * var(--gap), (var(--play-height) - 288px) * 4 / 3); }
+  .play-layout {
+    grid-template-areas: "map" "tools" "hud";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .hud { gap: 8px; }
+}
+@media (max-width: 760px) and (min-height: 700px) {
+  #app { --bar: 100px; --gap: 8px; }
+  .rail-inner { display: grid; justify-content: stretch; gap: 0; grid-template-rows: 52px 1fr; }
+  .rail nav { justify-content: space-between; gap: 0; }
+  .game-toolbar { border-top: 1px solid var(--border); }
+  .location-label { margin-right: auto; }
+}
+@media (max-height: 569px), (max-width: 760px) and (max-height: 699px) {
+  #app { --bar: 46px; --gap: 6px; }
+  .brand b, .rail-button.active, .location-label, .runes-chip { display: none; }
+  .rail nav { justify-content: space-between; flex: 1; gap: 0; min-width: 0; max-width: 420px; }
+  .rail-button { min-width: 0; flex: 1; padding-inline: 2px; }
+  .brand { margin: 0; }
+  .brand .guild-compass { width: 30px; }
+  .game-toolbar { flex: none; gap: 3px; }
+  .map-message { padding: 5px 8px; min-height: 44px; }
+  .mobile-controls { padding-block: 3px; }
+  .hud { gap: 5px; }
+  .rail-inner { width: calc(100% - 12px); }
+}
+@media (max-width: 420px) and (max-height: 699px) {
+  .rail-button span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .rail-button svg { width: 19px; height: 19px; }
+}
+
+/* Square windows can use the whole lower strip for controls and tasks. */
+@media (min-width: 600px) and (min-aspect-ratio: 9/10) and (max-aspect-ratio: 6/5) and (min-height: 540px) {
+  #app { --bar: 52px; --frame: calc(100% - 2 * var(--gap)); }
+  .play-layout {
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: minmax(0, 1fr) 170px;
+    grid-template-areas: "map map" "tools hud";
+  }
+  .game-window { width: min(100%, (var(--play-height) - 172px - var(--gap)) * 4 / 3); justify-self: center; }
+  .map-tools { display: flex; justify-content: space-evenly; flex-direction: column; }
+  .rail-inner { display: flex; justify-content: space-between; }
+  .rail nav { height: 100%; }
+  .game-toolbar { border: 0; }
+  .location-label { display: none; }
+}
+
+/* In a wide window the example and editable grid share a row. */
+@media (min-width: 800px) and (min-height: 540px) {
+  #panel[data-panel="challenge"]:has(.grid-example) { width: 836px; max-width: calc(100% - 32px); }
+  #challenge-form:has(.grid-example) {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    align-items: center;
+    column-gap: 24px;
+  }
+  #challenge-form:has(.grid-example) > :not(.grid-example, .grid-workspace) { grid-column: 1 / -1; }
+  #panel .grid-workspace { gap: 24px; }
+}
+@media (max-height: 820px), (max-width: 600px) {
+  #panel:is([data-panel="dialogue"], [data-panel="challenge"]) {
+    padding: clamp(12px, 2dvh, 18px);
+    max-height: calc(100dvh - 16px);
+  }
+  #app #panel[data-panel="challenge"] .challenge-prompt { margin-block: 10px; line-height: 1.5; }
+  #panel[data-panel="challenge"] .modal-heading { padding-bottom: 8px; margin-bottom: 8px; }
+  #panel .challenge-feedback { margin-top: 6px; padding: 6px 10px; }
+  #panel :is(.challenge-footer, .leave-challenge) { margin-top: 10px; }
+  #panel .device-screen { padding: 10px; }
+  #panel .device-row { padding: 9px 0; }
+  #panel .device-row small { margin-top: 2px; }
+  #panel .device-header { margin-bottom: 8px; }
+  #panel .grid-workspace { margin-block: 10px; }
+}
+@media (max-height: 710px) {
+  #panel[data-panel="challenge"] .modal-heading h2 { margin-top: 0; font-size: 1.1rem; }
+  #panel .device-number, #panel .device-header { display: none; }
+  #panel .device-header + .device-row { border-top: 0; }
+  #panel .grid-example { margin-block: 6px; padding: 6px; }
+  #panel .grid-example .pixel-grid { width: 72px; }
+  #panel .grid-example small { margin-bottom: 3px; }
+  #panel .grid-workspace h3 { margin-bottom: 6px; }
+  #panel .challenge-footer { gap: 8px; }
+}
+@media (max-height: 610px) and (max-width: 500px) {
+  #panel[data-panel="challenge"] .eyebrow { display: none; }
+  #app #panel[data-panel="challenge"] .challenge-prompt { font-size: .875rem; margin-block: 6px; line-height: 1.4; }
+  #panel .device-row { padding-block: 6px; }
+  #panel .device-screen { padding-block: 4px; }
+  #panel .device-row small { line-height: 1.3; }
+  #panel .challenge-feedback { line-height: 1.3; padding-block: 4px; }
+  #panel .leave-challenge { margin-top: 5px; }
+  #panel .grid-example > span { display: none; }
+  #panel .grid-example .pixel-grid { width: 58px; }
+  #panel .grid-example .grid-cell { min-height: 0; }
+  #panel .grid-workspace .pixel-grid { width: 104px; }
+}
+@media (min-width: 600px) and (max-height: 539px) {
+  #panel[data-panel="challenge"]:has(.grid-example, .device-screen, .answer-wrap) {
+    width: min(980px, 100% - 16px);
+    max-width: none;
+  }
+  #panel[data-panel="challenge"] #panel-content:has(.grid-example, .device-screen, .answer-wrap) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(302px, 1.05fr);
+    column-gap: 16px;
+    align-items: center;
+  }
+  #panel-content:has(.grid-example, .device-screen, .answer-wrap) #challenge-form { grid-area: 1 / 2 / 6 / 3; }
+  #panel[data-panel="challenge"] .modal-heading[data-trial]::before { display: none; }
+  #panel .grid-example { margin: 0; }
+  #panel .grid-example > span { float: left; font-size: .6875rem; max-width: 25%; }
+  #panel .grid-example .pixel-grid { width: 56px; }
+  #panel .grid-example .grid-cell { min-height: 0; }
+  #panel .grid-workspace .pixel-grid { width: min(32dvh, 136px); }
+  #panel .grid-workspace { gap: 20px; }
+}

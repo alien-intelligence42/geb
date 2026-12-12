@@ -41,6 +41,20 @@ let tuckedChallenge: { run: string; id: string; answer?: string } | null = null;
 try { document.documentElement.classList.toggle('quiet', localStorage.getItem(saveKey('quiet')) === 'true'); }
 catch { /* The toggle also works for this visit without storage. */ }
 const dialog=$<HTMLDialogElement>('#panel');let dialogFocus:HTMLElement|null=null;
+const runDetails = $<HTMLDialogElement>('#run-details');
+$('#open-details').onclick = () => {
+  stopWalking();
+  $('#details-quest').textContent = $('#quest-title').textContent;
+  $('#details-description').textContent = $('#quest-description').textContent;
+  runDetails.showModal();
+};
+$('#close-details').onclick = () => runDetails.close();
+runDetails.onclick = event => {
+  if (event.target !== runDetails) return;
+  const bounds = runDetails.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom) runDetails.close();
+};
 const journalHooks = {
   credentials: () => credentials,
   show: (html:string) => showPanel('journey',html,true),
@@ -59,7 +73,7 @@ let toastTimer: number | undefined;
 function toast(message: string) {
   const notice = $('#toast');
   // A modal is in the browser's top layer, above even fixed page notifications.
-  const host = dialog.open ? dialog : $('#app');
+  const host = dialog.open ? dialog : runDetails.open ? runDetails : $('#app');
   if (notice.parentElement !== host) host.append(notice);
   notice.textContent = translateText(message);
   notice.classList.add('visible');
@@ -76,6 +90,7 @@ async function api(path:string,method='GET',body?:unknown,extra:Record<string,st
  try{const r=await fetch(`/api/v1${path}`,{method,signal:controller.signal,headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(currentToken?{Authorization:`Bearer ${currentToken}`} :{}),...extra},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok){const error=new Error(data.error?.message??`请求失败 (${r.status})`);Object.assign(error,{status:r.status});throw error;}return data;}finally{clearTimeout(timeout);}
 }
 function showPanel(type: string, html: string, wide = false) {
+  if (runDetails.open) runDetails.close();
   if (['setup', 'worlds', 'library', 'inventory', 'home', 'journey', 'garden'].includes(type)) {
     auto = false;
     generation++;
@@ -213,12 +228,9 @@ function syncQuietControls() {
 
 function syncAdventureControls(o: Observation | null) {
   const personal = manualAdventure && !isReplay;
-  const info = $<HTMLDetailsElement>('.run-info');
-  if (personal !== info.classList.contains('personal')) {
-    info.classList.toggle('personal', personal);
-    info.open = !personal;
-  }
-  $('#clock-pause').hidden = !personal || !o || !['RUNNING', 'PAUSED'].includes(o.status);
+  const playing = o?.actor === 'human' && !isReplay;
+  $('.agent-panel').hidden = !isReplay && o?.actor !== 'agent';
+  $('#clock-pause').hidden = !playing || !['RUNNING', 'PAUSED'].includes(o.status);
   const paused = o?.status === 'PAUSED';
   const button = $<HTMLButtonElement>('#clock-pause');
   button.title = translateText(paused ? '继续远征' : '暂停远征');
@@ -272,7 +284,7 @@ function render(){
  $('#world-title').textContent=translateText(o?.world_view.name??'The Guild');
  const inGuild = !o || o.world_view.id === 'guild';
  const area = inGuild ? '暮星庭院' : o.world_view.area || '远征营地';
- $('.game-window').classList.toggle('in-guild', inGuild);
+ $('.game-toolbar').classList.toggle('in-guild', inGuild);
  $('#map-area').textContent=translateText(area);
  $('.quest-kicker').textContent=translateText(chain.length?'REGIONAL EXPEDITION':o?.task?'SOURCE TASK':'CHAPTER 01');
  $('.location-label .small-muted').hidden = !chain.length;
@@ -633,7 +645,7 @@ const moves: Record<string, [number,number]> = {
   a:[-1,0], ArrowLeft:[-1,0], d:[1,0], ArrowRight:[1,0],
 };
 window.addEventListener('keydown', e => {
-  if (arcade.isOpen || corridor.isOpen || dialog.open || e.defaultPrevented ||
+  if (arcade.isOpen || corridor.isOpen || dialog.open || runDetails.open || e.defaultPrevented ||
       e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   const target = e.target as HTMLElement;
   if (target.isContentEditable || target.closest('input,textarea,select')) return;
