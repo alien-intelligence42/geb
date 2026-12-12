@@ -1,0 +1,150 @@
+import { test as base, expect } from '@playwright/test';
+
+const farm = {
+  'geb.lastRun': 'existing-farm',
+  'geb.credentials': JSON.stringify({ 'existing-farm': 'farm-slot' }),
+  'geb.journey': 'existing-farm',
+};
+
+// Start with a farm save on the same origin. Seed once so reloading cannot
+// mask a write to one of the farm's keys by the Guild.
+const test = base.extend({
+  page: async ({ page, baseURL }, use) => {
+    const failures = [];
+    page.on('pageerror', error => failures.push(error.message));
+    page.on('request', request => {
+      if (/\/api\//.test(new URL(request.url()).pathname)) failures.push(request.url());
+    });
+    await page.addInitScript(values => {
+      if (sessionStorage.getItem('fixture-seeded')) return;
+      for (const [name, value] of Object.entries(values)) localStorage.setItem(name, value);
+      sessionStorage.setItem('fixture-seeded', 'yes');
+    }, farm);
+
+    const wasm = new URL('engine/geb-browser.wasm', baseURL);
+    const [engine] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === wasm.pathname, { timeout: 15000 }),
+      page.goto(baseURL),
+    ]);
+    expect(engine.ok()).toBe(true);
+    await expect(page.locator('#open-worlds')).toBeEnabled();
+    await expect(page.locator('#resume-last')).toHaveCount(0);
+    await use(page);
+    expect(failures).toEqual([]);
+    const stored = await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), Object.keys(farm));
+    expect(stored).toEqual(Object.values(farm));
+  },
+});
+
+async function tile(page, x, y) {
+  const map = page.locator('#world');
+  await expect(map).toBeVisible();
+  const { width, height } = await map.boundingBox();
+  await map.click({ position: { x: (x + .5) * width / 16, y: (y + .5) * height / 12 } });
+}
+
+async function resume(page) {
+  await page.reload();
+  await expect(page.locator('#open-worlds')).toBeEnabled();
+  await page.locator('#resume-last').click();
+  await expect(page.locator('#world')).toBeVisible();
+}
+
+test('The static build completes the Guild, restores a partial run and reads its replay', async ({ page }) => {
+  await page.locator('#start-human').click();
+  await tile(page, 7, 8);
+  await expect(page.locator('#coordinates')).toHaveText('07 : 08');
+  await tile(page, 7, 5);
+  await page.locator('#accept-quest').click();
+  await tile(page, 3, 4);
+  await page.locator('#answer-input').fill('49');
+  const submit = page.locator('#challenge-form [type="submit"]');
+  await submit.click();
+  await expect(page.locator('#rune-count')).toHaveText('1 / 3');
+  await resume(page);
+  await expect(page.locator('#rune-count')).toHaveText('1 / 3');
+  await expect(page.locator('#next-stop')).toHaveAttribute('data-target', 'runes');
+  await tile(page, 12, 4);
+  for (const cell of ['2,0', '1,1', '1,2', '2,2']) {
+    await page.locator(`[data-cell="${cell}"]`).click();
+  }
+  await submit.click();
+  await expect(page.locator('#rune-count')).toHaveText('2 / 3');
+  await tile(page, 12, 8);
+  for (let i = 0; i < 3; i++) {
+    const device = page.locator('[data-switch]').nth(i);
+    await device.click();
+    await expect(device).toHaveAttribute('aria-checked', 'true');
+  }
+  await submit.click();
+  await expect(page.locator('#rune-count')).toHaveText('3 / 3');
+  await tile(page, 7, 2);
+  await expect(page.locator('.result-grid')).toContainText('450');
+  await page.locator('#results-replay').click();
+  await expect(page.locator('#mode-tag')).toHaveText('REPLAY');
+  await page.locator('#step').click();
+  await expect(page.locator('#agent-detail')).toHaveText(/^(?:Frame 2 of |第 2 \/ )\d+/);
+});
+
+test.describe('Touch controls', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('A flower survives a reload and a new regional expedition', async ({ page }) => {
+    await page.locator('.welcome [data-open-garden]').tap();
+    const suggestion = page.locator('.stream-board .suggested');
+    await suggestion.tap();
+    await suggestion.tap();
+    await expect(page.locator('#garden-count')).toHaveText('1 / 6');
+    await page.reload();
+    await expect(page.locator('#open-worlds')).toBeEnabled();
+    await page.locator('#start-human').tap();
+    await expect(page.locator('.garden-link .bloom')).toHaveCount(1);
+    await page.locator('[data-move="0,-1"]').tap();
+    await expect(page.locator('#coordinates')).toHaveText('07 : 08');
+    await page.locator('.rail [data-open="worlds"]').tap();
+    await expect(page.locator('.world-card')).toHaveCount(10);
+    await page.locator('[data-zone="bfcl"]').tap();
+    await page.locator('#zone-human').tap();
+    await expect(page.locator('#world-title')).toContainText('Tool Sanctum');
+    await page.locator('#meet-mentor').tap();
+    await page.locator('#accept-quest').tap();
+    await expect(page.locator('[data-quest-entity="tool"]')).toBeEnabled();
+    await expect(page.locator('[data-quest-entity="tool-2"]')).toBeDisabled();
+    await resume(page);
+    await expect(page.locator('#world-title')).toContainText('Tool Sanctum');
+    await expect(page.locator('.garden-link .bloom')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});
+
+test('The web journey, guide and local Agent are usable without server-only entries', async ({page}) => {
+  await expect(page.locator('.welcome')).not.toContainText('Among the Fields');
+  await expect(page.locator('#open-benchmarks')).toHaveCount(0);
+  await page.locator('#open-handbook').click();
+  await expect(page.locator('#panel')).toContainText('WASD');
+  await page.keyboard.press('Escape');
+  await page.locator('.welcome [data-open-journey]').click();
+  await page.locator('#story-continue').click();
+  await expect(page.locator('#meet-mentor')).toBeVisible();
+  await page.locator('.rail [data-open="home"]').click();
+  await page.locator('#start-agent').click();
+  await page.locator('#setup-form button[type="submit"]').click();
+  await page.locator('#speed').selectOption('350');
+  await expect(page.locator('.result-grid')).toContainText('450', {timeout:42000});
+  await page.locator('#panel [data-open-journey]').click();
+  await page.locator('#story-continue').click();
+  await expect(page.locator('#world-title')).toHaveText('Pattern Ruins');
+});
+
+test('The installed Pages shell opens without a connection', async ({page,context}) => {
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.locator('#open-worlds')).toBeEnabled();
+    await page.locator('#start-human').click();
+    await expect(page.locator('#meet-mentor')).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+});

@@ -2,9 +2,11 @@
 
 [English](README.md) | **简体中文**
 
-在线游玩浏览器版: [GEB · Among the Fields](https://alien-intelligence42.github.io/geb/).
+直接在浏览器里玩 [GEB · The Guild](https://alien-intelligence42.github.io/geb/)。
 
-在线浏览器版可在农场首页点击 **新游戏** 创建新档，名称可选填。旧档会保留，可通过 **存档** 随时切换回来。各份存档共用语言和音频设置。
+网页版通过 WebAssembly 运行 Rust 游戏核心，进度保存在当前浏览器。可玩公会首章、十个区域和溪畔花园，也能观看内置 Agent 和回放。网页主线串联公会、镜像遗迹和折返迷廊。导入原题、外部模型和 Python 交互环境需要本地版。
+
+构建静态站点时依次运行 `npm ci`、`rustup target add wasm32-unknown-unknown` 和 `npm run build:pages`。使用 `npm run preview:pages` 试玩，或运行 `npm run test:pages` 测试。线上 `gh-pages` 分支发布 `apps/web/dist-pages/` 下的文件，包含 `.nojekyll`。常规 `npm run build` 仍供本地 Rust 服务使用。
 
 根据 [GEB v1.0 规格](GEB_v1_Game_Specification.html) 实现的 **v0.4 本地可玩版本**：Rust 权威游戏核心、浏览器 Canvas 像素 RPG、Human / Agent / Replay，十张区域地图、三十处原创试炼，以及真实 ARC-AGI-3 本地交互环境。
 

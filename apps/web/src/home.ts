@@ -1,6 +1,7 @@
 import { languageMenu } from './i18n';
 import { icon } from './icons';
 import { flowerArt } from './garden-art';
+import { pages } from './runtime';
 import './home.css';
 
 interface MenuState {
@@ -12,10 +13,12 @@ interface MenuState {
 }
 
 export function homeMenu({ connected, offline, canResume, tasks, environments }: MenuState) {
-  const status = offline ? '未连接后端 · 请运行 cargo run -p geb-server'
-    : connected ? '本地核心已连接' : '正在连接 Rust 游戏服务…';
+  const status = pages
+    ? offline ? '加载失败，请刷新页面' : connected ? '本机存档' : '正在加载游戏…'
+    : offline ? '未连接后端 · 请运行 cargo run -p geb-server'
+      : connected ? '本地核心已连接' : '正在连接 Rust 游戏服务…';
   const action = (id: string, glyph: string, text: string, primary = false) => `
-    <button id="${id}" class="menu-action${primary ? ' highlighted' : ''}" ${primary ? 'autofocus' : ''}>
+    <button id="${id}" class="menu-action${primary ? ' highlighted' : ''}" ${primary ? 'autofocus' : ''} ${pages && !connected ? 'disabled' : ''}>
       ${icon(glyph)}<span>${text}</span>
     </button>`;
 
@@ -47,19 +50,22 @@ export function homeMenu({ connected, offline, canResume, tasks, environments }:
             <span class="route-art map-art" aria-hidden="true"></span>
             <span>失联的航路</span><small>主线</small>${icon('chevron')}
           </button>
-          <button data-open-corridor title="雾里的纸船在等回信。试出两拍灯号，决定这束光的去处，再和小灯灵一起探索远方。">
+          <button ${pages ? 'data-open-maze' : 'data-open-corridor'} title="${pages ? '折返迷廊' : '雾里的纸船在等回信。试出两拍灯号，决定这束光的去处，再和小灯灵一起探索远方。'}" ${pages && !connected ? 'disabled' : ''}>
             <span class="route-art gate-art" aria-hidden="true"></span>
-            <span>异律回廊</span><small>闯关</small>${icon('chevron')}
+            <span>${pages ? '折返迷廊' : '异律回廊'}</span><small>闯关</small>${icon('chevron')}
           </button>
           <button data-open-garden title="旋转水渠，引泉水浇花">
             <span class="route-art garden-art" aria-hidden="true">${flowerArt(0, true)}</span>
             <span>溪畔花园</span><small>不限时</small>${icon('chevron')}
           </button>
-          <button id="open-benchmarks" ${connected ? '' : 'disabled'}
+          ${pages ? `<button id="open-handbook">
+            <span class="route-art book-art" aria-hidden="true"></span>
+            <span>冒险手册</span><small>玩法</small>${icon('chevron')}
+          </button>` : `<button id="open-benchmarks" ${connected ? '' : 'disabled'}
             title="搜索与阅读原题，选择本地挑战 · ${environments} 个真实交互环境">
             <span class="route-art book-art" aria-hidden="true"></span>
             <span>Benchmark 题库</span><small>${connected ? `${tasks} 题` : ''}</small>${icon('chevron')}
-          </button>
+          </button>`}
         </div>
       </div>
 

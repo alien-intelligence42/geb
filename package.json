@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "cargo build -p geb-worker && cargo run -p geb-server",
     "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && node scripts/build-pages.mjs",
+    "preview:pages": "vite preview --mode pages --host 127.0.0.1 --port 3200 --strictPort",
+    "test:pages": "playwright test --config playwright.pages.config.js",
     "dev:web": "vite --host 127.0.0.1",
     "test": "cargo test --workspace",
     "test:e2e": "playwright test",

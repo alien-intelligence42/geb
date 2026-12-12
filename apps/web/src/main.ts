@@ -12,6 +12,8 @@ import { arcMarkup, mountArc, arcAnswer, resetArcDrafts, restoreArcSubmission } 
 import { WorldRenderer } from './world';
 import { drawCharacter } from './characters';
 import { replayTimes } from './replay-time';
+import { pages, saveKey } from './runtime';
+import { PagesJourney } from './pages-journey';
 import { TaskCatalog } from './catalog';
 import type { Action, Challenge, Entity, Frame, Observation, Pack, Position, ImportedTask } from './types';
 
@@ -24,10 +26,10 @@ $('#app').innerHTML = localizeHTML(guildLayout);
 let observation:Observation|null=null, packs:Pack[]=[], ready=false, modelConfigured=false, modelId='', busy=false, auto=false, generation=0, walkGeneration=0;
 let entering = false;
 let replayElapsed: number[] = [];
-let liveSessionId=localStorage.getItem('geb.lastRun')??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null, sound=false;
+let liveSessionId=localStorage.getItem(saveKey('lastRun'))??'', currentToken='', selectedWorld='guild', startedAt=0, elapsedFinal:number|null=null, sound=false;
 let frames:Frame[]=[], seenSeq=new Set<number>(), replayFrames:Frame[]=[], replayIndex=0, isReplay=false;
 let grid:number[][]=[], gridId='', panelType='', resultsShown=false, audioContext:AudioContext|null=null;
-let credentials:Record<string,string>={};try{credentials=JSON.parse(localStorage.getItem('geb.credentials')??'{}');}catch{ /* Empty local credential store. */ }
+let credentials:Record<string,string>={};try{credentials=JSON.parse(localStorage.getItem(saveKey('credentials'))??'{}');}catch{ /* Empty local credential store. */ }
 const renderer=new WorldRenderer($('#world'));
 const garden = new Garden();
 let manualAdventure = false;
@@ -35,10 +37,17 @@ let pausedAt = 0;
 let gardenPausedRun = '';
 let openingGarden = false;
 let tuckedChallenge: { run: string; id: string; answer?: string } | null = null;
-try { document.documentElement.classList.toggle('quiet', localStorage.getItem('geb.quiet') === 'true'); }
+try { document.documentElement.classList.toggle('quiet', localStorage.getItem(saveKey('quiet')) === 'true'); }
 catch { /* The toggle also works for this visit without storage. */ }
 const dialog=$<HTMLDialogElement>('#panel');let dialogFocus:HTMLElement|null=null;
-const journey=new JourneyLog({credentials:()=>credentials,show:html=>showPanel('journey',html,true),start:world=>{selectedWorld=world;void start('human');},resume:id=>void restoreLast(id),enter:context=>void openCorridor(context),error:toast});
+const journalHooks = {
+  credentials: () => credentials,
+  show: (html:string) => showPanel('journey',html,true),
+  start: (world:string) => { selectedWorld=world; void start('human'); },
+  resume: (id:string) => void restoreLast(id),
+};
+const journey = pages ? new PagesJourney(journalHooks)
+  : new JourneyLog({...journalHooks, enter:context=>void openCorridor(context),error:toast});
 const corridor=new CorridorView({chamber:(context,game,host)=>arcade.open(context,game,host,context=>corridor.updateFieldwork(context)),close:story=>{if(story)void journey.open();else home();}});
 const arcade=new ArcadeView(story=>{if(corridor.isOpen)void corridor.resume();else if(story)void journey.open();else worlds();});
 async function openCorridor(context?:JourneyContext){auto=false;generation++;stopWalking();if(observation?.status==='RUNNING'&&!isReplay)await control('pause');closePanel();await corridor.open(context);}
@@ -58,6 +67,10 @@ function toast(message: string) {
 }
 function beep(success=true){if(!sound)return;audioContext??=new AudioContext();void audioContext.resume();const o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(success?523:220,audioContext.currentTime);o.frequency.setValueAtTime(success?784:180,audioContext.currentTime+.10);g.gain.setValueAtTime(.045,audioContext.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.32);o.connect(g);g.connect(audioContext.destination);o.start();o.stop(audioContext.currentTime+.33);}
 async function api(path:string,method='GET',body?:unknown,extra:Record<string,string>={}){
+ if (pages) {
+   const { browserRequest } = await import('./browser-api');
+   return browserRequest(path,method,body,{Authorization:`Bearer ${currentToken}`,...extra});
+ }
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),60000);
  try{const r=await fetch(`/api/v1${path}`,{method,signal:controller.signal,headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(currentToken?{Authorization:`Bearer ${currentToken}`} :{}),...extra},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok){const error=new Error(data.error?.message??`请求失败 (${r.status})`);Object.assign(error,{status:r.status});throw error;}return data;}finally{clearTimeout(timeout);}
 }
@@ -143,7 +156,15 @@ function home() {
   }));
   syncSoundControls();
   syncQuietControls();
-  $('#open-benchmarks').onclick = () => taskCatalog();
+  if (pages) {
+    $('[data-open-maze]').onclick = () => confirmZone('arc3');
+    $('#open-handbook').onclick = () => showPanel('handbook', `
+      ${panelHeader('THE GUILD','冒险手册')}
+      <p class="challenge-prompt">点地图上的导师艾琳接受委托。跟随金色标记收集三枚符文，最后点亮传送门。</p>
+      <p class="challenge-prompt">点击目标可以自动走近。也可以用方向键或 WASD 移动，按 E 交互。</p>
+      <p class="challenge-prompt">打开地图探索十个区域，或到溪畔花园转动水渠。月亮按钮可以减少动态。</p>
+      <div class="setup-note">进度自动保存在当前浏览器。清除网站数据会删除存档。</div>`);
+  } else $('#open-benchmarks').onclick = () => taskCatalog();
   $('#open-worlds').onclick = worlds;
   $('#start-human').onclick = () => { selectedWorld = 'guild'; void start('human'); };
   $('#start-agent').onclick = () => { selectedWorld = 'guild'; setup(); };
@@ -182,7 +203,7 @@ function syncQuietControls() {
     button.title = translateText(quiet ? '关闭静谧模式' : '静谧模式 · 柔和色彩，减少动态');
     button.onclick = () => {
       document.documentElement.classList.toggle('quiet', !quiet);
-      try { localStorage.setItem('geb.quiet', String(!quiet)); } catch { /* Session only. */ }
+      try { localStorage.setItem(saveKey('quiet'), String(!quiet)); } catch { /* Session only. */ }
       syncQuietControls();
       toast(quiet ? '已恢复标准画面' : '静谧模式已开启 · 柔和色彩，减少动态');
     };
@@ -209,14 +230,14 @@ function syncAdventureControls(o: Observation | null) {
 
 async function start(actor:string,options:Record<string,unknown>={}){
  if (entering) return;
- if(!ready){toast('游戏服务尚未连接，请先启动 Rust 后端。');return;}
+ if(!ready){toast(pages ? '正在加载游戏…' : '游戏服务尚未连接，请先启动 Rust 后端。');return;}
  entering = true;
  dialog.setAttribute('aria-busy', 'true');
  generation++;stopWalking();auto=false;isReplay=false;
  try{
   if(liveSessionId&&credentials[liveSessionId]){try{const old=await api(`/sessions/${liveSessionId}/observation`,'GET',undefined,{Authorization:`Bearer ${credentials[liveSessionId]}`});if(['RUNNING','PAUSED'].includes(old.status))await api(`/sessions/${liveSessionId}/cancel`,'POST',{}, {Authorization:`Bearer ${credentials[liveSessionId]}`});}catch(e){if((e as {status?:number}).status!==404)throw e;}}
   const v=await api('/sessions','POST',{actor,world:selectedWorld,mode:'adventure',model:'builtin',seed:42,max_actions:200,max_seconds:1800,max_cost_usd:1,...options});
-  liveSessionId=v.run_id;currentToken=v.token;credentials[v.run_id]=v.token;localStorage.setItem('geb.credentials',JSON.stringify(credentials));localStorage.setItem('geb.lastRun',v.run_id);
+  liveSessionId=v.run_id;currentToken=v.token;credentials[v.run_id]=v.token;localStorage.setItem(saveKey('credentials'),JSON.stringify(credentials));localStorage.setItem(saveKey('lastRun'),v.run_id);
   manualAdventure = actor === 'human' && !v.observation.task && v.observation.mode === 'adventure';
   pausedAt = 0;
   frames=[];seenSeq.clear();startedAt=Date.now();elapsedFinal=null;resultsShown=false;gridId='';resetArcDrafts();closePanel();accept(v.observation,[]);if(actor==='agent')void runAgent();
@@ -433,7 +454,7 @@ function setup() {
       <label class="field-label" for="model">操作者</label>
       <select id="model">
         <option value="builtin">本地规则 Agent · 无模型调用 / $0</option>
-        <option value="configured" ${modelConfigured ? '' : 'disabled'}>${modelConfigured ? esc(modelId) : '外部模型 · 服务端尚未配置'}</option>
+        ${pages ? '' : `<option value="configured" ${modelConfigured ? '' : 'disabled'}>${modelConfigured ? esc(modelId) : '外部模型 · 服务端尚未配置'}</option>`}
       </select>
       <div class="setup-note" id="local-note">本地 Agent 根据公开信息和预设策略行动，仅用于演示。</div>
       <div class="setup-note" id="model-note" hidden>外部模型调用可能产生费用。开始前请确认费用上限。</div>
@@ -487,9 +508,25 @@ function setup() {
     });
   };
 }
-function worlds(){showPanel('worlds',`${panelHeader('THE WORLD OF GEB','十条远征路线')}<p class="modal-intro">十种地形，三十处原创试炼。每个区域按顺序解锁三个阶段。源任务目录收录各 Benchmark 原题，可搜索、阅读或开启已支持的本地挑战。</p><button class="arcade-feature" data-open-journey>${icon('gem')}<div><strong>主线 · 失联的航路</strong><span>艾琳的委托：复原遗迹拓印，寻找迷宫信标，把远征队的航路接回公会。</span></div></button><button class="hub-card" data-tasks="">${icon('book')}<div><strong>全部 Benchmark 原题</strong><span>已收录 ${packs.reduce((n,p)=>n+p.imported_tasks,0).toLocaleString(formatLocale)} 题 · 搜索、筛选与分页浏览</span></div></button><button class="hub-card" id="return-guild">${icon('compass')}<div><strong>The Guild</strong><span>公会大厅 · 三枚符文，一段新的旅程</span></div><span class="native-badge">首章</span></button><div class="world-grid">${packs.map(p=>`<article class="world-card" style="--zone:${p.color}"><div class="world-card-top"><span class="world-symbol">${icon(['arc12','math'].includes(p.id)?'gem':p.id==='bfcl'?'settings':p.id==='gaia'?'book':'map')}</span><span class="native-badge">三阶段原创试炼</span></div><h3>${esc(p.zone)}</h3><p>${esc(p.subtitle)}</p><strong class="benchmark-name">${esc(p.name)}</strong><div class="runner-state">${p.interactive_ready?`${p.interactive_tasks??0} 个真实交互环境 · 本地就绪`:p.imported_tasks?`已收录 ${p.imported_tasks.toLocaleString(formatLocale)} 题 · ${(p.playable_tasks??p.imported_tasks).toLocaleString(formatLocale)} 题支持本地挑战`:'正式评测：未配置'}</div><p class="runner-requirement">需要：${esc(p.requirement)}</p>${p.id==='arc3'?`<button class="button compact imported-entry" data-open-arc>真实环境 · 自由探索 (${p.interactive_tasks??0})</button>`:''}<button class="button compact" data-zone="${p.id}">进入原创区域</button><button class="button compact imported-entry" data-tasks="${p.id}">源任务目录 (${p.imported_tasks.toLocaleString(formatLocale)})</button></article>`).join('')}</div>`,true);
+function worlds() {
+ const intro = pages ? '十个区域，每个区域都有三道原创试炼。选择一条路线，收集符文，点亮传送门。' : '十种地形，三十处原创试炼。每个区域按顺序解锁三个阶段。源任务目录收录各 Benchmark 原题，可搜索、阅读或开启已支持的本地挑战。';
+ const catalog = pages ? '' : `<button class="hub-card" data-tasks="">${icon('book')}<div><strong>全部 Benchmark 原题</strong><span>已收录 ${packs.reduce((n,p)=>n+p.imported_tasks,0).toLocaleString(formatLocale)} 题 · 搜索、筛选与分页浏览</span></div></button>`;
+ const cards = packs.map(p => {
+   const tools = pages ? '' : `<div class="runner-state">${p.interactive_ready?`${p.interactive_tasks??0} 个真实交互环境 · 本地就绪`:p.imported_tasks?`已收录 ${p.imported_tasks.toLocaleString(formatLocale)} 题 · ${(p.playable_tasks??p.imported_tasks).toLocaleString(formatLocale)} 题支持本地挑战`:'正式评测：未配置'}</div><p class="runner-requirement">需要：${esc(p.requirement)}</p>${p.id==='arc3'?`<button class="button compact imported-entry" data-open-arc>真实环境 · 自由探索 (${p.interactive_tasks??0})</button>`:''}<button class="button compact imported-entry" data-tasks="${p.id}">源任务目录 (${p.imported_tasks.toLocaleString(formatLocale)})</button>`;
+   return `<article class="world-card" style="--zone:${p.color}"><div class="world-card-top"><span class="world-symbol">${icon(['arc12','math'].includes(p.id)?'gem':p.id==='bfcl'?'settings':p.id==='gaia'?'book':'map')}</span><span class="native-badge">三阶段原创试炼</span></div><h3>${esc(p.zone)}</h3><p>${esc(p.subtitle)}</p><strong class="benchmark-name">${esc(p.name)}</strong>${tools}<button class="button compact" data-zone="${p.id}">进入原创区域</button></article>`;
+ }).join('');
+ showPanel('worlds',`${panelHeader('THE WORLD OF GEB','十条远征路线')}<p class="modal-intro">${intro}</p>
+   <button class="arcade-feature" data-open-journey>${icon('gem')}<div><strong>主线 · 失联的航路</strong><span>艾琳的委托：复原遗迹拓印，寻找迷宫信标，把远征队的航路接回公会。</span></div></button>
+   ${catalog}<button class="hub-card" id="return-guild">${icon('compass')}<div><strong>The Guild</strong><span>公会大厅 · 三枚符文，一段新的旅程</span></div><span class="native-badge">首章</span></button>
+   <div class="world-grid">${cards}</div>`,true);
  dialog.querySelectorAll<HTMLButtonElement>('[data-tasks]').forEach(b=>b.onclick=()=>taskCatalog(b.dataset.tasks!));
- $('#return-guild').onclick=()=>{selectedWorld='guild';void start('human');};dialog.querySelectorAll<HTMLButtonElement>('[data-zone]').forEach(b=>b.onclick=()=>{selectedWorld=b.dataset.zone!;showPanel('zone',`${panelHeader('NEW EXPEDITION',esc(packs.find(p=>p.id===selectedWorld)!.zone))}<p class="modal-intro">开启一场独立远征，与导师交谈后前往区域试炼。当前运行会结束并保留记录。</p><div class="welcome-actions"><button class="button primary" id="zone-human">${icon('user')} 亲自探索</button><button class="button" id="zone-agent">${icon('robot')} Agent 远征</button></div>`);$('#zone-human').onclick=()=>void start('human');$('#zone-agent').onclick=setup;});}
+ $('#return-guild').onclick=()=>{selectedWorld='guild';void start('human');};
+ dialog.querySelectorAll<HTMLButtonElement>('[data-zone]').forEach(b => b.onclick = () => confirmZone(b.dataset.zone!));
+}
+function confirmZone(world:string) {
+ selectedWorld=world;
+ showPanel('zone',`${panelHeader('NEW EXPEDITION',esc(packs.find(p=>p.id===selectedWorld)!.zone))}<p class="modal-intro">开启一场独立远征，与导师交谈后前往区域试炼。当前运行会结束并保留记录。</p><div class="welcome-actions"><button class="button primary" id="zone-human">${icon('user')} 亲自探索</button><button class="button" id="zone-agent">${icon('robot')} Agent 远征</button></div>`);$('#zone-human').onclick=()=>void start('human');$('#zone-agent').onclick=setup;
+}
 function taskCatalog(pack=''){
  showPanel('worlds',`${panelHeader('BENCHMARK LIBRARY','源任务目录')}<div id="task-catalog"></div>`,true);
  new TaskCatalog($('#task-catalog'),{packs,modelConfigured,request:path=>api(path),back:worlds,start:(task,actor)=>{
@@ -501,21 +538,21 @@ function setupImported(task:ImportedTask){
   showPanel('setup',`${panelHeader('MODEL TASK',`<span translate="no">${esc(task.title)}</span>`)}<p class="modal-intro">使用 ${esc(modelId)} 挑战源任务。预设规则基线不可用于此类任务。</p><form id="import-model-form"><div class="form-grid"><label>行动上限<input id="import-actions" type="number" min="10" max="5000" value="200" required></label><label>费用预算（USD）<input id="import-cost" type="number" min="0.01" max="100" step="0.01" value="1" required></label></div><div class="setup-note">最多 3 次答案提交；无提示或重置。继续将开始可能产生费用的模型调用。</div><button class="button primary full">启动模型挑战</button></form>`);
   $('#import-model-form').onsubmit=e=>{e.preventDefault();selectedWorld=task.pack;$('#agent-name').dataset.model=modelId;void start('agent',{task_id:task.id,mode:'challenge',model:'configured',max_actions:Number($<HTMLInputElement>('#import-actions').value),max_cost_usd:Number($<HTMLInputElement>('#import-cost').value)});};
 }
-function inventory(){const p=observation?.progress;showPanel('inventory',`${panelHeader('ADVENTURER INVENTORY','远征背包')}<div class="inventory-stats"><div><span>等级</span><strong>${1+Math.floor((p?.xp??0)/300)}</strong></div><div><span>经验</span><strong>${p?.xp??0} <small>XP</small></strong></div><div><span>金币</span><strong>${p?.coins??0}</strong></div></div><button class="text-button" data-open-journey>查看航路信标与归航者徽记</button><h3>收集的符文</h3><div class="inventory-list">${p?.inventory.length?p.inventory.map(s=>`<div>${icon('gem')}<strong>${esc(s)}</strong><span>已获得</span></div>`).join(''):'<p class="empty-state">完成挑战后，你的第一枚符文就会出现在这里。</p>'}</div><div class="setup-note">符文与经验用于冒险进度，不影响任何 Benchmark 判定。</div>`);}
-async function showResults(){if(!observation||isReplay)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation.run_id!==id)return;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);const win=r.status==='FINISHED';showPanel('results',`${panelHeader('EXPEDITION COMPLETE',win?'传送门，再次点亮。':'每一步探索，都有价值。')}<div class="result-emblem ${win?'':'muted'}">${icon(win?'gem':'flag')}</div><p class="result-message">${win?(observation.world_view.id==='guild'?'传送门恢复了能量，远征队的回声却没有回来。艾琳正在等待你，一起查明失联航路的去向。':observation.world_view.id==='arc12'?'三段拓印已经复原。把它们交给艾琳，找出失联信标的位置；门后的规则，需要你亲自探索。':'你完成了这次远征。新的世界正在传送门另一端等待。'):r.status==='FAILED'?'本次运行已达到预算限制。调整策略，开启下一场远征。':'本次运行已结束，完整行动记录已保存。'}</p><div class="challenge-meta"><span class="native-badge">${esc(r.evaluation_label)}</span><span>${r.provenance.assisted?'有人工接管或提示辅助':'无额外辅助'}</span></div><div class="result-grid"><div><span>获得经验</span><strong>${r.game_score.xp} <small>XP</small></strong></div><div><span>行动数</span><strong>${r.metrics.game_actions}</strong></div><div><span>耗时</span><strong>${formatTime(r.metrics.latency_ms)}</strong></div><div><span>模型费用</span><strong>$${r.metrics.cost_usd.toFixed(4)}</strong></div></div><p class="result-provenance">验证器 ${esc(r.provenance.evaluator_version)} · ${esc(r.provenance.model)}<br>${r.evaluation_label==='UNVERIFIED'?'源任务的本地协议结果，未认证为官方兼容成绩。':'原创冒险结果，不计入官方 Benchmark 排名。'}</p><div class="welcome-actions">${win&&['guild','arc12'].includes(observation.world_view.id)&&!observation.task?'<button class="button primary" data-open-journey>回公会推进主线</button>':''}<button class="button" id="results-worlds">${icon('map')} 继续探索</button><button class="button" id="results-replay">${icon('history')} 回看远征</button><button class="icon-button" id="result-export" title="导出结果 JSON">${icon('download')}</button></div>`);$('#results-worlds').onclick=worlds;$('#results-replay').onclick=()=>void loadReplay(observation!.run_id);$('#result-export').onclick=()=>download(r,`${r.run_id}-result.json`);}catch(e){toast((e as Error).message);}}
+function inventory(){const p=observation?.progress;showPanel('inventory',`${panelHeader('ADVENTURER INVENTORY','远征背包')}<div class="inventory-stats"><div><span>等级</span><strong>${1+Math.floor((p?.xp??0)/300)}</strong></div><div><span>经验</span><strong>${p?.xp??0} <small>XP</small></strong></div><div><span>金币</span><strong>${p?.coins??0}</strong></div></div><button class="text-button" data-open-journey>${pages?'失联的航路':'查看航路信标与归航者徽记'}</button><h3>收集的符文</h3><div class="inventory-list">${p?.inventory.length?p.inventory.map(s=>`<div>${icon('gem')}<strong>${esc(s)}</strong><span>已获得</span></div>`).join(''):'<p class="empty-state">完成挑战后，你的第一枚符文就会出现在这里。</p>'}</div><div class="setup-note">符文与经验用于冒险进度，不影响任何 Benchmark 判定。</div>`);}
+async function showResults(){if(!observation||isReplay)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation.run_id!==id)return;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);const win=r.status==='FINISHED';showPanel('results',`${panelHeader('EXPEDITION COMPLETE',win?'传送门，再次点亮。':'每一步探索，都有价值。')}<div class="result-emblem ${win?'':'muted'}">${icon(win?'gem':'flag')}</div><p class="result-message">${win?(observation.world_view.id==='guild'?'传送门恢复了能量，远征队的回声却没有回来。艾琳正在等待你，一起查明失联航路的去向。':pages && observation.world_view.id==='arc3'?'艾琳：回讯到了！他们已经看见公会的灯光，正沿着你接通的航路回家。':observation.world_view.id==='arc12'?'三段拓印已经复原。把它们交给艾琳，找出失联信标的位置；门后的规则，需要你亲自探索。':'你完成了这次远征。新的世界正在传送门另一端等待。'):r.status==='FAILED'?'本次运行已达到预算限制。调整策略，开启下一场远征。':'本次运行已结束，完整行动记录已保存。'}</p><div class="challenge-meta"><span class="native-badge">${esc(r.evaluation_label)}</span><span>${r.provenance.assisted?'有人工接管或提示辅助':'无额外辅助'}</span></div><div class="result-grid"><div><span>获得经验</span><strong>${r.game_score.xp} <small>XP</small></strong></div><div><span>行动数</span><strong>${r.metrics.game_actions}</strong></div><div><span>耗时</span><strong>${formatTime(r.metrics.latency_ms)}</strong></div><div><span>模型费用</span><strong>$${r.metrics.cost_usd.toFixed(4)}</strong></div></div><p class="result-provenance">验证器 ${esc(r.provenance.evaluator_version)} · ${esc(r.provenance.model)}<br>${r.evaluation_label==='UNVERIFIED'?'源任务的本地协议结果，未认证为官方兼容成绩。':'原创冒险结果，不计入官方 Benchmark 排名。'}</p><div class="welcome-actions">${win&&(pages?['guild','arc12','arc3']:['guild','arc12']).includes(observation.world_view.id)&&!observation.task?'<button class="button primary" data-open-journey>回公会推进主线</button>':''}<button class="button" id="results-worlds">${icon('map')} 继续探索</button><button class="button" id="results-replay">${icon('history')} 回看远征</button><button class="icon-button" id="result-export" title="导出结果 JSON">${icon('download')}</button></div>`);$('#results-worlds').onclick=worlds;$('#results-replay').onclick=()=>void loadReplay(observation!.run_id);$('#result-export').onclick=()=>download(r,`${r.run_id}-result.json`);}catch(e){toast((e as Error).message);}}
 async function library(){try{const runs=await api('/runs');showPanel('library',`${panelHeader('RUN LIBRARY','每一场远征，都有迹可循')}<label class="sr-only" for="run-search">搜索运行记录</label><input id="run-search" placeholder="搜索区域、操作者或运行 ID"><div id="run-list" class="run-list"></div>`,true);
  const draw=()=>{const q=$<HTMLInputElement>('#run-search').value.toLowerCase();$('#run-list').innerHTML=localizeHTML(runs.filter((r:any)=>`${r.world} ${r.actor} ${r.run_id}`.toLowerCase().includes(q)).map((r:any)=>`<article class="run-row"><span class="run-icon">${icon(r.actor==='agent'?'robot':'user')}</span><div><strong>${esc(r.world==='guild'?'The Guild':packs.find(p=>p.id===r.world)?.zone??r.world)}</strong><small>${new Date(r.started_at).toLocaleString(formatLocale)} · ${r.actions} 步 · ${esc(r.status)}</small><small>${esc(r.run_id.slice(0,20))}…</small></div><span class="native-badge">${esc(r.evaluation_label)}</span><button class="button compact" data-replay="${r.run_id}" ${credentials[r.run_id]?'':'disabled'}>${icon('history')} 回放</button><button class="icon-button" data-export="${r.run_id}" title="导出回放" ${credentials[r.run_id]?'':'disabled'}>${icon('download')}</button></article>`).join('')||'<div class="empty-state">还没有匹配的运行记录。</div>');dialog.querySelectorAll<HTMLButtonElement>('[data-replay]').forEach(b=>b.onclick=()=>void loadReplay(b.dataset.replay!));dialog.querySelectorAll<HTMLButtonElement>('[data-export]').forEach(b=>b.onclick=async()=>{try{const r=await api(`/sessions/${b.dataset.export}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[b.dataset.export!]}`});download(r,`${b.dataset.export}-replay.json`);}catch(e){toast((e as Error).message);}});};draw();$('#run-search').oninput=draw;}catch(e){toast((e as Error).message);}}
 async function loadReplay(id:string){try{auto=false;generation++;stopWalking();const data=await api(`/sessions/${id}/replay`,'GET',undefined,{Authorization:`Bearer ${credentials[id]}`});replayFrames=data.frames;replayElapsed=replayTimes(data);if(!replayFrames.length){toast('该运行还没有可回放事件。');return;}if(observation&&!isReplay&&['RUNNING'].includes(observation.status))await control('pause');isReplay=true;currentToken=credentials[id];resetArcDrafts();gridId='';replayIndex=0;frames=[];seenSeq.clear();elapsedFinal=0;closePanel();replayFrame();toast('回放已加载，通过继续 / 单步按钮控制播放。');}catch(e){toast((e as Error).message);}}
 async function restoreLast(requestedId?:string){
  if (entering) return;
- const id=requestedId??localStorage.getItem('geb.lastRun');if(!id||!credentials[id]){toast('此浏览器没有可恢复的会话凭据。');return;}
+ const id=requestedId??localStorage.getItem(saveKey('lastRun'));if(!id||!credentials[id]){toast('此浏览器没有可恢复的会话凭据。');return;}
  entering = true;
  dialog.setAttribute('aria-busy', 'true');
  auto=false;generation++;stopWalking();
  try{currentToken=credentials[id];const [o,r,replay]=await Promise.all([api(`/sessions/${id}/observation`),api(`/sessions/${id}/results`),api(`/sessions/${id}/replay`)]);
   manualAdventure = r.provenance.initial_actor === 'human' && !o.task && o.mode === 'adventure';
   pausedAt = manualAdventure && o.status === 'PAUSED' ? Date.now() : 0;
-  isReplay=false;liveSessionId=id;localStorage.setItem('geb.lastRun',id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
+  isReplay=false;liveSessionId=id;localStorage.setItem(saveKey('lastRun'),id);frames=replay.frames;seenSeq=new Set(frames.map(f=>f.seq));startedAt=Date.now()-r.metrics.latency_ms;elapsedFinal=['RUNNING','PAUSED'].includes(o.status)?null:r.metrics.latency_ms;resultsShown=false;
   $('#agent-name').dataset.model=r.provenance.model==='builtin-rule-agent-v1'?'本地规则 Agent':r.provenance.model;
   closePanel();
   accept(o,[]);
@@ -594,6 +631,10 @@ window.addEventListener('keydown', e => {
 });
 setInterval(()=>{$('#metric-time').textContent=translateText(formatTime(elapsedFinal??(startedAt?(pausedAt || Date.now())-startedAt:0)));},500);
 // Refresh expiry/status and cost without replacing fields while the player is editing.
-setInterval(async()=>{if(arcade.isOpen||corridor.isOpen||!observation||isReplay||busy||!currentToken)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation?.run_id!==id)return;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);if(r.evidence.last_seq>observation.seq){const o=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id&&o.seq>observation.seq)accept(o,[]);}}catch{}},4000);
+setInterval(async()=>{if(arcade.isOpen||corridor.isOpen||!observation||isReplay||busy||!currentToken)return;const id=observation.run_id;try{const r=await api(`/sessions/${id}/results`);if(isReplay||observation?.run_id!==id)return;if(pages&&observation.status==='RUNNING')startedAt=Date.now()-r.metrics.latency_ms;$('#metric-cost').textContent=translateText(`$${r.metrics.cost_usd.toFixed(3)}`);if(r.evidence.last_seq>observation.seq){const o=await api(`/sessions/${id}/observation`);if(!isReplay&&observation?.run_id===id&&o.seq>observation.seq)accept(o,[]);}}catch{}},4000);
 render();home();
-void(async()=>{try{const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);ready=true;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;$('#connection').textContent=translateText('本地核心已连接');$('#connection').classList.add('online');if(panelType==='home')home();}catch{$('#connection').textContent=translateText('核心未连接');$('#connection').classList.add('offline');if(panelType==='home')home();}})();
+void(async()=>{try{const [health,registry]=await Promise.all([api('/health'),api('/benchmarks')]);ready=true;modelConfigured=health.model_configured;modelId=health.model_id??'';packs=registry;$('#connection').textContent=translateText(pages ? '本机存档' : '本地核心已连接');$('#connection').classList.add('online');if(panelType==='home')home();}catch{$('#connection').textContent=translateText('核心未连接');$('#connection').classList.add('offline');if(panelType==='home')home();}})();
+
+if (pages && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(() => { /* Play online if offline caching is unavailable. */ });
+}

@@ -7,6 +7,8 @@ license.workspace = true
 [dependencies]
 geb-protocol.workspace = true
 serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 reqwest.workspace = true
 thiserror.workspace = true
 sha2.workspace = true

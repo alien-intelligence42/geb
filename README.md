@@ -2,9 +2,11 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Play the browser edition: [GEB · Among the Fields](https://alien-intelligence42.github.io/geb/).
+Play [GEB · The Guild](https://alien-intelligence42.github.io/geb/) in your browser.
 
-In the online browser edition, choose **New game** on the farm homepage to start a fresh save, with an optional name. Old saves stay available under **Save files**, so you can switch back at any time. Language and audio settings are shared across saves.
+The web edition runs the Rust game core in WebAssembly and saves progress in this browser. Play the opening chapter, ten regions and Brookside Garden, watch a built-in Agent, or replay a run. The web story follows the Guild, the Mirror Ruins and the Winding Maze. Imported tasks, external models and the Python ARC environments require the local edition.
+
+To build the static site, run `npm ci`, `rustup target add wasm32-unknown-unknown` and `npm run build:pages`. Use `npm run preview:pages` to play or `npm run test:pages` for browser tests. The `gh-pages` branch serves the contents of `apps/web/dist-pages/`, including `.nojekyll`. The ordinary `npm run build` targets the Rust server.
 
 A **locally playable v0.4 implementation** of the [GEB v1.0 specification](GEB_v1_Game_Specification.html): an authoritative Rust game core, a browser Canvas pixel RPG, Human / Agent / Replay modes, ten regional maps, thirty original trials, and real local ARC-AGI-3 interactive environments.
 
