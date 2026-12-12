@@ -1,21 +1,39 @@
-
-const CACHE="geb-browser-f3a5fdeffedeb069";
-const FILES=["./","./THIRD_PARTY_NOTICES.txt","./assets/browser-api-CKd8k4dw.js","./assets/browser-harness-BC8o3VuG.py","./assets/browser-python.worker-DHswpqkb.js","./assets/browser-store-BYNbXs0O.js","./assets/index-BqWllVvH.js","./assets/index-Cod0KyYZ.css","./engine/geb-browser.wasm","./index.html"];
-const ROOT=new URL('./',self.location).href;
-const URLS=new Set(FILES.map(file=>new URL(file,ROOT).href));
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(file=>new Request(new URL(file,ROOT),{cache:'reload'}))))));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith('geb-browser-')&&key!==CACHE)await caches.delete(key);
- await self.clients.claim();
+const CACHE="geb-guild-3a4264d1f3685802";
+const FILES=["index.html","engine/geb-browser.wasm?v=ed1751531aae5387","assets/browser-api-CdKWYD1n.js","assets/compass-CJe_EV7S.svg","assets/courtyard-dusk-D7YmxlsL.webp","assets/expedition-dusk-DTSaO4e8.webp","assets/guild-dusk-CrZtXUiz.webp","assets/index-BD0HeAej.css","assets/index-BhHfUv9U.js"];
+// Generated builds prepend CACHE and FILES. All URLs are relative to the
+// worker's directory so a repository Pages site works under /geb/ as well.
+const root = new URL('./', self.location);
+const assets = new Set(FILES.map(file => new URL(file, root).href));
+const index = new URL('index.html', root).href;
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  await cache.addAll([...assets].map(url => new Request(url, {cache:'reload'})));
+  await self.skipWaiting();
 })()));
-self.addEventListener('fetch',event=>{
- const request=event.request,url=new URL(request.url);
- if(request.method!=='GET'||url.origin!==self.location.origin)return;
- if(!URLS.has(url.href)&&!url.href.startsWith(ROOT+'python/')&&request.mode!=='navigate')return;
- event.respondWith((async()=>{
-  const cache=await caches.open(CACHE),cached=await cache.match(request,{ignoreVary:true});
-  if(cached)return cached;
-  try{const response=await fetch(request);if(response.ok&&(URLS.has(url.href)||url.href.startsWith(ROOT+'python/')))await cache.put(request,response.clone());return response;}
-  catch(error){if(request.mode==='navigate'){const index=await cache.match(new URL('index.html',ROOT).href,{ignoreVary:true});if(index)return index;}throw error;}
- })());
+
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  // Retire the former farm shell. Player databases are independent of CacheStorage.
+  for (const name of await caches.keys()) {
+    if (name !== CACHE && (name.startsWith('geb-browser-') || name.startsWith('geb-guild-'))) {
+      const cache = await caches.open(name);
+      if (await cache.match(index, {ignoreVary:true})) await caches.delete(name);
+    }
+  }
+  await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const page = request.url.split('?')[0];
+  if (request.mode === 'navigate' && (page === root.href || page === index)) {
+    event.respondWith(fetch(request, {cache:'no-cache'}).catch(async () => (await caches.open(CACHE)).match(index, {ignoreVary:true})));
+  } else if (assets.has(request.url)) {
+    // Module and stylesheet requests carry a different Origin header from
+    // install-time fetches. These are the same immutable, same-site files.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      return await cache.match(request, {ignoreVary:true}) || fetch(request);
+    })());
+  }
 });
