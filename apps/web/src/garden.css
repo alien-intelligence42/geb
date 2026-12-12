@@ -1,0 +1,155 @@
+#app #panel[data-panel="garden"] {
+  --board: clamp(340px, 100svh - 180px, 488px);
+  width: min(calc(100% - 32px), var(--board) + 374px);
+  max-width: none;
+  padding: 22px 26px 26px;
+  overscroll-behavior: contain;
+}
+.garden-header, .plot-sizes, .garden-controls, .garden-progress, .album-title,
+.garden-link-text, .garden-link-cta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.garden-header { margin-bottom: 20px; gap: 15px; position: relative; isolation: isolate; }
+.garden-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -22px -26px -20px;
+  background: url(./assets/guild-dusk.webp) center 8% / cover;
+  mask-image: linear-gradient(#000c 44%, transparent);
+}
+.garden-header h2, .garden-journal h3, .garden-link-text strong {
+  font: 600 1.5rem/1.4 Georgia, "Songti SC", "SimSun", serif;
+  color: var(--parchment);
+  margin-right: auto;
+}
+.plot-sizes { background: #0b1932; border-radius: 9px; padding: 3px; gap: 3px; }
+.plot-sizes button { border-radius: 6px; padding: 8px 14px; font-size: .875rem; white-space: nowrap; }
+.plot-sizes [aria-pressed="true"] { color: #30200e; background: linear-gradient(#ffe4a1, #f6bc63); font-weight: 650; }
+.garden-body { display: grid; grid-template-columns: minmax(0, 1fr) 290px; align-items: center; gap: 30px; }
+.stream-board {
+  --grass: #1d4752;
+  --light: #559f974d;
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--size), minmax(0, 1fr));
+  background:
+    radial-gradient(ellipse at 48% 34%, transparent 48%, #030e2866 105%),
+    var(--ground) center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 28% 0%, var(--light), transparent 76%), var(--grass);
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 3px #0d1730, 0 0 0 4px #b19363, 0 7px 18px #06102880;
+  overflow: hidden;
+  border-radius: 11px;
+  isolation: isolate;
+}
+.stream-board[data-season="1"] { --grass: #233d5f; --light: #6199c950; }
+.stream-board[data-season="2"] { --grass: #373859; --light: #ad82954d; }
+.stream-board button {
+  position: relative;
+  padding: 0;
+  touch-action: manipulation;
+  background: transparent;
+  box-shadow: inset 1px 1px #8fcbd04d, inset -1px -1px #08173680;
+  overflow: hidden;
+}
+.stream-board [aria-disabled="true"] { cursor: default; }
+.stream-board button[aria-disabled="false"]:hover { background-color: #c5e7ff1c; }
+.stream-board button::after {
+  content: ""; position: absolute; inset: 3px; border-radius: 8px; pointer-events: none;
+}
+.stream-board .suggested::after {
+  box-shadow: 0 0 0 2px #573e23a8, inset 0 0 0 3px #ffe392, inset 0 0 18px #ffdc6459;
+}
+.stream-board button:focus-visible { outline-offset: -3px; }
+.stream-board .stream, .garden-sprite, .garden-sprite svg, .meadow, .meadow-flowers svg,
+#garden-collection svg, .garden-art svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.stream-board .stream { position: absolute; inset: 0; }
+.stream-board .turning { animation: garden-turn .16s ease-out; }
+.garden-sprite.opening { animation: flower-unfold .45s ease-out; transform-origin: 50% 80%; }
+@keyframes garden-turn { from { transform: rotate(-90deg); } }
+@keyframes flower-unfold { from { transform: scale(.72); } }
+.garden-sprite {
+  position: absolute;
+  width: 70%; height: 70%;
+  top: 12%; left: 15%;
+  filter: drop-shadow(0 3px 2px #08163699);
+}
+.garden-journal { min-width: 0; }
+.garden-journal h3 { font-size: 1.35rem; }
+.garden-progress { flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+#garden-flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a8e5ff;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+#garden-flow::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  transform: rotate(-45deg);
+  border-radius: 50% 0 50% 50%;
+  background: linear-gradient(135deg, #dff8ff 25%, #66d8ef 40%, #458bd3);
+}
+.garden-journal p { color: #cfddf0; line-height: 1.65; margin-top: 9px; font-size: .9375rem; }
+.garden-instructions { min-height: 122px; }
+.garden-controls { margin-block: 10px 28px; }
+.garden-controls .button { flex: 1; min-height: 44px; }
+.garden-album { padding-top: 20px; border-top: 1px solid var(--border); }
+.album-title { font-size: .9375rem; justify-content: space-between; }
+.album-title span { font-size: .8125rem; color: var(--brass); }
+#garden-collection { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 14px; }
+#garden-collection button { aspect-ratio: 1; padding: 2px; border-radius: 6px; min-width: 0; background: #223a57; }
+#garden-collection button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--brass); background: #4a4450; }
+#garden-collection button:disabled { opacity: .6; filter: saturate(.45); cursor: default; }
+#garden-arrangement { font-size: .875rem; }
+#garden-save { display: block; margin-top: 23px; color: var(--subtext); }
+#app .garden-link {
+  padding: 0;
+  text-align: left;
+  display: block;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #1c3356, var(--panel));
+}
+#app .garden-link:hover { border-color: #b59559; }
+.garden-link-text, .garden-link-cta { padding: 10px 18px; color: var(--subtext); font-size: .875rem; }
+.garden-link-text strong { font-size: 1.15rem; }
+.garden-link-cta { justify-content: space-between; color: var(--brass); }
+.meadow-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3/1;
+  background: linear-gradient(transparent 48%, #132940b5 83%), url(./assets/guild-dusk.webp) right top / 116% auto no-repeat;
+}
+.meadow-flowers { display: flex; justify-content: space-around; position: absolute; inset: auto 5% 6%; }
+.meadow-flowers span { width: 14%; filter: drop-shadow(0 2px 2px #071328); }
+.meadow-flowers .bud { filter: saturate(.76) drop-shadow(0 2px 2px #071328); transform: scale(.78); transform-origin: bottom; }
+@media (max-width: 740px) {
+  #app #panel[data-panel="garden"] { padding: 15px; width: min(440px, 100% - 20px); max-height: calc(100dvh - 16px); }
+  .garden-body { grid-template-columns: 1fr; gap: 17px; }
+  .garden-header { margin-bottom: 15px; gap: 6px; }
+  .garden-header::before { inset: -15px; background-position: center top; }
+  .garden-header h2 { font-size: 1.125rem; }
+  .plot-sizes button { font-size: .8125rem; padding: 8px; }
+  .garden-instructions { min-height: 70px; }
+  .garden-journal h3 { font-size: 1.05rem; }
+  .garden-journal p { margin-top: 4px; font-size: .875rem; line-height: 1.5; }
+  .garden-controls { margin-block: 12px; }
+  .garden-album { padding-top: 10px; }
+  #garden-collection { margin-top: 9px; gap: 7px; }
+  #garden-save { margin-top: 8px; font-size: .75rem; }
+}
+@media (max-width: 370px) {
+  .plot-sizes button { font-size: .75rem; padding: 8px 5px; }
+  .garden-header h2 { font-size: 1rem; }
+}

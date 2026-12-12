@@ -66,6 +66,8 @@ struct Session {
     started: u64,
     updated: u64,
     ended: Option<u64>,
+    #[serde(default)]
+    paused_ms: u64,
     usage: Usage,
     #[serde(default)]
     model_id: String,
@@ -78,6 +80,48 @@ struct Session {
     idempotency: HashMap<String, CachedAction>,
     #[serde(skip)]
     in_flight: bool,
+}
+impl Session {
+    fn clock_paused(&self) -> bool {
+        self.game.status == "PAUSED"
+            && self.original_actor == "human"
+            && self.game.config.mode == "adventure"
+            && self.game.config.task_id.is_none()
+            && self.benchmark_task.is_none()
+    }
+
+    fn uses_active_slot(&self) -> bool {
+        matches!(self.game.status.as_str(), "RUNNING" | "PAUSED") && !self.clock_paused()
+    }
+
+    fn elapsed_ms(&self, at: u64) -> u64 {
+        let end = if self.clock_paused() {
+            self.updated
+        } else {
+            self.ended.unwrap_or(at)
+        };
+        end.saturating_sub(self.started)
+            .saturating_sub(self.paused_ms)
+    }
+
+    fn expired(&self, at: u64) -> bool {
+        matches!(self.game.status.as_str(), "RUNNING" | "PAUSED")
+            && self.elapsed_ms(at) >= self.game.config.max_seconds * 1000
+    }
+
+    fn record_time(&mut self, previous: Option<&Session>, at: u64) {
+        // The interval belongs to the previous state, including a cancellation
+        // while paused. Keep start and replay timestamps on the wall clock.
+        if let Some(paused) = previous.filter(|s| s.clock_paused()) {
+            self.paused_ms = paused
+                .paused_ms
+                .saturating_add(at.saturating_sub(paused.updated));
+        }
+        self.updated = at;
+        if !matches!(self.game.status.as_str(), "RUNNING" | "PAUSED") && self.ended.is_none() {
+            self.ended = Some(at);
+        }
+    }
 }
 struct Data {
     sessions: HashMap<String, Session>,
@@ -111,10 +155,19 @@ fn record(
     action: Option<Action>,
     events: Vec<GameEvent>,
 ) -> Result<(), ApiError> {
-    s.updated = now();
-    if !["RUNNING", "PAUSED"].contains(&s.game.status.as_str()) && s.ended.is_none() {
-        s.ended = Some(s.updated);
+    let previous = d.sessions.get(&s.game.id);
+    // A frozen save can outlive its browser credentials. Check capacity on
+    // both creation and resume, before writing a frame or changing the save.
+    if s.uses_active_slot()
+        && !previous.is_some_and(Session::uses_active_slot)
+        && d.sessions.values().filter(|s| s.uses_active_slot()).count() >= 32
+    {
+        return Err(ApiError(
+            429,
+            "活跃会话已达到 32 个上限，请先结束已有运行".into(),
+        ));
     }
+    s.record_time(previous, now());
     let o = s.game.observe();
     let frame = ReplayFrame {
         seq: o.seq,
@@ -247,22 +300,12 @@ async fn create(State(app): State<App>, Json(config): Json<SessionConfig>) -> Ap
         started: now(),
         updated: now(),
         ended: None,
+        paused_ms: 0,
         usage: Usage::default(),
         idempotency: HashMap::new(),
         in_flight: false,
     };
     let mut d = app.data.lock().map_err(|_| internal())?;
-    if d.sessions
-        .values()
-        .filter(|s| ["RUNNING", "PAUSED"].contains(&s.game.status.as_str()))
-        .count()
-        >= 32
-    {
-        return Err(ApiError(
-            429,
-            "活跃会话已达到 32 个上限，请先结束已有运行".into(),
-        ));
-    }
     record(&mut d, s, None, vec![])?;
     let (tx, _) = broadcast::channel(64);
     d.streams.insert(id.clone(), tx);
@@ -502,7 +545,7 @@ async fn results(State(app): State<App>, Path(id): Path<String>, headers: Header
         &s.game.observe(),
         &s.model_id,
         &s.usage,
-        s.ended.unwrap_or_else(now).saturating_sub(s.started),
+        s.elapsed_ms(now()),
     );
     result["provenance"]["initial_actor"] = json!(s.original_actor);
     result["provenance"]["seed"] = json!(s.game.config.seed);
@@ -607,13 +650,11 @@ async fn main() {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             let mut d = reap.data.lock().unwrap();
+            let at = now();
             let expired: Vec<_> = d
                 .sessions
                 .values()
-                .filter(|s| {
-                    ["RUNNING", "PAUSED"].contains(&s.game.status.as_str())
-                        && now() - s.started >= s.game.config.max_seconds * 1000
-                })
+                .filter(|s| s.expired(at))
                 .cloned()
                 .collect();
             for mut s in expired {
@@ -642,4 +683,102 @@ async fn main() {
         })
         .await
         .unwrap();
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::*;
+
+    fn session(actor: &str, mode: &str) -> Session {
+        let config = SessionConfig {
+            actor: actor.into(),
+            mode: mode.into(),
+            max_seconds: 30,
+            ..SessionConfig::default()
+        };
+        // Legacy saves have no accumulated pause duration.
+        serde_json::from_value(json!({
+            "game": Game::new("test".into(), config).unwrap(),
+            "original_actor": actor, "token": "test", "idempotency": {},
+            "usage": Usage::default(), "started": 1_000, "updated": 1_000
+        }))
+        .unwrap()
+    }
+
+    fn transition(s: &mut Session, operation: &str, at: u64) {
+        let previous = s.clone();
+        s.game.control(operation).unwrap();
+        s.record_time(Some(&previous), at);
+    }
+
+    #[test]
+    fn human_adventure_keeps_remaining_time_across_pauses_and_reload() {
+        let mut s = session("human", "adventure");
+        transition(&mut s, "pause", 6_000);
+        assert_eq!(s.elapsed_ms(90_000), 5_000);
+        assert!(!s.expired(90_000));
+        transition(&mut s, "resume", 90_000);
+        transition(&mut s, "pause", 92_000);
+        let mut s: Session = serde_json::from_value(json!(s)).unwrap();
+        assert_eq!(s.elapsed_ms(200_000), 7_000);
+        transition(&mut s, "resume", 200_000);
+        assert_eq!(s.started, 1_000);
+        assert_eq!(s.updated, 200_000);
+        assert!(!s.expired(222_999));
+        assert!(s.expired(223_000));
+    }
+
+    #[test]
+    fn cancelling_a_paused_adventure_freezes_play_time_at_the_pause() {
+        let mut s = session("human", "adventure");
+        transition(&mut s, "pause", 3_500);
+        transition(&mut s, "cancel", 99_000);
+        assert_eq!(s.ended, Some(99_000));
+        assert_eq!(s.elapsed_ms(150_000), 2_500);
+    }
+
+    #[test]
+    fn frozen_save_releases_its_slot_and_a_blocked_resume_leaves_no_frame() {
+        let mut data = Data {
+            sessions: HashMap::new(),
+            streams: HashMap::new(),
+            store: Store::open(":memory:").unwrap(),
+        };
+        let mut saved = session("human", "adventure");
+        record(&mut data, saved.clone(), None, vec![]).unwrap();
+        let pause = saved.game.control("pause").unwrap();
+        record(&mut data, saved.clone(), None, pause.events).unwrap();
+
+        let mut agent = session("agent", "adventure");
+        agent.game.control("pause").unwrap();
+        for id in 0..32 {
+            agent.game.id = id.to_string();
+            record(&mut data, agent.clone(), None, vec![]).unwrap();
+        }
+        let resume = saved.game.control("resume").unwrap();
+        let err = record(&mut data, saved.clone(), None, resume.events.clone()).unwrap_err();
+        assert_eq!(err.0, 429);
+        assert!(data.sessions["test"].clock_paused());
+        let replay = data.store.replay("test").unwrap();
+        assert_eq!(replay["frames"].as_array().unwrap().len(), 2);
+        assert_eq!(replay["frames"][1]["observation"]["status"], "PAUSED");
+
+        let cancel = agent.game.control("cancel").unwrap();
+        record(&mut data, agent, None, cancel.events).unwrap();
+        record(&mut data, saved, None, resume.events).unwrap();
+        assert_eq!(data.sessions["test"].game.status, "RUNNING");
+    }
+
+    #[test]
+    fn challenge_agent_and_takeover_still_use_wall_time() {
+        let mut agent = session("agent", "adventure");
+        transition(&mut agent, "pause", 3_000);
+        assert!(agent.expired(31_000));
+        transition(&mut agent, "takeover", 4_000);
+        assert!(agent.expired(31_000));
+        let mut challenge = session("human", "challenge");
+        transition(&mut challenge, "pause", 3_000);
+        assert!(challenge.expired(31_000));
+        assert_eq!(challenge.elapsed_ms(31_000), 30_000);
+    }
 }

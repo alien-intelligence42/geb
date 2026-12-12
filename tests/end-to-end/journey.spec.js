@@ -69,6 +69,12 @@ test('Main story connects completed guild, rune hand-in and native expedition; r
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'test-results/journey-mobile.png',fullPage:true});
  expect(await page.locator('#panel').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
+ await page.keyboard.press('Escape');
+ await page.locator('.rail [data-open="home"]').click();
+ await page.locator('#start-human').click();
+ await page.locator('.journal-link').click();
+ await expect(page.locator('.story-chapter')).toContainText('门后仍在变化的世界');
+ expect(await page.evaluate(()=>localStorage.getItem('geb.journey'))).toBe(guild.run_id);
  expect(errors).toEqual([]);
 });
 
@@ -78,4 +84,33 @@ test('New adventurer starts the story in the guild without an ARC installation',
  await page.getByRole('button',{name:'从公会出发',exact:true}).click();await expect(page.locator('#panel')).not.toBeVisible();
  await expect(page.locator('#world-title')).toContainText('The Guild');
  await page.locator('[data-open-journey]').click();await expect(page.locator('#story-guild')).toHaveText('继续公会委托');
+});
+
+test('A guild victory survives another start before the journal is opened',async({page,request})=>{
+ const first=await create(request);
+ expect((await request.post(`/api/v1/sessions/${first.run_id}/cancel`,{headers:auth(first),data:{}})).status()).toBe(200);
+ const winner=await create(request);
+ await finish(request,winner);
+ await page.addInitScript(({first,winner})=>{
+  if(localStorage.getItem('geb.lastRun'))return;
+  localStorage.setItem('geb.credentials',JSON.stringify({[first.run_id]:first.token,[winner.run_id]:winner.token}));
+  localStorage.setItem('geb.journey',first.run_id);
+  localStorage.setItem('geb.journey.latest',winner.run_id);
+  localStorage.setItem('geb.lastRun',winner.run_id);
+ },{first,winner});
+ await page.goto('/');
+ await expect(page.locator('#welcome-status')).toHaveText('本地核心已连接');
+ await page.locator('#resume-last').click();
+ await expect(page.locator('#results-worlds')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await page.locator('.rail [data-open="home"]').click();
+ await page.locator('#start-human').click();
+ await expect(page.locator('#meet-mentor')).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('geb.lastRun'))).not.toBe(winner.run_id);
+
+ await page.reload();
+ await expect(page.locator('#welcome-status')).toHaveText('本地核心已连接');
+ await page.locator('#panel [data-open-journey]').click();
+ await expect(page.locator('.story-chapter')).toContainText('石上留下的航路');
+ expect(await page.evaluate(()=>localStorage.getItem('geb.journey'))).toBe(winner.run_id);
 });

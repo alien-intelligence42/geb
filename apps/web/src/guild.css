@@ -1,0 +1,566 @@
+/* Shared frame and controls for the Guild, regional expeditions and replay. */
+#app {
+  --ink: #080f21;
+  --panel: #12203a;
+  --border: #344869;
+  --parchment: #fff2d6;
+  --brass: #ffcf79;
+  --subtext: #bac9d5;
+  --gap: clamp(14px, 1.5vw, 24px);
+  --map-width: clamp(640px, (100svh - 252px) * 4 / 3, 1024px);
+  --sidebar: clamp(318px, 25vw, 376px);
+  --frame: min(calc(100% - 4vw), var(--map-width) + var(--gap) + var(--sidebar));
+  min-height: 100dvh;
+  color: #edf1fd;
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(#060f2ab5, #071332dc 60vh, #091228 100vh), url(./assets/guild-dusk.webp) center top / cover fixed;
+}
+#app :is(button, select, input, textarea, canvas):focus-visible { outline-color: var(--brass); }
+.rail { background: #08112bf2; border-bottom: 1px solid #dba5624a; }
+.rail nav {
+  width: var(--frame);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.5vw, 24px);
+}
+.brand, .rail-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 64px;
+}
+.brand { padding: 0; margin-right: 2vw; color: var(--parchment); }
+.brand b { font: bold 26px Georgia, serif; letter-spacing: .06em; }
+.brand .guild-compass { width: 38px; }
+.rail-button {
+  position: relative;
+  padding: 0 9px;
+  font-size: .875rem;
+  font-weight: 550;
+  color: var(--subtext);
+}
+.rail-button:hover, .rail-button.active { color: var(--brass); }
+.rail-button.active::after {
+  content: "";
+  position: absolute;
+  inset: auto 3px -1px;
+  height: 2px;
+  background: var(--brass);
+  box-shadow: 0 -3px 14px #ffc97a75;
+}
+.rail .connection { margin-left: auto; color: var(--subtext); }
+.play-layout {
+  width: var(--frame);
+  margin: 0 auto;
+  padding-block: var(--gap);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  grid-template-rows: auto 1fr auto;
+  gap: var(--gap);
+  align-items: start;
+}
+.game-window, .activity-panel, .hud section {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #192f55, #101c39 86%);
+  box-shadow: 0 10px 24px #02091c42, inset 0 1px #fff1;
+}
+.game-window, .hud .quest-panel {
+  border-color: #967b53;
+  box-shadow: 0 0 0 3px #060d22, 0 10px 24px #02091c66, inset 0 1px #fff1;
+}
+.game-toolbar, .location-label, .runes-chip, .map-message, .game-controlbar, .key-hints,
+.section-heading, .section-heading h2, .quest-reward, .quest-reward span, .journal-link,
+.agent-controls, .provenance-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.game-toolbar { min-height: 58px; padding: 8px 15px 8px 20px; gap: 9px; }
+.location-label { margin-right: auto; gap: 12px; flex-wrap: wrap; }
+.location-label h1, .quest-panel h3, #panel .modal-heading h2 {
+  font: 600 1.45rem/1.3 Georgia, "Songti SC", "SimSun", serif;
+  color: var(--parchment);
+  overflow-wrap: anywhere;
+}
+.in-guild #world-title {
+  background: url(./assets/the-guild.svg) left center / contain no-repeat;
+  width: 136px;
+  height: 29px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: transparent;
+}
+/* The backing canvas already uses a 2x sprite grid. Downsample the smaller
+   screens evenly to keep fine masonry and tree highlights from aliasing. */
+.game-window #world { image-rendering: auto; }
+@media (forced-colors: active) {
+  .in-guild #world-title { background: none; color: CanvasText; width: auto; height: auto; }
+}
+.location-label .small-muted, #world-subtitle {
+  color: var(--subtext);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .location-label .small-muted { display: none; }
+}
+#map-area {
+  border-left: 1px solid #51607a;
+  padding-left: 12px;
+  font-size: .875rem;
+  color: var(--subtext);
+}
+.runes-chip { flex: none; margin-right: 6px; color: #fce4a5; font: 600 .875rem ui-monospace, monospace; }
+.runes-chip svg, .quest-reward svg { color: #c8b5ff; fill: #8450ad; }
+#sound-toggle { color: var(--subtext); border-color: #485976; }
+#sound-toggle[aria-pressed="true"] { color: var(--brass); }
+#world {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: block;
+  image-rendering: pixelated;
+  background: #0c1c3b;
+  outline-offset: -3px;
+}
+.map-message {
+  min-height: 50px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--border);
+  background: #101f40;
+  font-size: .9375rem;
+  line-height: 1.55;
+  color: #e7e8ed;
+  overflow-wrap: anywhere;
+}
+.map-message > svg { color: var(--brass); }
+#app .map-message .text-button {
+  margin-left: auto;
+  flex: none;
+  min-height: 36px;
+  padding: 4px 12px;
+  font-weight: 650;
+  color: #39200b;
+  border: 1px solid #ffdc91;
+  border-radius: 6px;
+  background: linear-gradient(#ffe4a1, #f6bc63);
+  box-shadow: 0 2px 0 #915123, inset 0 1px #fff1c7;
+}
+#app .map-message .text-button:hover { color: #281906; filter: brightness(1.08); }
+#app .map-message .text-button:active { transform: translateY(1px); box-shadow: none; }
+.game-controlbar { min-height: 46px; padding: 4px 18px; justify-content: space-between; }
+.key-hints, #coordinates { font-size: .75rem; color: var(--subtext); }
+.key-hints { gap: 4px; }
+.key-hints span { padding: 0 8px; }
+.key-hints span + span { border-left: 1px solid #526581; padding-left: 12px; }
+kbd {
+  padding: 3px;
+  min-width: 21px;
+  font: 600 11px monospace;
+  text-align: center;
+  color: #e8ebf4;
+  border: 1px solid #536583;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #203351;
+}
+#coordinates { margin-left: auto; margin-right: 12px; font-family: ui-monospace, monospace; }
+.mobile-controls { display: none; }
+
+.hud { grid-row: 1 / span 2; grid-column: 2; display: grid; gap: var(--gap); min-width: 0; }
+.hud section { padding: 18px 20px; }
+.section-heading { justify-content: space-between; min-height: 24px; }
+.section-heading h2 { color: var(--parchment); font-size: .9375rem; font-weight: 600; }
+.section-heading h2 svg { width: 18px; height: 18px; color: var(--brass); }
+.quest-kicker, #mode-tag {
+  color: var(--brass);
+  font-size: .625rem;
+  letter-spacing: .1em;
+  font-weight: 600;
+}
+.quest-panel h3 { font-size: 1.25rem; margin: 17px 0 8px; }
+.quest-description, .agent-status, .log-row p, .log-empty {
+  color: var(--subtext);
+  font-size: .9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.quest-progress {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  color: var(--subtext);
+  font-size: .75rem;
+}
+.quest-progress strong { color: var(--parchment); font-family: ui-monospace, monospace; }
+.progress-track { grid-column: 1 / -1; height: 5px; background: #314462; border-radius: 4px; overflow: hidden; }
+#quest-progress-bar { height: 100%; background: linear-gradient(to right, #f4a85e, #ffe4a1); transition: width .4s; }
+.quest-list { list-style: none; margin: 12px 0; padding: 0; }
+.quest-list li { display: flex; gap: 12px; align-items: center; padding: 7px 0; position: relative; min-height: 48px; }
+.quest-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: #233659;
+  border: 1px solid #415678;
+  border-radius: 50%;
+  color: #c5c1ff;
+}
+.quest-check svg { width: 17px; height: 17px; }
+.current .quest-check { color: var(--brass); border-color: #b2864c; background: #47342a; }
+.done .quest-check { border-color: #4b9780; background: #163940; color: #97efbb; }
+.quest-list [data-entity="supply"] { --badge: url(./assets/supply-pack.svg); }
+.quest-list [data-entity="runes"] { --badge: url(./assets/mirror-rune.svg); }
+.quest-list [data-entity="control"] { --badge: url(./assets/guild-gear.svg); }
+.quest-list [data-entity="guild_portal"] { --badge: url(./assets/echo-gate.svg); }
+.quest-list [data-entity]:not(.done) .quest-check {
+  border: 0;
+  background: var(--badge) center / contain no-repeat;
+  filter: drop-shadow(0 2px 1px #050d25);
+}
+.quest-list [data-entity]:not(.done) .quest-check svg { display: none; }
+.quest-list [data-entity].locked .quest-check { filter: saturate(.7); }
+.quest-link {
+  display: block;
+  color: inherit;
+  padding: 0;
+  font-size: .9375rem;
+  font-weight: 550;
+  text-align: left;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.quest-link:disabled { color: var(--subtext); opacity: .85; cursor: default; }
+.quest-link:enabled::after { content: ''; position: absolute; inset: 0; }
+.quest-link:enabled::after { content: ""; position: absolute; inset: 0; }
+.quest-list li:has(:enabled):hover .quest-link { color: var(--brass); text-decoration: underline; }
+.quest-list small, .agent-identity small {
+  font-size: .75rem;
+  color: #a0b1cf;
+  display: block;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.quest-reward {
+  position: relative;
+  padding-top: 14px;
+  border-top: 1px solid #c297595c;
+  justify-content: space-between;
+  color: var(--subtext);
+  font-size: .75rem;
+  flex-wrap: wrap;
+}
+.quest-reward::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid #dcaf69;
+  background: #162748;
+  box-shadow: 0 0 0 3px #162748;
+}
+.quest-reward span { gap: 4px; }
+.quest-reward svg { width: 15px; height: 15px; }
+.quest-reward .gold { color: var(--brass); }
+.journal-link {
+  background: #203456;
+  border: 1px solid #465c7b;
+  border-radius: 7px;
+  margin-top: 16px;
+  width: 100%;
+  min-height: 46px;
+  font-size: .8125rem;
+  text-align: left;
+  color: var(--parchment);
+  padding: 5px 10px;
+}
+.journal-link:hover { background: #283f65; border-color: #b59559; }
+.journal-link svg { margin-left: auto; width: 14px; }
+.journal-link .map-art { width: 28px; height: 28px; }
+
+.agent-identity { margin: 12px 0; font-size: .875rem; overflow-wrap: anywhere; }
+.agent-status { margin-bottom: 10px; }
+.agent-controls { gap: 6px; }
+.agent-controls .button { flex: 1; padding-inline: 6px; gap: 4px; }
+.agent-controls svg { width: 14px; height: 14px; }
+.agent-controls select, #log-filter { width: auto; font-size: .75rem; padding: 8px 26px 8px 8px; background-position: right 6px center; }
+#takeover { margin-top: 10px; }
+.run-metrics {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+.run-metrics > div { font-size: .75rem; color: var(--subtext); }
+.run-metrics > div + div { border-left: 1px solid var(--border); padding-left: 12px; }
+.run-metrics strong { display: block; margin-top: 6px; font: .8125rem ui-monospace, monospace; color: white; }
+.run-metrics small { color: var(--subtext); font-size: .6875rem; }
+.activity-panel .section-heading { border-bottom: 1px solid var(--border); padding: 9px 18px; }
+#event-count { font: .75rem monospace; color: var(--subtext); }
+.event-log { height: 148px; overflow-y: auto; scrollbar-width: thin; }
+.log-empty { padding: 20px; }
+.log-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 18px; }
+.log-row + .log-row { border-top: 1px solid var(--border); }
+.log-row > div { min-width: 0; }
+.log-seq, .log-type { font: 11px/1.7 ui-monospace, monospace; color: var(--subtext); }
+.log-type { color: #bad1ff; }
+.log-symbol svg { height: 16px; width: 16px; color: #b9cafa; }
+.log-symbol.success svg { color: #8ee0ac; }
+.provenance-note { grid-column: 1 / -1; color: #9aaecf; font-size: .75rem; line-height: 1.65; }
+.provenance-note strong { color: var(--subtext); }
+#end-run { margin-left: auto; flex: none; }
+
+@media (max-width: 1050px) {
+  .hud section { padding: 15px; }
+  .rail nav { gap: 6px; }
+  .key-hints span + span { display: none; }
+}
+@media (max-width: 900px) {
+  .rail .connection { display: none; }
+  .rail nav { justify-content: space-between; }
+  .play-layout { display: flex; flex-direction: column; align-items: stretch; }
+  .hud { grid-template-columns: 1fr 1fr; align-items: start; }
+  .game-controlbar { display: none; }
+  .mobile-controls { display: flex; padding: 10px; gap: 6px; }
+  .mobile-controls button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 1px solid #465e85;
+    border-radius: 7px;
+    background: #223859;
+    color: #fff2d9;
+    font-size: .875rem;
+    touch-action: manipulation;
+  }
+  .mobile-controls button:active { background: #34557f; }
+  #touch-interact { margin-left: auto; padding: 0 15px; background: #ffcf79; color: #302313; font-weight: 650; }
+}
+@media (max-width: 700px) {
+  #app { --frame: calc(100% - 24px); }
+  .rail nav { gap: 0; }
+  .brand { margin-right: 0; }
+  .brand b { display: none; }
+  .brand .guild-compass { width: 34px; }
+  .rail-button { flex-direction: column; gap: 4px; font-size: .6875rem; padding-inline: 3px; min-width: 44px; }
+  .hud { grid-template-columns: 1fr; }
+  .game-toolbar { padding: 8px 10px 8px 13px; gap: 5px; }
+  .location-label { display: block; }
+  .location-label h1 { font-size: 1.13rem; }
+  .in-guild #world-title { width: min(28vw, 108px); height: 22px; }
+  #map-area { border: 0; padding: 0; font-size: .75rem; }
+  .map-message { gap: 7px; padding: 8px 10px; font-size: .875rem; }
+  .map-message > svg { display: none; }
+  #next-stop, #meet-mentor { font-size: .875rem; gap: 2px; }
+  #app .map-message .text-button { padding-inline: 8px; }
+  .provenance-note { flex-wrap: wrap; }
+  .provenance-note > svg { display: none; }
+}
+
+/* These controls are also used by the lake and arcade. Keep this palette inside the Guild. */
+#app :is(input, textarea, select) {
+  color: #eef3ff;
+  border-color: #415676;
+  background-color: #0b1730;
+}
+#app :is(input, textarea)::placeholder { color: #95a7c9; }
+#app .button, #app .icon-button {
+  border-color: #425879;
+  background-color: #213758;
+  color: #e9effc;
+}
+#app :is(.button, .icon-button):enabled:hover { background-color: #304c74; }
+#app .button.primary {
+  color: #30200e;
+  border-color: #ffdc91;
+  background: linear-gradient(#ffe4a1, #f6bc63);
+  box-shadow: 0 2px 0 #915123, inset 0 1px #fff1c7;
+}
+#app .button.primary:enabled:hover { filter: brightness(1.08); }
+#app .text-button { color: #ffda95; }
+#app .text-button:enabled:hover { color: #fff2d6; }
+#panel:not([data-panel="home"]) {
+  background: linear-gradient(145deg, #1b2f50, #101e38 64%);
+  color: #e6edf9;
+  border-color: #998358;
+  box-shadow: 0 22px 100px #01071cbe, inset 0 1px #ffefc226;
+  scrollbar-color: #516480 #101e38;
+}
+#panel .modal-heading {
+  align-items: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #415475;
+}
+#panel .eyebrow, #panel .story-chapter, #panel .catalog-summary { color: var(--brass); }
+#panel .modal-heading h2 { margin-top: 6px; }
+#panel :is(.challenge-prompt, .story-dialogue, .result-message) { color: #e1e9fa; }
+#panel :is(.modal-intro, .setup-note, .field-label, .form-grid label, .story-footnote, .runner-requirement,
+            .world-card p, .result-provenance, .story-route li, .run-row small, .empty-state) { color: var(--subtext); }
+#panel .setup-note, #panel .story-dialogue {
+  border-left: 2px solid var(--brass);
+  background: #09172c87;
+  padding: 10px 14px;
+  line-height: 1.65;
+}
+#panel :is(.native-badge, .run-icon) { background: #253958; color: #c1d5ff; border-color: #50658a; }
+#panel :is(.result-grid > div, .inventory-stats > div, .run-row, .world-card, .story-nodes article, .math-expression) {
+  background: #0c1930;
+  border-color: var(--border);
+}
+#panel :is(.result-grid, .inventory-stats) strong { color: var(--brass); }
+#panel :is(.hub-card, .arcade-feature) {
+  background: #203658;
+  border: 1px solid #526c90;
+  color: var(--parchment);
+}
+#panel :is(.hub-card, .arcade-feature):hover { background: #243f67; border-color: var(--brass); }
+#panel :is(.hub-card, .arcade-feature) div span { color: var(--subtext); }
+#panel :is(.hub-card, .arcade-feature) > svg { color: var(--brass); }
+#panel .world-card { border-top: 2px solid var(--zone); min-width: 0; overflow-wrap: anywhere; }
+#panel .world-card .runner-state { color: var(--brass); }
+#panel .result-emblem {
+  width: 100%;
+  height: clamp(84px, 13vh, 118px);
+  margin: 14px auto;
+  background: linear-gradient(90deg,#0717357d,transparent 64%),url(./assets/guild-dusk.webp) 75% 37% / cover;
+  border-color: #d8b57587;
+  border-radius: 9px;
+  box-shadow: inset 0 -8px 18px #060d2759;
+}
+#panel .result-emblem svg { color: #ffe6a4; }
+#panel .result-emblem:not(.muted) svg { display: none; }
+#panel .result-emblem:not(.muted)::after {
+  content: '';
+  width: 66px;
+  height: 66px;
+  background: url(./assets/echo-gate.svg) center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px #0e0c36);
+}
+#panel .mentor-portrait {
+  width: clamp(48px, 12vw, 68px);
+  aspect-ratio: 1;
+  flex: none;
+  image-rendering: pixelated;
+  background: radial-gradient(#5c527b,#1e2759);
+  border-radius: 50%;
+  border: 1px solid var(--brass);
+  box-shadow: 0 0 0 3px #111f3c;
+}
+#panel .modal-heading:has(.mentor-portrait), #panel .modal-heading[data-trial] {
+  flex-wrap: nowrap;
+  gap: clamp(10px, 2vw, 16px);
+}
+#panel .modal-heading :is(.mentor-portrait + div, [data-trial] > div) {
+  flex: 1;
+  min-width: 0;
+}
+#panel .modal-heading[data-trial]::before {
+  content: '';
+  flex: none;
+  width: clamp(36px, 10vw, 48px);
+  aspect-ratio: 1;
+  background: var(--badge) center / contain no-repeat;
+  filter: drop-shadow(0 3px 2px #080e27);
+}
+#panel [data-trial="supply"] { --badge: url(./assets/supply-pack.svg); }
+#panel [data-trial="runes"] { --badge: url(./assets/mirror-rune.svg); }
+#panel [data-trial="control"] { --badge: url(./assets/guild-gear.svg); }
+#panel :is(.challenge-meta, .grid-workspace h3, .grid-example small, .grid-example > span,
+           .grid-equals, .tiny-tag, .device-row small, .grid-workspace small) { color: var(--subtext); }
+#panel :is(.device-screen, .grid-example, .challenge-feedback) { background: #0d1b35; border-color: #435880; }
+#panel .challenge-feedback { border-left: 3px solid var(--brass); color: var(--parchment); }
+#panel .device-header { letter-spacing: .08em; color: #a2cbff; }
+#panel .device-row { border-color: #334669; }
+#panel .device-number { color: #b8cced; background: #192d51; border-color: #435a81; }
+#panel .device-row small { font-size: .75rem; line-height: 1.5; }
+#panel .switch { background: #26385c; border-color: #506791; }
+#panel .switch span { background: #c5d2e4; }
+#panel .switch.on { background: #147369; border-color: #9beac9; }
+#panel .switch.on span { background: #d9ffda; }
+#panel .pixel-grid { background: #3f5378; }
+#panel .grid-cell { background: #162744; border-color: #263859; }
+#panel .grid-cell.color-1 { background: #bbabf4; border-color: #e8deff; box-shadow: inset 0 -3px #806bbb; }
+#panel .grid-workspace small { font-size: .6875rem; }
+#app #toast { background: #112345; color: #f4ebd6; border-color: #ad8956; }
+#panel[aria-busy="true"] { cursor: progress; }
+#panel[aria-busy="true"] #panel-content { pointer-events: none; }
+#panel[data-panel="home"][aria-busy="true"] .menu-shortcuts { visibility: hidden; }
+#panel[data-panel="challenge"] .challenge-prompt { margin-block: 16px; }
+#panel .grid-example { margin-block: 12px; padding-block: 10px; }
+#panel .grid-workspace { margin: 16px auto; }
+#panel .grid-example > div { margin-top: 3px; }
+@media(max-width: 370px) {
+  #panel .grid-workspace { gap: 12px; }
+  #panel .grid-workspace > div { min-width: 0; }
+  #panel .grid-workspace .pixel-grid { width: min(33vw, 115px); }
+  #panel .grid-example > div { gap: 10px; }
+  #panel .modal-heading[data-trial]::before { display: none; }
+}
+#panel .form-grid label { min-width: 0; }
+#panel .form-grid { gap: 14px; }
+@media (max-width: 600px) {
+  #panel .modal-heading h2 { font-size: 1.25rem; }
+  #panel .eyebrow { font-size: .625rem; }
+  #panel .form-grid label:has(select) { grid-column: 1 / -1; }
+  #panel .form-grid { gap: 12px; }
+  #panel select { max-width: 100%; }
+  #panel #model { font-size: .8125rem; }
+}
+.run-options { margin: 20px 0 10px; border-block: 1px solid var(--border); }
+.run-options summary { font-size: .875rem; color: var(--brass); cursor: pointer; padding: 13px 0; }
+.run-options[open] .form-grid { margin-top: 5px; }
+#panel #model-note { color: var(--parchment); }
+@media (max-width: 370px) {
+  #panel #setup-form > .field-label { margin-block: 10px 6px; }
+  #panel #setup-form .setup-note { margin-block: 10px; }
+  #panel #model { font-size: .75rem; padding-inline: 8px 28px; }
+  #panel[data-panel="setup"] .modal-intro { margin-bottom: 10px; line-height: 1.5; }
+  #panel[data-panel="setup"] .modal-heading { padding-bottom: 12px; margin-bottom: 14px; }
+  .run-options { margin-block: 12px 6px; }
+  .activity-panel .section-heading { padding-inline: 12px; }
+  .activity-panel h2 { font-size: .8125rem; gap: 6px; }
+  #touch-interact { padding-inline: 10px; }
+}
+
+/* Human adventures keep the controls on the map and the telemetry folded. */
+#app .game-toolbar .icon-button { flex: none; color: var(--subtext); }
+#app [data-quiet][aria-pressed="true"] { color: #f5d89f; background: #34435b; border-color: #a0906d; }
+#app .run-info { min-width: 0; }
+.run-info summary { font-size: .875rem; color: var(--subtext); cursor: pointer; padding: 4px 14px 9px; }
+.run-info:not(.personal) summary, .run-info.personal :is(.agent-controls,.agent-identity,.agent-status) { display: none; }
+#map-hint { min-width: 0; }
+.quest-list li > div { flex: 1; min-width: 0; }
+.quest-list li > svg { width: 15px; margin-left: auto; color: #c5d3d3; }
+.quest-list li.current .quest-link { color: #ffe1a0; }
+#app #panel[data-panel="challenge"] .challenge-prompt { line-height: 1.75; }
+@media (max-width: 700px) {
+  #app .game-toolbar .icon-button { width: 34px; height: 36px; }
+  .runes-chip { gap: 4px; font-size: .8125rem; margin-right: 2px; }
+  .runes-chip svg { width: 15px; }
+}
+@media (max-width: 370px) {
+  .game-toolbar { padding-inline: 9px; }
+  #map-area { display: none; }
+}
+html.quiet *, html.quiet *::before, html.quiet *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html.quiet .guild-sky i { display: none; }
+html.quiet .guild-sky { filter: saturate(.74) brightness(.82); }
+html.quiet #app { background: #101c2b; --brass: #edd19d; --parchment: #eee9d9; }
+html.quiet #app :is(.game-window, .activity-panel, .hud section) { background: #192b3b; box-shadow: none; }
+html.quiet :is(#world, #corridor-map) { filter: saturate(.82) brightness(.92); }
+html.quiet #app #panel::backdrop { backdrop-filter: none; background: #0d1826f5; }
+html.quiet .stream-board { filter: saturate(.85); }

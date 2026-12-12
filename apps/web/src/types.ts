@@ -13,7 +13,7 @@ export interface Observation {
  remaining_budget: { actions: number; max_actions: number; submissions: number; max_submissions: number; tool_calls: number; max_tools: number; max_seconds: number };
 }
 export interface Action { type: string; params: Record<string, unknown> }
-export type WorldScene = Pick<Observation,'run_id'|'actor'|'world_view'> & {progress:Pick<Observation['progress'],'inventory'|'completed'|'quest_started'|'portal_open'>};
+export type WorldScene = Pick<Observation,'run_id'|'actor'|'world_view'> & {seq?:number;progress:Pick<Observation['progress'],'inventory'|'completed'|'quest_started'|'portal_open'>};
 export interface GameEvent { kind: string; message: string; data: any }
 export interface Frame { seq: number; timestamp_ms: number; action: Action | null; events: GameEvent[]; observation: Observation }
 export interface Pack { interactive_ready?: boolean; interactive_tasks?: number; id: string; name: string; zone: string; subtitle: string; color: string; pack_version: string; runner_status: string; imported_tasks: number; playable_tasks?: number; catalog_only_tasks?: number; requirement: string; native_ready: boolean; challenge_title: string; upstream_url: string }

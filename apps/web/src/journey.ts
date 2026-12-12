@@ -16,21 +16,52 @@ export async function fetchJourney(context:Pick<JourneyContext,'id'|'token'>,suf
 
 export class JourneyLog {
  private guild=localStorage.getItem('geb.journey')??'';
+ private completedGuild=localStorage.getItem('geb.journey.completed')??'';
+ private latestGuild=localStorage.getItem('geb.journey.latest')??'';
  private proof=localStorage.getItem('geb.journey.runes')??'';
  private loading=false;
  constructor(private hooks:{credentials:()=>Record<string,string>;show:(html:string)=>void;start:(world:string)=>void;resume:(id:string)=>void;enter:(context:JourneyContext)=>void;error:(message:string)=>void}){}
  observe(o:Observation){
-  if(o.world_view.id==='guild'&&o.mode==='adventure'){this.guild=o.run_id;localStorage.setItem('geb.journey',this.guild);}
+  if(o.world_view.id==='guild' && o.mode==='adventure' && !o.task){
+   if(this.latestGuild!==o.run_id){
+    this.latestGuild=o.run_id;
+    localStorage.setItem('geb.journey.latest',this.latestGuild);
+    if(!this.guild)this.rememberGuild(o.run_id);
+   }
+   // A new run may start before the player visits the journal after a win.
+   if(o.progress.portal_open && this.completedGuild!==o.run_id){
+    this.completedGuild=o.run_id;
+    localStorage.setItem('geb.journey.completed',this.completedGuild);
+   }
+  }
   if(o.world_view.id==='arc12'&&!o.task&&o.mode==='adventure'&&['RUNNING','PAUSED'].includes(o.status))localStorage.setItem('geb.journey.rune-expedition',o.run_id);
   if(o.world_view.id==='arc12'&&!o.task&&o.mode==='adventure'&&!['RUNNING','PAUSED'].includes(o.status))localStorage.removeItem('geb.journey.rune-expedition');
   if(o.world_view.id==='arc12'&&!o.task&&o.mode==='adventure'&&o.status==='FINISHED'){this.proof=o.run_id;localStorage.setItem('geb.journey.runes',this.proof);}
  }
+ private rememberGuild(id:string){
+  this.guild=id;
+  localStorage.setItem('geb.journey',id);
+ }
  async open(){
   if(this.loading)return;this.loading=true;
   try{
-   const token=this.hooks.credentials()[this.guild];
-   if(!token){this.render(null);return;}
-   const state=await fetchJourney({id:this.guild,token});this.render({id:this.guild,token,state});
+   // Keep the islands, camp and discoveries attached to the first restored portal.
+   // A new game or watching an Agent can still replace an unfinished prologue.
+   const credentials=this.hooks.credentials();
+   const ids=[...new Set([this.guild,this.completedGuild,this.latestGuild])].filter(id=>credentials[id]);
+   let context:JourneyContext|null=null;
+   for(const id of ids){
+    const token=credentials[id];
+    try{
+     const state=await fetchJourney({id,token});
+     if(!context || state.portal_open || id===this.latestGuild)context={id,token,state};
+     if(state.portal_open)break;
+    }catch(e){
+     if((e as {status?:number}).status!==404 || (!context && id===ids.at(-1)))throw e;
+    }
+   }
+   if(context && context.id!==this.guild)this.rememberGuild(context.id);
+   this.render(context);
   }catch(e){this.hooks.error((e as Error).message);}finally{this.loading=false;}
  }
  private render(context:JourneyContext|null){

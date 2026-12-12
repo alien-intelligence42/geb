@@ -1,0 +1,21 @@
+const icons: Record<string,string> = {
+ moon:'<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/><path d="M17 3v6m-3-3h6"/>',
+ undo:'<path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12h-3"/>',
+ bulb:'<path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/>',
+ chevron:'<path d="m9 5 7 7-7 7"/>',
+ muted:'<path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/>',
+ compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-3 5-5 3 3-5z"/>',
+ map:'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>',
+ book:'<path d="M12 5C8 2 3 3 3 3v16s5-1 9 2c4-3 9-2 9-2V3s-5-1-9 2zm0 0v16"/>',
+ bag:'<path d="M5 8h14l2 13H3zM8 8V5a4 4 0 0 1 8 0v3"/>',
+ history:'<path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-4v6l4 2"/>',
+ settings:'<path d="M4 7h16M4 17h16M8 4v6m8 4v6"/>',
+ robot:'<rect x="4" y="6" width="16" height="14" rx="3"/><path d="M12 2v4M8 11v3m8-3v3m-7 3h6M1 10v6m22-6v6"/>',
+ play:'<path d="m8 4 12 8-12 8z"/>',pause:'<path d="M8 5v14m8-14v14"/>',step:'<path d="m5 5 10 7-10 7zM19 5v14"/>',
+ gem:'<path d="m12 2 9 10-9 10L3 12zm0 0v20M3 12h18"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
+ user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
+ flag:'<path d="M5 22V3h15l-4 5 4 5H5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+ volume:'<path d="M3 9h4l5-5v16l-5-5H3zm13-2a7 7 0 0 1 0 10m3-13a11 11 0 0 1 0 16"/>',
+};
+export const icon=(name:string)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]??icons.gem}</svg>`;

@@ -1,0 +1,414 @@
+/* The native dialog keeps keyboard focus inside the title menu. */
+html:has(#panel[open][data-panel="home"]) { overflow: hidden; }
+/* The full-screen menu owns navigation while open, including the map shortcut. */
+#app:has(#panel[open][data-panel="home"]) > :is(.rail, .play-layout) { visibility: hidden; }
+#panel[data-panel="home"] {
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #060f28;
+  overscroll-behavior: contain;
+}
+#panel[data-panel="home"]::backdrop { background: #060f28; backdrop-filter: none; }
+#panel[data-from-home]::backdrop {
+  background: linear-gradient(#030b22b8, #030b22d9), url(./assets/guild-dusk.webp) 65% center / cover;
+}
+.welcome {
+  --edge: clamp(22px, 3.5vw, 80px);
+  --gold: #ffdb90;
+  --menu-width: clamp(350px, 26vw, 418px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100dvh;
+  color: #fff4dc;
+  background: #060f28;
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+}
+.guild-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, #02091fe3, transparent 14%, transparent 86%, #030c2438),
+    linear-gradient(to right, #020b22a3, #020b239f 27%, #020b236b 36%, transparent 54%),
+    url(./assets/guild-dusk.webp) 62% 50% / cover;
+}
+.guild-sky i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #fff9b5;
+  box-shadow: 0 0 5px 2px #ffc358, 0 0 16px 4px #ffb5267a;
+  animation: ember 6s ease-in-out infinite alternate;
+}
+.guild-sky i:nth-child(1) { left: 41%; top: 67%; animation-delay: -2s; }
+.guild-sky i:nth-child(2) { left: 47%; top: 82%; animation-delay: -4s; }
+.guild-sky i:nth-child(3) { left: 79%; top: 76%; animation-delay: -6s; }
+.guild-sky i:nth-child(4) { left: 88%; top: 61%; animation-delay: -3s; }
+.guild-sky i:nth-child(5) { left: 9%; top: 87%; animation-delay: -8s; }
+.guild-sky i:nth-child(6) { left: 55%; top: 71%; animation-delay: -1s; }
+@keyframes ember {
+  0% { opacity: 0; transform: translate(-6px, 10px); }
+  42% { opacity: .9; }
+  100% { opacity: .05; transform: translate(12px, -24px); }
+}
+
+.welcome-header, .welcome-bottom, .menu-tools, .welcome-mark, .core-info, .menu-shortcuts, .menu-shortcuts button {
+  display: flex;
+  align-items: center;
+}
+.welcome-header, .welcome-bottom {
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(18px, 3.6vh, 40px) var(--edge);
+}
+.welcome-mark {
+  gap: 10px;
+  font: bold 28px/1 Georgia, "Times New Roman", serif;
+  letter-spacing: .065em;
+  text-shadow: 0 2px 4px #020817;
+}
+.guild-compass {
+  display: inline-block;
+  width: 42px;
+  aspect-ratio: 1;
+  background: url(./assets/compass.svg) center / contain no-repeat;
+  filter: drop-shadow(0 2px 4px #03071591);
+}
+.menu-tools { gap: 12px; }
+.language-label { display: none; }
+.language-options, .menu-sound, .menu-shortcuts button {
+  background: #081630d9;
+  border: 1px solid #e6cf994f;
+  box-shadow: 0 2px 6px #0003, inset 0 1px #ffffff0f;
+  border-radius: 8px;
+  color: #eff2ff;
+}
+.language-options {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+}
+.language-options button {
+  padding: 0 13px;
+  min-height: 36px;
+  font-size: .875rem;
+  font-weight: 550;
+  border-radius: 5px;
+}
+.language-options button[aria-pressed="true"] {
+  background: #ffda86;
+  color: #291f19;
+  box-shadow: inset 0 1px #ffefcc;
+}
+.menu-sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.menu-sound svg { width: 21px; height: 21px; }
+.menu-sound[aria-pressed="true"], .menu-sound:hover, .menu-shortcuts button:enabled:hover,
+.language-options button[aria-pressed="false"]:hover { color: var(--gold); background: #182c51; }
+
+.title-menu {
+  width: var(--menu-width);
+  margin-left: max(6vw, 24vw - var(--menu-width) / 2);
+  align-self: center;
+  padding-block: 20px;
+}
+.guild-title {
+  position: relative;
+  width: 121%;
+  margin-left: -10.5%;
+  aspect-ratio: 174 / 36;
+  background: url(./assets/the-guild.svg) center / contain no-repeat;
+  filter: drop-shadow(0 5px 9px #020a21);
+}
+.guild-title::before, .guild-title::after {
+  content: "";
+  position: absolute;
+  width: 4.6%;
+  aspect-ratio: .76;
+  left: -3%;
+  top: 64%;
+  background: #ffda7a;
+  clip-path: polygon(50% 0, 61% 36%, 100% 50%, 61% 61%, 50% 100%, 38% 61%, 0 50%, 38% 36%);
+}
+.guild-title::after { top: -16%; left: 98%; width: 5.5%; }
+.guild-caption, .menu-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.guild-caption {
+  margin: 14px -4% clamp(30px, 5vh, 55px);
+  color: var(--gold);
+  font-size: clamp(11px, .85vw, 14px);
+  font-weight: 600;
+  letter-spacing: .23em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px #000;
+}
+.guild-caption::before, .guild-caption::after, .menu-rule::before, .menu-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #ffd783c9);
+}
+.guild-caption::after, .menu-rule::after { transform: scaleX(-1); }
+.menu-actions {
+  display: grid;
+  gap: 14px;
+}
+.menu-action {
+  --trim: #8297be;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding: 10px 26px;
+  min-height: clamp(56px, 7.1vh, 68px);
+  border-radius: 8px;
+  border: 1px solid var(--trim);
+  background: linear-gradient(#20385cf5, #112443fa);
+  box-shadow: 0 3px #081327, 0 6px 13px #02071280, inset 0 1px #fffae526, inset 0 -3px #04132d80;
+  font-size: 1.135rem;
+  font-weight: 600;
+  color: #f5f3e9;
+  transition: filter .15s, transform .15s;
+}
+.menu-action.highlighted {
+  --trim: #ffe499;
+  color: #352114;
+  background: linear-gradient(#ffebac 0, #ffda81 46%, #f5b857);
+  box-shadow: 0 3px #9b5123, 0 5px 0 1px #1e1424, 0 8px 24px #e98c3626, inset 0 2px #fff6cd, inset 0 -3px #e09944;
+  text-shadow: 0 1px #fff4c27a;
+}
+.menu-action::before, .menu-action::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: var(--trim);
+  left: 17px;
+  box-shadow: 0 0 0 2px #142444, 0 0 0 3px var(--trim);
+}
+.menu-action.highlighted::before, .menu-action.highlighted::after {
+  background: #8a4a1c;
+  box-shadow: 0 0 0 2px #ffdd89, 0 0 0 3px #b7702d;
+}
+.menu-action::after { left: auto; right: 17px; }
+.menu-action svg { width: 24px; height: 24px; stroke-width: 1.8; }
+.menu-action:hover { filter: brightness(1.1); transform: translateY(-2px); }
+.menu-action:active { transform: translateY(2px); }
+.menu-rule { margin: clamp(22px, 3.5vh, 36px) 0 clamp(10px, 1.8vh, 20px); gap: 14px; }
+.menu-rule i {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 0 3px #0a1631, 0 0 0 4px #d3af66;
+}
+.menu-routes { display: grid; }
+.menu-routes button {
+  padding: 5px 9px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: clamp(51px, 6.6vh, 64px);
+  text-align: left;
+  text-shadow: 0 2px 4px #050818;
+  font-weight: 550;
+  font-size: 1rem;
+  border-radius: 6px;
+  transition: color .15s, background .15s;
+}
+.menu-routes button:not(:disabled):is(:hover,:focus-visible) {
+  background: linear-gradient(90deg, #3a568b55, #162b4eaa);
+  color: var(--gold);
+}
+.route-art {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: center / contain no-repeat;
+  filter: drop-shadow(0 3px 2px #0006);
+}
+.map-art { background-image: url(./assets/route-map.svg); }
+.gate-art { background-image: url(./assets/echo-gate.svg); }
+.book-art { background-image: url(./assets/codex.svg); }
+.menu-routes small {
+  margin-left: auto;
+  font-weight: 450;
+  font-size: .75rem;
+  color: #c9d7ef;
+  white-space: nowrap;
+}
+.menu-routes svg { width: 15px; height: 15px; color: var(--gold); transition: transform .18s; }
+.menu-routes button:hover svg { transform: translateX(3px); }
+.welcome button:focus-visible { outline: 2px solid #fff0a6; outline-offset: 4px; }
+.core-info { gap: 16px; }
+.core-info .connection { font-size: .8125rem; color: #c1cfe3; text-shadow: 0 1px 3px #010218; gap: 10px; }
+.core-info .connection::before { width: 7px; height: 7px; flex-shrink: 0; }
+.core-info .online::before { background: #8deab5; box-shadow: 0 0 9px #63f8ac88; }
+.menu-version { border-left: 1px solid #aab4cd66; padding-left: 16px; font: 12px monospace; color: #a8b8d5; }
+.menu-shortcuts { gap: 8px; margin-left: auto; }
+.menu-shortcuts button { gap: 9px; font-size: .875rem; min-height: 42px; padding: 0 16px; white-space: nowrap; }
+.menu-shortcuts svg { color: var(--gold); }
+@media (max-width: 820px), (max-height: 540px) {
+  #open-worlds span { display: none; }
+  #open-worlds { padding: 0 11px; }
+  .menu-shortcuts { gap: 5px; }
+}
+:lang(zh-CN) .menu-action { letter-spacing: .07em; }
+:lang(zh-CN) .menu-routes button { letter-spacing: .06em; }
+
+@media (min-aspect-ratio: 2/1) {
+  .guild-sky {
+    background-size: cover, cover, auto 116%;
+    background-position: center, center, right center;
+    background-repeat: no-repeat;
+    mask-image: linear-gradient(to left, black 0 160vh, transparent 205vh);
+  }
+}
+@media (max-aspect-ratio: 7/5), (max-width: 1000px) {
+  .title-menu { margin-left: max(7vw, 62px); }
+  .guild-sky {
+    background-position: center, center, 59% 50%;
+    background-image:
+      linear-gradient(to top, #02091fe3, transparent 16%, transparent 84%, #030c244f),
+      linear-gradient(to right, #020b22ba, #020b23b8 36%, transparent 62%),
+      url(./assets/guild-dusk.webp);
+  }
+}
+@media (max-height: 800px), (max-height: 900px) and (min-width: 1550px) {
+  .welcome-header, .welcome-bottom { padding-block: 16px; }
+  .guild-caption { margin-block: 10px 26px; }
+  .menu-actions { gap: 12px; }
+  .menu-action { min-height: 52px; font-size: 1.0625rem; }
+  .menu-rule { margin-block: 22px 10px; }
+  .menu-routes button { min-height: 48px; }
+}
+
+/* On portrait screens give the traveler and the guild their own space above the menu. */
+@media (max-aspect-ratio: 1/1), (max-width: 760px) and (min-height: 580px) {
+  .welcome {
+    --menu-width: min(86vw, 400px);
+    --edge: clamp(16px, 5vw, 36px);
+    --view: clamp(230px, 43svh, 680px);
+  }
+  .welcome-header, .welcome-bottom { padding-block: 16px; }
+  .guild-sky {
+    bottom: auto;
+    height: var(--view);
+    mask-image: none;
+    background:
+      linear-gradient(to top, #060f28 0, #060f28db 9%, transparent 36%, transparent 74%, #030b226e),
+      url(./assets/guild-dusk.webp) 85% 48% / cover;
+  }
+  .guild-sky i { width: 2px; height: 2px; }
+  .welcome-mark { font-size: 22px; gap: 6px; }
+  .guild-compass { width: 32px; }
+  .menu-tools { gap: 7px; }
+  .menu-sound { width: 40px; height: 40px; }
+  .language-options button { font-size: .8125rem; min-height: 32px; padding: 0 9px; }
+  .title-menu {
+    margin: 0 auto;
+    padding: max(80px, var(--view) - 152px) 0 0;
+  }
+  .guild-title { width: 94%; margin: 0 auto; }
+  .guild-caption { margin: 8px 0 23px; font-size: clamp(9px, 2.6vw, 12px); letter-spacing: .2em; gap: 8px; }
+  .menu-action { min-height: clamp(48px, 6.2svh, 60px); font-size: 1rem; }
+  .menu-actions { gap: 11px; }
+  .menu-action svg { width: 21px; height: 21px; }
+  .menu-rule { margin: 22px 0 10px; }
+  .menu-routes button { min-height: clamp(46px, 6svh, 56px); font-size: .9375rem; padding: 4px; gap: 10px; }
+  .menu-routes small { font-size: .6875rem; }
+  .route-art { height: 32px; width: 32px; }
+  .core-info .connection { font-size: .7125rem; gap: 7px; }
+  #open-history { font-size: .75rem; padding: 0 10px; gap: 6px; }
+  .welcome:has(#resume-last) { --view: clamp(206px, 36svh, 600px); }
+}
+@media (max-width: 480px) {
+  .menu-version { display: none; }
+  .menu-routes small { white-space: normal; text-align: right; }
+}
+@media (max-width: 370px), (max-height: 745px) and (orientation: portrait) {
+  .menu-routes small { display: none; }
+  .menu-routes svg { margin-left: auto; }
+  .welcome, .welcome:has(#resume-last) { --view: 32svh; }
+  .welcome:has(#resume-last) .title-menu { padding-top: max(34px, var(--view) - 193px); }
+  .menu-action { min-height: 46px; }
+  .menu-rule { margin-block: 18px 6px; }
+  .guild-caption { margin-block: 5px 16px; }
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  .welcome { --menu-width: clamp(240px, 44vw, 340px); --edge: 14px; }
+  .welcome-header, .welcome-bottom { position: absolute; right: 0; padding: 10px var(--edge); }
+  .welcome-bottom { bottom: 0; }
+  .welcome-mark, .core-info:not(:has(.offline)), .menu-routes small, .menu-rule, .menu-version { display: none; }
+  .core-info .offline { max-width: 24vw; }
+  .title-menu { grid-row: 1 / -1; margin-left: 5vw; padding: 10px 0; }
+  .guild-title { width: 84%; margin: auto; }
+  .guild-caption { margin: 5px 0 12px; font-size: 9px; letter-spacing: .13em; }
+  .menu-actions { gap: 8px; }
+  .menu-action { min-height: 38px; font-size: .875rem; padding: 5px 22px; gap: 6px; }
+  .menu-action svg { width: 18px; height: 18px; }
+  .menu-routes { margin-top: 10px; }
+  .menu-routes button { padding: 2px 6px; min-height: 36px; font-size: .875rem; }
+  .menu-routes svg { margin-left: auto; }
+  .route-art { width: 26px; height: 26px; }
+}
+@media (max-width: 370px) {
+  .menu-action { padding-inline: 14px; gap: 8px; font-size: .9375rem; }
+  .menu-action::before, .menu-action::after { display: none; }
+}
+
+/* Four side routes still fit beneath a saved expedition on a short display. */
+.welcome .menu-routes button { min-height: clamp(46px, 5.95vh, 56px); }
+@media (min-aspect-ratio: 1/1) and (min-width: 761px) and (max-height: 960px) {
+  .welcome:has(#resume-last) :is(.welcome-header, .welcome-bottom) { padding-block: 14px; }
+  .welcome:has(#resume-last) .guild-caption { margin-bottom: 22px; }
+  .welcome:has(#resume-last) .menu-action { min-height: 52px; }
+  .welcome:has(#resume-last) .menu-rule { margin-block: 20px 8px; }
+}
+@media (max-height: 820px) {
+  .welcome .menu-routes button { min-height: 44px; padding-block: 3px; }
+  .welcome:has(#resume-last) .menu-rule { margin-block: 18px 6px; }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 760px) and (min-height: 580px) {
+  .welcome { --view: clamp(195px, 38svh, 644px); }
+  .welcome:has(#resume-last) { --view: clamp(170px, 31svh, 588px); }
+  .title-menu { padding-top: max(18px, var(--view) - 154px); }
+  .welcome .menu-routes button { min-height: clamp(44px, 5.45svh, 50px); }
+}
+@media (max-width: 370px), (max-height: 745px) and (orientation: portrait) {
+  .welcome, .welcome:has(#resume-last) { --view: 28svh; }
+  .welcome:has(#resume-last) .title-menu { padding-top: 8px; }
+  .welcome .menu-routes button { min-height: 42px; }
+  .welcome-header { gap: 4px; }
+  .welcome-mark { font-size: 18px; gap: 3px; }
+  .welcome .guild-compass { width: 26px; }
+  .menu-tools { gap: 4px; }
+  .menu-sound { width: 36px; height: 38px; }
+  .language-options button { padding-inline: 6px; }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  .welcome .menu-routes button { min-height: 34px; padding-block: 1px; }
+  .welcome:has(#resume-last) .guild-caption { display: none; }
+  .welcome:has(#resume-last) .menu-actions { margin-top: 8px; }
+}

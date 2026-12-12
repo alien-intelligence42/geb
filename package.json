@@ -10,6 +10,7 @@
     "test": "cargo test --workspace",
     "test:e2e": "playwright test",
     "test:i18n": "node --test tests/localization.test.mjs",
+    "test:web": "node --test tests/*.test.mjs",
     "setup:arc3": "python3 scripts/setup-arc3.py",
     "setup:benchmarks": "python3 scripts/fetch-benchmark-data.py"
   },

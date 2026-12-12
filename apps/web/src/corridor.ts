@@ -62,7 +62,7 @@ export class CorridorView {
  }
  async open(context?:JourneyContext){
   if(this.root)return;
-  this.mount();this.busy=true;this.setNotice('正在展开回廊地图…');
+  this.mount();this.setMapLoading(true);this.setNotice('正在展开回廊地图…');
   try{
    if(context)this.context=context;
    else {
@@ -81,7 +81,14 @@ export class CorridorView {
    this.context!.state=await this.request('/corridor',{});
    const c=this.context!.state.corridor!;
    this.notice=c.active?'你重新展开了上次的石板。留下的刻痕还在，可以继续研究。':c.seq?`已恢复远征。${c.objective}`:'艾琳展开湿漉漉的纸条：「如果岸上还有人，请亮两次灯。」雾里的纸船，正在等你的回信。';
-  }catch(e){this.notice=(e as Error).message;}finally{this.busy=false;this.render();}
+  }catch(e){this.notice=(e as Error).message;}finally{this.setMapLoading(false);this.render();}
+ }
+ private setMapLoading(loading:boolean){
+  this.busy=loading;
+  // These controls mount before the saved journey arrives. Do not silently drop an early tap.
+  const unavailable=loading||!this.context?.state.corridor;
+  this.root?.querySelectorAll<HTMLButtonElement>('.camp-toolbelt button, #camp-life-book, #corridor-interact, [data-corridor-move]')
+   .forEach(button=>button.disabled=unavailable);
  }
  private mount(){
   document.querySelector<HTMLElement>('#app')!.inert=true;document.body.classList.add('corridor-open');
@@ -146,10 +153,10 @@ export class CorridorView {
  }
  async resume(){
   if(!this.root||!this.context)return;
-  const before=this.context.state.signals;this.setSurveying(false);this.busy=true;
+  const before=this.context.state.signals;this.setSurveying(false);this.setMapLoading(true);
   document.querySelector<HTMLElement>('#app')!.inert=true;
   try{this.context.state=await fetchJourney(this.context);this.notice=this.context.state.signals>before?(this.context.state.signals===3?'三座岛的回声同时响起。沿木桥回营地，敲响归航钟。':'回声落入桥墩，断桥上铺回了木板。下一座岛已可抵达，营地手账也收到了新的来信。'):this.context.state.echo_hunt?.voyage?.status==='ready'?'两拍灯号已接通。去岸边，把灯留给归来的人，或让纸船带它去远方。':this.context.state.echo_hunt?.companion?`${companionName(this.context.state.echo_hunt.name)}轻轻碰了碰你的肩膀。走几步试试——它已经学会跟着你了。`:this.context.state.field_notes?.length?'你收起透镜。带回的底片已经夹进营地手账，小屋前也挂起了它们的颜色。':'你收起透镜，仍站在湖边。环境里的每一步都已保存，下次可以接着研究。';}
-  catch(e){this.notice=(e as Error).message;}finally{this.busy=false;this.render();this.focusMap();}
+  catch(e){this.notice=(e as Error).message;}finally{this.setMapLoading(false);this.render();this.focusMap();}
  }
  private focusMap(){this.root?.querySelector<HTMLCanvasElement>('#corridor-map')?.focus({preventScroll:true});}
  private setNotice(message:string){this.notice=message;const el=this.root?.querySelector('#corridor-notice');if(el)el.textContent=translateText(message);}

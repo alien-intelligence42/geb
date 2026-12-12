@@ -32,6 +32,16 @@ Open the address printed by Vite. Vite proxies `/api` and WebSocket requests to 
 
 Use `GEB_PORT` to change the backend port and `GEB_DATA_DIR` to change the data directory, which defaults to `data/`. If you change the backend port, update the Vite proxy accordingly.
 
+## Brookside Garden and quiet mode
+
+The Expedition Map is available next to Run History on the title screen. After accepting a quest, look for a gold marker on the map or choose a destination in the quest list to walk there. The ten regions share a twilight cloister with distinct obstacles and trial routes.
+
+Open **Brookside Garden** from the local title screen or click the pond in the Guild courtyard. Tap a channel to turn it clockwise and carry spring water to the buds. Connect every channel to finish a plot. You can also move between tiles with the arrow keys and turn one with Enter or Space. Hints highlight a tile, and Undo lets you try another route.
+
+The flow counter shows how many tiles have water. Press Ctrl + Z or Command + Z on the board to undo a turn. Each board size (3 × 3, 4 × 4 or 5 × 5) keeps its own unfinished plot in this browser. The first six completed plots unlock six flowers. Select one in the album to feature it by the pond, then keep growing new plots at your own pace. The garden is untimed and independent of benchmark scores.
+
+The moon button softens colors and reduces motion. During an original adventure started by a human, the pause button stops the session clock. Entering the garden from the map pauses a running adventure until you return. Agent sessions, including human takeovers, imported tasks and Challenge mode keep their original time limits.
+
 ## A new playable expedition: Corridor of Other Laws
 
 Choose “New expedition · Corridor of Other Laws” on the home screen to start an independently saved expedition. The main story also enters the same corridor map after you hand in the rubbings. Progress through these two entrances is saved separately.
@@ -249,6 +259,7 @@ All table paths start with `/api/v1`. The WebSocket endpoint is `/api/v1/session
 
 ```sh
 cargo test --workspace
+npm run test:web
 npm run build
 npx playwright install chromium
 npm run test:e2e
