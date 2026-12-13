@@ -1,5 +1,5 @@
-const CACHE="geb-guild-3fc1b847b3cec95e";
-const FILES=["index.html","engine/geb-browser.wasm?v=ed1751531aae5387","assets/browser-api-BY6rtMTB.js","assets/browser-store-B7stFba8.js","assets/compass-CJe_EV7S.svg","assets/courtyard-dusk-D7YmxlsL.webp","assets/expedition-dusk-DTSaO4e8.webp","assets/guild-dusk-CrZtXUiz.webp","assets/index-C-7bQUQg.css","assets/index-N5gx7DUt.js"];
+const CACHE="geb-guild-193012ae406ca43c";
+const FILES=["index.html","engine/geb-browser.wasm?v=ed1751531aae5387","assets/browser-api-BY6rtMTB.js","assets/browser-store-B7stFba8.js","assets/compass-CJe_EV7S.svg","assets/courtyard-dusk-D7YmxlsL.webp","assets/expedition-dusk-DTSaO4e8.webp","assets/guild-dusk-CrZtXUiz.webp","assets/index-BPT9pcen.css","assets/index-CzwirMMR.js"];
 // Generated builds prepend CACHE and FILES. All URLs are relative to the
 // worker's directory so a repository Pages site works under /geb/ as well.
 const root = new URL('./', self.location);
