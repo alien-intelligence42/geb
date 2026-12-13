@@ -61,7 +61,7 @@ test('The map and adventure controls stay on one screen after resizing', async (
   for (const [width, height, minMapWidth = 0] of sizes) {
     await test.step(`${width} × ${height}`, async () => {
       await page.setViewportSize({ width, height });
-      const controls = ['#world', '#meet-mentor', '.journal-link', '.garden-link', '#open-details'];
+      const controls = ['#world', '#meet-mentor', '.journal-link', '.garden-link', '#open-details', '.game-toolbar [data-music]', '#sound-toggle'];
       if (width === 390) controls.push('[data-move]', '#touch-interact');
       for (const selector of [...controls, '[data-quest-entity]']) {
         const matches = page.locator(selector);
@@ -91,7 +91,8 @@ test('Nearby characters offer the same action by keyboard and on the map', async
   for (const y of [8, 7, 6]) {
     await page.keyboard.press('w');
     await expect(page.locator('#coordinates')).toHaveText(`07 : 0${y}`);
-    if (y > 6) await expect(prompt).toBeHidden();
+    if (y === 8) await expect(prompt).toBeHidden();
+    else await expect(prompt).toBeVisible();
   }
   await expect(prompt.locator('kbd')).toBeVisible();
   await expect(prompt.locator('kbd')).toHaveText('E');
@@ -104,12 +105,16 @@ test('Nearby characters offer the same action by keyboard and on the map', async
   await expect(prompt).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#coordinates')).toHaveText('06 : 06');
-  await expect(prompt).toBeHidden();
-  await page.keyboard.press('ArrowRight');
-  await expect(prompt).toBeVisible();
+  await expect(prompt).toContainText('Talk to Eileen');
   await page.keyboard.press('e');
   await page.locator('#accept-quest').click();
-  await expect(prompt).toBeHidden();
+  await expect(prompt).toContainText('Ask Eileen');
+  const actions = await page.locator('#metric-actions').textContent();
+  await prompt.click();
+  await expect(page.locator('#panel[open] .challenge-prompt')).toContainText('Milo');
+  await expect(page.locator('#panel[open] #accept-quest')).toHaveCount(0);
+  await expect(page.locator('#metric-actions')).toHaveText(actions);
+  await page.keyboard.press('Escape');
 
   await tile(page, 3, 5);
   await expect(prompt).toContainText('Talk to Milo');
@@ -179,7 +184,7 @@ test.describe('Touch controls', () => {
     await expect(page.locator('#world-title')).toContainText('Tool Sanctum');
     const prompt = page.locator('#interaction-prompt');
     await expect(prompt).toContainText('Talk to Eileen');
-    await expect(prompt.locator('kbd')).toBeHidden();
+    await expect(prompt.locator('kbd')).toBeVisible();
     await prompt.tap();
     await page.locator('#accept-quest').tap();
     await expect(page.locator('[data-quest-entity="tool"]')).toBeEnabled();

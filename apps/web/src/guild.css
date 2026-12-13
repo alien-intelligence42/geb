@@ -152,6 +152,7 @@ kbd {
 
 #interaction-prompt {
   position: absolute;
+  z-index: 2;
   transform: translate(-50%, calc(-100% - 9px));
   width: max-content;
   max-width: 42%;
@@ -195,9 +196,8 @@ kbd {
 #interaction-prompt:hover { border-color: #fff1c1; background: #29406b; }
 #interaction-prompt:active { background: #101d37; }
 @media (pointer: coarse) {
-  #interaction-prompt { min-height: 44px; padding-inline: 10px 6px; gap: 2px; font-size: .8125rem; }
-  #interaction-prompt kbd { display: none; }
-  #interaction-prompt svg { display: block; }
+  #interaction-prompt { min-height: 44px; padding-inline: 6px 9px; gap: 5px; font-size: .8125rem; }
+  #interaction-prompt kbd { min-width: 21px; font-size: .8125rem; }
 }
 
 .section-heading { justify-content: space-between; min-height: 24px; }
@@ -586,7 +586,7 @@ kbd {
 }
 
 #app .game-toolbar .icon-button { flex: none; color: var(--subtext); }
-#app [data-quiet][aria-pressed="true"] { color: #f5d89f; background: #34435b; border-color: #a0906d; }
+#app :is([data-quiet], [data-music])[aria-pressed="true"] { color: #f5d89f; background: #34435b; border-color: #a0906d; }
 #map-hint { min-width: 0; }
 .quest-list li > div { flex: 1; min-width: 0; }
 .quest-list li > svg { width: 15px; margin-left: auto; color: #c5d3d3; }

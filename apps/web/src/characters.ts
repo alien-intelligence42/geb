@@ -30,14 +30,71 @@ const face = [
   '...##sSSSSSSSs##...',
   '.....##ssssss##....',
 ];
+// The profile looks east. Keep the eye clear of the fringe and the staff.
 const profile = [
-  '.#hhhhhhhsSSSSssh#.',
-  '.#hhhhshsSSSS##s#..',
-  '.#hhhsshsSSSS##s#..',
-  '..#hhhshsSSSS##Ss#.',
-  '..#hhhhhssSSrrss#..',
-  '...##hhhsSSSSss#...',
-  '.....##ssssss##....',
+  '.#HHHHHhHHHHhHHHHh#',
+  '#hHHHhHHHHHhHsHhh#.',
+  '.#hHHHhhHHhhsSssh#.',
+  '.#hhhssshHhsSSSG#s#',
+  '.#hhhsSshhsSSSS##s#',
+  '..#hhhsShhsSSSS##Ss#',
+  '..#hhhhhhssSSSrrss#',
+  '...#hhhhhsSSSSSSs#.',
+  '....###h##ssssss#..',
+];
+const sideCoat = [
+  '...#ccCCCCCCCcc#.',
+  '..#cCCttttCCCCc#.',
+  '..#cccccccccctc#.',
+  '..#bBBLLBBbBcgg#.',
+  '..#BLBbbbBBbBbG#.',
+  '.#bLBbBBBbBbBbg#.',
+  '.#bBBbBLBbBbBbg#.',
+  '.#bBBbBLBbBbdgg#.',
+  '.#bddbLBBbdddGb#.',
+  '.#bbb#sSs#BBbBb#.',
+  '..###b###bbbbb#..',
+];
+const sideRobe = [
+  '..#LBbBBbBBBgc#..',
+  '.#LBBbBBbBBBgC#..',
+  '.#LBBbBBbBBBgC#..',
+  '#LBBbbBBbBBBbgc#.',
+  '#BbbgggggggggGg#.',
+  '.#ggg##########..',
+  '..###............',
+];
+const sideBoot = [
+  '#bbb#..',
+  '#BBb#..',
+  '#ddd#..',
+  '#gAa#..',
+  '#daa##.',
+  '#daAAa#',
+  '#######',
+];
+const backCoat = [
+  '.#bbbbbbbbbb#.',
+  '#LBbBBBBBBbBL#',
+  '#BBbBBBBBBbBB#',
+  '#BBbBBBBBBbBB#',
+  '#bbbaaaaaabbb#',
+  '.#BbddddddbB#.',
+  '.#bbb####bbb#.',
+];
+const braid = [
+  '...#lhhHhl#..',
+  '.#HHHhHHHHh#.',
+  '#hHHhHHhHHHh#',
+  '#HHhHHhHHhHh#',
+  '.#hHHhHHhHh#.',
+  '..#hhGGhhh#..',
+  '...#gggg#....',
+  '...#hlHHh#...',
+  '...#HHhlH#...',
+  '....#hHHh#...',
+  '.....#hh#....',
+  '......##.....',
 ];
 const coat = [
   '...##cccccccc##...',
@@ -67,10 +124,12 @@ const tousled = [
   '.#hhHhhhHhhhHhhhh#.',
 ];
 const nape = [
-  '#hHhhHhhhHhhHhHHh#.',
-  '.#hhhhHhhhhhhhHhh#.',
-  '.#hhhhhHhhhhhhhhh#.',
-  '..#hhhhhhhhh#hhh#..',
+  '.#HHHHHlHHHHHhHHH#.',
+  '.#hHHhHHHHhHHHHHh#.',
+  '.#hHHhHHHhHHHhHHh#.',
+  '.#hhHHhHHHhHhhHhh#.',
+  '.#hhhhhHhhHhhhhhh#.',
+  '..#hhhhhhhhhhhhh#..',
   '...#hh#hh#hhhh##...',
   '....##.#h##h##.....',
 ];
@@ -154,6 +213,8 @@ function makePose(kind: string, facing: string, stride: number, lift: number) {
   sprite.height = 40;
   const ctx = sprite.getContext('2d')!;
   ctx.translate(24, 23);
+  const side = facing === 'left' || facing === 'right';
+  const back = facing === 'up';
   if (facing === 'left') ctx.scale(-1, 1);
   const [h, H, hairLight, b, B, L, c, C, t] = clothing[kind] ?? clothing.human;
   const colors: Record<string, string> = {
@@ -172,7 +233,7 @@ function makePose(kind: string, facing: string, stride: number, lift: number) {
     });
   };
 
-  const boot = ['#bbb#', '#BBb#', '#ddd#', '#gAa#', '#dad#', '#daaa#', '######'];
+  const boot = side ? sideBoot : ['#bbb#', '#BBb#', '#ddd#', '#gAa#', '#dad#', '#daaa#', '######'];
   // Keep the upper legs connected as the torso rises above the planted foot.
   paint(-6, 5, ['#bbb#..#bbb#', '#bbb#..#bbb#', '#bbb#..#bbb#']);
   paint(-6, 7 + stride, boot);
@@ -181,46 +242,72 @@ function makePose(kind: string, facing: string, stride: number, lift: number) {
   if (kind === 'robot') {
     Object.assign(colors, { b: '#16324b', B: '#7fa4ba', L: '#d6f0f4', t: '#aaffeb', C: '#44eec3' });
     paint(-10, -18, automaton);
-    if (facing === 'up') paint(-5, -9, ['BBBBBBBBBB','BLLBBBBLLB','BBBBBBBBBB']);
+    if (back) paint(-5, -9, ['BBBBBBBBBB','BLLBBBBLLB','BBBBBBBBBB']);
+    if (side) {
+      paint(-8, -11, ['LLLLBBb########', 'LBBLLBB#bbbbbb#', 'BbgGgbB#bbbttb#',
+        'BbGGgbB#bbbttb#', 'BbdggbB#bbbCCb#', 'BBBBBBB#bbbbbb#', 'BBBBBBb########']);
+      paint(-5, 0, ['#BBBBB#','#LBLLB#','#LBBbB#','#BBbbB#','.#bbb#.','.#ggg#.']);
+    }
     return sprite;
   }
 
   const hero = kind === 'human';
-  if (hero && facing !== 'up') paint(-21, -4 + stride, cape);
-  if (kind === 'mentor') {
+  if (hero && !back) paint(-21, -4 + stride, cape);
+  if (kind === 'mentor' && !side && !back) {
     for (const x of [-10, 5]) {
       paint(x, -7, ['#HHh#','#HLH#','#HHh#','#HLh#','#HHh#','#Hh#.','#h#..']);
     }
   }
-  paint(-9, -3, coat);
+  if (side) paint(-8, -3, sideCoat);
+  else {
+    paint(-9, -3, coat);
+    if (back && !hero) paint(-7, 1, backCoat);
+  }
   if (hero) {
-    paint(-9, -3, sleeves);
-    if (facing === 'up') {
+    if (!side) paint(-9, -3, sleeves);
+    if (back) {
       paint(-21, -4 + stride, cape);
       paint(-2, -2, ['gABBLB','dAABLB','.dAALB','..dAAL','...dgA']);
       paint(0, 3, satchel);
+    } else if (side) {
+      paint(-5, -1, ['....#aA#', '...#aA#.', '..#aA#..', '.#aA#...', '#aA#....']);
+      paint(-10, 3, satchel);
+      paint(-3, 0, ['.###..','#wWW#.', '#wwwW#', '#swws#', '.#da#.', '.#gd#.', '.#sS#.', '..##..']);
     } else {
       paint(-5, -2, ['bLBBLBBBag','bLBBLBBAad','bLBBLBAad.','bLBBGAad..','bLBBAad...','bLBAad....']);
       paint(-9, 3, satchel);
     }
     paint(-22, -6, scarf);
   } else if (kind === 'merchant' || kind === 'engineer') {
-    paint(-4, 1, ['dBBBBBBd','gBBBBBBg','dddddddd','dggggggd','dddGGddd','dddddddd','dggddggd','dddddddd']);
+    if (side) paint(3, 1, ['dBBBd','gBBBg','ddddd','dgggd','ddGGd','ddddd','dggdd','ddddd']);
+    else if (!back) paint(-4, 1, ['dBBBBBBd','gBBBBBBg','dddddddd','dggggggd','dddGGddd','dddddddd','dggddggd','dddddddd']);
   } else if (kind === 'mentor') {
-    paint(-7, 5, ['..LBBbgGbBBL..','.bLBBbgGbBBLb.','#LBBBbgGbBBBL#','#LBBBbgGbBBBL#','#BbbbggGggbbB#','.#gggggggggg#.','..##########..']);
+    if (side) {
+      paint(-8, 5, sideRobe);
+      paint(6, 1, ['#Bb#..', '#BLb##', '#BBBgS', '.###gs']);
+      paint(-10, -5, ['#HHlh#','#hHHh#','#hHHh#','.#gg#.', '.#lHh#', '..#hH#','...##.']);
+    } else {
+      paint(-7, 5, ['..LBBbgGbBBL..','.bLBBbgGbBBLb.','#LBBBbgGbBBBL#','#LBBBbgGbBBBL#','#BbbbggGggbbB#','.#gggggggggg#.','..##########..']);
+    }
     paint(8, -12, ['...G...', '..#G#..', '.#GLB#.', '#GLBBb#', '.#BBb#.', '..#b#..', '.#gGg#.', '..#g#..']);
     for (let y = -4; y <= 12; y++) paint(10, y, ['#g#']);
+    if (side) paint(9, 2, ['.###.', 'gSSs#', 'gss#.', '.##..']);
   }
 
   paint(-10, hero ? -21 : -19, hero ? tousled : hair);
-  if (facing === 'up') {
-    paint(-10, hero ? -10 : -9, nape);
+  const cheek = hero ? -10 : -9;
+  if (back) {
+    paint(-10, cheek - 2, nape);
+    if (kind === 'mentor') paint(-7, -7, braid);
   } else {
-    paint(-10, hero ? -10 : -9, facing === 'left' || facing === 'right' ? profile : face);
+    if (side) paint(-10, cheek - 2, profile);
+    else paint(-10, cheek, face);
     if (kind === 'engineer') {
-      paint(-9, -16, ['...#####.#####...', '..#Ggggg#Ggggg#..','ddgGLBbgdgGLBbgdd','ddgLBbbgdgLBbbgdd','..#gggg#.#gggg#..']);
+      if (side) paint(-9, -16, ['..........#####..', '.........#Ggggg#.', 'dddaagdddgGLBbgdd', 'ddddgGdddgLBbbgdd','.........#gggg#..']);
+      else paint(-9, -16, ['...#####.#####...', '..#Ggggg#Ggggg#..','ddgGLBbgdgGLBbgdd','ddgLBbbgdgLBbbgdd','..#gggg#.#gggg#..']);
     } else if (kind === 'merchant') {
-      paint(-6, -5, ['hHssSSSSssHh','hHlHHhhHHlHh','.hHHHhhHHHh.','..hhHHHHhh..','....hhhh....']);
+      if (side) paint(-1, -5, ['hHssSSssHh','hHlHHhhHHh','.hHHHHHhh.','..hhHHHh..','....hhh...']);
+      else paint(-6, -5, ['hHssSSSSssHh','hHlHHhhHHlHh','.hHHHhhHHHh.','..hhHHHHhh..','....hhhh....']);
     } else if (kind === 'mentor') {
       paint(-10, -14, ['..g..', '.gGg.', 'ggGgg', '.gGg.', '..g..']);
     }

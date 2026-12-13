@@ -75,3 +75,25 @@ test('Short phones can use the touch row and the character prompt after rotation
   await prompt.tap();
   await expect(page.locator('#answer-input')).toBeVisible();
 });
+
+test('On small screens Eileen’s prompt leaves the portal and the three trials tappable', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#start-human').tap();
+  await page.locator('#meet-mentor').tap();
+  await page.locator('#accept-quest').tap();
+  const prompt = page.locator('#interaction-prompt');
+  await expect(prompt).toContainText('Ask Eileen');
+  for (const [width, height] of [[320, 480], [480, 320]]) {
+    await page.setViewportSize({width, height});
+    await expect(prompt).toBeInViewport({ratio: 1});
+    await expect(prompt.locator('kbd')).toBeVisible();
+    expect(await page.locator('#world').evaluate(canvas => {
+      const rect = canvas.getBoundingClientRect();
+      return [[7, 2], [3, 4], [12, 4], [12, 7.7]].every(([x, y]) =>
+        document.elementFromPoint(rect.x + (x + .5) * rect.width / 16, rect.y + (y + .5) * rect.height / 12) === canvas
+      );
+    })).toBe(true);
+  }
+  await prompt.tap();
+  await expect(page.locator('#mentor-guide')).toBeVisible();
+});

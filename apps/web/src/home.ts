@@ -32,6 +32,7 @@ export function homeMenu({ connected, offline, canResume, tasks, environments }:
         <div class="menu-tools">
           ${languageMenu()}
           <button class="menu-sound" data-quiet aria-label="静谧模式">${icon('moon')}</button>
+          <button class="menu-sound" data-music aria-label="开启背景音乐"></button>
           <button class="menu-sound" data-sound aria-label="开启游戏音效"></button>
         </div>
       </header>

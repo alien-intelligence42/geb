@@ -29,6 +29,7 @@ export const guildLayout = `
         <span class="runes-chip">${icon('gem')} <span id="rune-count"></span></span>
         <button class="icon-button" id="clock-pause" hidden></button>
         <button class="icon-button" data-quiet aria-label="静谧模式">${icon('moon')}</button>
+        <button class="icon-button" data-music aria-label="开启背景音乐"></button>
         <button class="icon-button" id="sound-toggle" data-sound aria-label="开启游戏音效"></button>
       </div>
     </div>

@@ -12,8 +12,35 @@ const T = 32, W = 512, H = 384;
 function entityLift(entity: Entity) {
   return entity.kind === 'engineer' ? 10 : 0;
 }
-export function nearbyEntity({player, entities}: WorldScene['world_view']) {
-  return entities.find(({position}) => Math.abs(player.x - position.x) + Math.abs(player.y - position.y) <= 1);
+const people = new Set(['mentor', 'merchant', 'engineer']);
+function facing(from: Position, to: Position) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+  return dy < 0 ? 'up' : 'down';
+}
+
+export function walkable(world: WorldScene['world_view'], x: number, y: number) {
+  const tile = world.tiles[y]?.[x];
+  return tile != null && tile !== 1 && tile !== 2 && !world.entities.some(e => e.position.x === x && e.position.y === y);
+}
+
+// The simulation requires an adjacent tile. Offer the conversation one step
+// earlier if the player can walk that last step, including diagonal approaches.
+export function nearbyEntity(world: WorldScene['world_view'], available?: (e: Entity) => boolean) {
+  const {player, entities} = world;
+  let approach: Entity | undefined;
+  for (const entity of entities) {
+    const dx = entity.position.x - player.x, dy = entity.position.y - player.y;
+    const distance = Math.abs(dx) + Math.abs(dy);
+    if (distance > 2 || (available && !available(entity))) continue;
+    if (distance === 1) return entity;
+    if (distance !== 2 || !people.has(entity.kind)) continue;
+    if ((dx && walkable(world, player.x + Math.sign(dx), player.y)) ||
+        (dy && walkable(world, player.x, player.y + Math.sign(dy)))) {
+      approach ??= entity;
+    }
+  }
+  return approach;
 }
 export class WorldRenderer {
  private ctx: CanvasRenderingContext2D;
@@ -26,6 +53,7 @@ export class WorldRenderer {
  private last = 0;
  private hovered: string | null = null;
  private prompted?: string;
+ private turn?: string;
  private motion = matchMedia('(prefers-reduced-motion: reduce)');
  private reduced = this.motion.matches;
  private stillFrame = '';
@@ -96,6 +124,7 @@ export class WorldRenderer {
   return Math.abs(x-(this.companionAt.x*T+16))<12&&Math.abs(y-(this.companionAt.y*T+8))<14;
  }
  set(o: WorldScene) {
+  this.turn = undefined;
   if (!this.o || this.o.run_id !== o.run_id) {
    this.at = { ...o.world_view.player };
    this.companionAt = null;
@@ -103,11 +132,17 @@ export class WorldRenderer {
   this.o = o;
   this.stillFrame = '';
  }
+ face(target: Position) {
+  if (!this.o) return;
+  this.turn = facing(this.o.world_view.player, target);
+  this.stillFrame = '';
+ }
  // Use the sprite's map coordinates so the prompt stays attached on resize.
  positionPrompt(button: HTMLButtonElement, entity?: Entity) {
   this.prompted = entity?.id;
   button.hidden = !entity;
   if (!entity || !this.o) return;
+  button.dataset.entity = entity.id;
   const {x, y} = entity.position;
   const player = this.o.world_view.player;
   // Keep the tile occupied by the player clear, even on the portal's north edge.
@@ -120,7 +155,10 @@ export class WorldRenderer {
   button.style.setProperty('--sprite-y', top + .5 * T / H * 100 + '%');
   // On tiny maps edge rows lack space for the full-height touch target.
   const nearEdge = below ? y >= 8 : y < 5;
-  if (entity.kind !== 'portal' && nearEdge) {
+  if (entity.kind === 'mentor' && this.o.world_view.id === 'guild') {
+   // Leave the portal above Eileen tappable even on the smallest screens.
+   button.dataset.compact = player.x > x ? 'left' : 'right';
+  } else if (entity.kind !== 'portal' && nearEdge) {
    button.dataset.compact = player.x !== x ? 'below' : x < this.o.world_view.width / 2 ? 'right' : 'left';
   } else delete button.dataset.compact;
  }
@@ -249,7 +287,7 @@ export class WorldRenderer {
    this.diamond(p.x*T+16, p.y*T+16, 2.5, '#ffe5a6');
   }
   const entities=this.o?.world_view.entities??[{id:'guild_portal',kind:'portal',position:{x:7,y:2},name:'公会传送门',challenge_id:null,completed:false},{id:'mentor',kind:'mentor',position:{x:7,y:5},name:'公会导师',challenge_id:null,completed:false}];
-  const nearby = this.o && nearbyEntity(this.o.world_view);
+  const nearby = this.o && (entities.find(e => e.id === this.prompted) ?? nearbyEntity(this.o.world_view));
   for(const e of entities){
    const x=e.position.x*T+16, y=e.position.y*T+18-entityLift(e);
    const order=this.o?.world_view.quest_order??[];const index=e.challenge_id?order.indexOf(e.challenge_id):-1;
@@ -285,7 +323,10 @@ export class WorldRenderer {
     this.rect(x+6,top-1,1,3,'#88beff');
    }
    else if(e.kind==='seal'){this.rect(x-12,y+3,25,10,'#767e72');this.rect(x-10,y,21,8,'#9fa996');this.diamond(x,y-7+Math.sin(t/600)*2,7,e.completed?'#b8ebbc':'#b4b0e5');this.diamond(x,y-8+Math.sin(t/600)*2,3,'#e4e0ff');}
-   else drawCharacter(c,x,y,e.kind,'down',t,false,this.reduced);
+   else {
+    const direction = this.o && nearby === e && people.has(e.kind) ? facing(e.position, this.o.world_view.player) : 'down';
+    drawCharacter(c,x,y,e.kind,direction,t,false,this.reduced);
+   }
    if(this.hovered===e.id || nearby === e){
     for (const dx of [-1,1]) for (const dy of [-1,1]) {
      const bx=x+dx*14, by=y-2+dy*17;
@@ -332,7 +373,11 @@ export class WorldRenderer {
   this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);
   const px=this.at.x*T+16,py=this.at.y*T+18;
   const arrival = this.o?.world_view.id === 'guild' && this.o.seq === 0;
-  drawCharacter(c,px,py,this.o?.actor==='human'?'human':'robot',arrival?'up':this.o?.world_view.facing??'down',t,moving,this.reduced);
+  const talk = nearby && people.has(nearby.kind) && (!moving || this.reduced) && !this.route.length &&
+    Math.abs(nearby.position.x-target.x) + Math.abs(nearby.position.y-target.y) === 1;
+  const direction = this.turn ?? (talk && this.o?.actor === 'human' ? facing(target, nearby.position)
+    : arrival ? 'up' : this.o?.world_view.facing ?? 'down');
+  drawCharacter(c,px,py,this.o?.actor==='human'?'human':'robot',direction,t,moving,this.reduced);
   if(!this.reduced)for(let i=0;i<5;i++){const x=50+(i*61)%420+Math.sin(t/3200+i)*8,y=45+(i*43)%280+Math.cos(t/2500+i)*6;this.rect(x,y,1,1,`rgba(219,235,168,${.22+Math.sin(t/1400+i)*.18})`);}
   const shade=c.createRadialGradient(256,190,130,256,190,310);shade.addColorStop(0,'transparent');shade.addColorStop(1,'#111e284d');c.fillStyle=shade;c.fillRect(0,0,W,H);
   this.ctx.imageSmoothingEnabled=false;

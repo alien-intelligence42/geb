@@ -4,12 +4,13 @@ import { icon } from './icons';
 import { homeMenu } from './home';
 import { guildLayout } from './guild';
 import { Garden } from './garden';
-import { blockedReason, guidance, interactionLabel } from './guidance';
+import { GuildMusic } from './guild-music';
+import { blockedReason, directions, guidance, interactionLabel, nextTrial } from './guidance';
 import { ArcadeView } from './arcade';
 import { JourneyLog, type JourneyContext } from './journey';
 import { CorridorView } from './corridor';
 import { arcMarkup, mountArc, arcAnswer, resetArcDrafts, restoreArcSubmission } from './arc';
-import { nearbyEntity, WorldRenderer } from './world';
+import { nearbyEntity, walkable, WorldRenderer } from './world';
 import { drawCharacter } from './characters';
 import { replayTimes } from './replay-time';
 import { pages, saveKey } from './runtime';
@@ -42,6 +43,12 @@ if (pages) window.addEventListener('storage', event => {
 const renderer=new WorldRenderer($('#world'));
 const promptButton = $<HTMLButtonElement>('#interaction-prompt');
 const garden = new Garden();
+const music = new GuildMusic();
+let musicEnabled = localStorage.getItem(saveKey('music')) !== 'false';
+// Start from a play gesture, never from a menu redraw or a save lookup.
+function playMusic() {
+  if (musicEnabled) music.setEnabled(true);
+}
 let manualAdventure = false;
 let pausedAt = 0;
 let gardenPausedRun = '';
@@ -208,6 +215,7 @@ function refreshGarden() {
 }
 
 async function openGarden() {
+  playMusic();
   if (busy || openingGarden || panelType === 'garden') return;
   const origin = panelType;
   gardenPausedRun = '';
@@ -277,6 +285,7 @@ async function leaveCurrentRun() {
 async function start(actor:string,options:Record<string,unknown>={}){
  if (entering) return;
  if(!ready){toast(pages ? '正在加载游戏…' : '游戏服务尚未连接，请先启动 Rust 后端。');return;}
+ playMusic();
  entering = true;
  dialog.setAttribute('aria-busy', 'true');
  generation++;stopWalking();auto=false;
@@ -309,10 +318,13 @@ function accept(o:Observation,events:Frame['events'],action:Action|null=null){
  render();
  if(!isReplay&&o.actor==='human'&&events.some(e=>e.kind==='quest.started')){showPanel('dialogue',`${panelHeader('THE GUILD · QUEST','公会导师 · 艾琳')}<p class="challenge-prompt">${esc(o.message)}</p><button id="accept-quest" class="button primary full" autofocus>接受委托</button>`);$('#accept-quest').onclick=()=>{closePanel();$('#world').focus();};}
 }
+function interactionTarget(o: Observation) {
+  return nearbyEntity(o.world_view, e => !blockedReason(o, e));
+}
 function syncGuidance() {
   const o = observation;
-  const target = o?.actor === 'human' && o.status === 'RUNNING' && !isReplay && !renderer.route.length
-    ? nearbyEntity(o.world_view) : undefined;
+  const target = o?.actor === 'human' && o.status === 'RUNNING' && !isReplay && renderer.route.length <= 1
+    ? interactionTarget(o) : undefined;
   const label = o && target ? interactionLabel(o, target) : '';
   renderer.destination = guidance(o, isReplay, target);
   const text = translateText(label);
@@ -410,12 +422,27 @@ async function control(op: string) {
 function pathTo(target:Position,adjacent=false):Position[]{
  if(!observation)return [];const w=observation.world_view;const queue:{p:Position;path:Position[]}[]=[{p:w.player,path:[]}];const seen=new Set<string>();
  while(queue.length){const {p,path}=queue.shift()!;if(Math.abs(p.x-target.x)+Math.abs(p.y-target.y)<=(adjacent?1:0))return path;
-  for(const [dx,dy] of [[0,-1],[-1,0],[1,0],[0,1]]){const n={x:p.x+dx,y:p.y+dy},key=`${n.x},${n.y}`;if(seen.has(key)||n.x<0||n.x>=w.width||n.y<0||n.y>=w.height||[1,2].includes(w.tiles[n.y][n.x])||w.entities.some(e=>e.position.x===n.x&&e.position.y===n.y))continue;seen.add(key);queue.push({p:n,path:[...path,n]});}
+  for (const [dx,dy] of [[0,-1],[-1,0],[1,0],[0,1]]) {
+    const n = {x:p.x+dx, y:p.y+dy}, key = `${n.x},${n.y}`;
+    if (seen.has(key) || !walkable(w, n.x, n.y)) continue;
+    seen.add(key);
+    queue.push({p:n, path:[...path,n]});
+  }
  }return [];
 }
 function stopWalking() {
   walkGeneration++;
   renderer.route = [];
+}
+function askMentor(o: Observation) {
+  const next = nextTrial(o);
+  showPanel('dialogue', `${panelHeader('THE GUILD · QUEST','公会导师 · 艾琳')}
+    <p class="challenge-prompt">${esc(directions(o, next))}</p>
+    <button class="button primary full" id="mentor-guide" autofocus>带我去</button>`);
+  $('#mentor-guide').onclick = () => {
+    closePanel();
+    renderer.onEntity(next?.id ?? 'guild_portal');
+  };
 }
 async function walk(target: Position, entity?: Entity) {
   const o = observation;
@@ -441,7 +468,11 @@ async function walk(target: Position, entity?: Entity) {
       renderer.route.shift();
       await sleep(110);
     }
-    if (entity && ticket === walkGeneration) await act({ type:'interact', params:{ entity_id:entity.id } });
+    if (entity && ticket === walkGeneration && observation?.run_id === o.run_id && observation.status === 'RUNNING') {
+      renderer.face(entity.position);
+      if (entity.kind === 'mentor' && observation.progress.quest_started) askMentor(observation);
+      else await act({ type:'interact', params:{ entity_id:entity.id } });
+    }
   } finally {
     if (ticket === walkGeneration) renderer.route = [];
     // A cancelled walk can also leave us beside an objective.
@@ -469,7 +500,7 @@ function interact() {
   if (!observation) { home(); return; }
   if (observation.status === 'PAUSED' && observation.actor === 'human' && !isReplay) { void control('resume'); return; }
   if (observation.challenge) { resumeChallenge(); return; }
-  const target = nearbyEntity(observation.world_view);
+  const target = interactionTarget(observation) ?? nearbyEntity(observation.world_view);
   if (target) void walk(target.position, target);
   else toast('先走近 NPC 或机关，再按 E 交互。');
 }
@@ -736,7 +767,7 @@ async function library() {
       if (!button || button.disabled) return;
       const {resume, replay, export: id} = button.dataset;
       if (resume) return restoreLast(resume);
-      if (replay) return loadReplay(replay);
+      if (replay) { playMusic(); return loadReplay(replay); }
       if (id) {
         try {
           const data = await api(`/sessions/${id}/replay`, 'GET', undefined, {Authorization:`Bearer ${credentials[id]}`});
@@ -753,6 +784,7 @@ async function loadReplay(id:string){try{auto=false;generation++;stopWalking();c
 async function restoreLast(requestedId?:string){
  if (entering) return;
  const id=requestedId ?? liveSessionId;if(!id||!credentials[id]){toast('此浏览器没有可恢复的会话凭据。');return;}
+ playMusic();
  entering = true;
  dialog.setAttribute('aria-busy', 'true');
  auto=false;generation++;stopWalking();
@@ -829,10 +861,14 @@ function move(dx: number, dy: number) {
   // Holding a direction against a character should leave the action prompt
   // visible without repeatedly sending invalid moves.
   const o = observation;
-  if (o?.actor === 'human' && !o.challenge) {
+  if (o?.actor === 'human' && o.status === 'RUNNING' && !isReplay && !o.challenge) {
     const { player } = o.world_view;
-    const target = nearbyEntity(o.world_view);
-    if (target && target.position.x === player.x + dx && target.position.y === player.y + dy) return;
+    const x = player.x + dx, y = player.y + dy;
+    if (!walkable(o.world_view, x, y)) {
+      renderer.face({x, y});
+      syncGuidance();
+      return;
+    }
   }
   void act({type:'move',params:{dx,dy}});
 }
@@ -844,6 +880,19 @@ $('#pause').onclick=()=>{if(isReplay){if(auto){auto=false;generation++;render();
 $('#step').onclick=()=>{auto=false;generation++;if(isReplay){replayIndex=Math.min(replayIndex+1,replayFrames.length-1);replayFrame();}else if(observation?.status==='PAUSED'){void api(`/sessions/${observation.run_id}/resume`,'POST',{}).then(r=>{accept(r.observation,r.events);return agentStep();}).catch(e=>toast(e.message));}else void agentStep();};
 $('#takeover').onclick=()=>{auto=false;generation++;void control('takeover');};$('#end-run').onclick=()=>void control('cancel');$('#log-filter').onchange=renderLog;
 function syncSoundControls() {
+  const musicLabel = translateText(musicEnabled ? '关闭背景音乐' : '开启背景音乐');
+  document.querySelectorAll<HTMLButtonElement>('[data-music]').forEach(button => {
+    button.setAttribute('aria-pressed', String(musicEnabled));
+    button.setAttribute('aria-label', musicLabel);
+    button.title = musicLabel;
+    button.innerHTML = icon(musicEnabled ? 'music' : 'musicOff');
+    button.onclick = () => {
+      musicEnabled = !musicEnabled;
+      music.setEnabled(musicEnabled);
+      try { localStorage.setItem(saveKey('music'), String(musicEnabled)); } catch { /* This visit only. */ }
+      syncSoundControls();
+    };
+  });
   const label = translateText(sound ? '关闭游戏音效' : '开启游戏音效');
   document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach(button => {
     button.setAttribute('aria-pressed', String(sound));

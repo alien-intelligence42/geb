@@ -32,16 +32,30 @@
 .game-window { grid-area: map; align-self: center; }
 .world-stage { container: map / inline-size; }
 #interaction-prompt { top: var(--normal-y); }
-@container map (width < 290px) {
+@container map (width < 350px) {
   #interaction-prompt { padding: 3px 5px; font-size: .75rem; gap: 3px; }
   #interaction-prompt svg { display: none; }
   #interaction-prompt kbd { min-width: 16px; padding: 1px; font-size: .75rem; }
   /* Keep the pointer on the character as the map rotates or resizes. */
   #interaction-prompt[data-compact] { top: var(--sprite-y); }
   #interaction-prompt[data-compact="right"] { transform: translate(calc(6.25cqw + 5px), -50%); }
-  #interaction-prompt[data-compact="left"] { transform: translate(calc(-100% - 6.25cqw - 5px), -50%); }
+  #interaction-prompt[data-compact="left"] {
+    max-width: calc(40.625% - 9px);
+    transform: translate(calc(-100% - 6.25cqw - 5px), -50%);
+  }
   #interaction-prompt[data-compact="right"]::after { top: calc(50% - 6px); right: 100%; transform: rotate(90deg); }
   #interaction-prompt[data-compact="left"]::after { top: calc(50% - 6px); left: 100%; transform: rotate(-90deg); }
+  /* In the Guild the clear strip between the two eastern stations spans
+     rows 5–7. Lower the bubble while keeping its pointer beside Eileen. */
+  #interaction-prompt[data-entity="mentor"]:is([data-compact="left"], [data-compact="right"]) {
+    top: calc(var(--sprite-y) + 4.6875cqw);
+    min-height: clamp(34px, 17.5cqw, 44px);
+    line-height: 1.1;
+    padding-block: 2px;
+  }
+  #interaction-prompt[data-entity="mentor"]:is([data-compact="left"], [data-compact="right"])::after {
+    top: calc(50% - min(4.6875cqw, 11px) - 6px);
+  }
   #interaction-prompt[data-compact="below"] { transform: translate(-50%, calc(3.125cqw + 7px)); }
   #interaction-prompt[data-compact="below"]::after { top: auto; bottom: 100%; transform: rotate(180deg); }
 }
