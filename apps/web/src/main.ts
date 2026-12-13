@@ -198,6 +198,7 @@ function home() {
       ${panelHeader('THE GUILD','冒险手册')}
       <p class="challenge-prompt">点地图上的导师艾琳接受委托。跟随金色标记收集三枚符文，最后点亮传送门。</p>
       <p class="challenge-prompt">点击目标可以自动走近。也可以用方向键或 WASD 移动，按 E 交互。</p>
+      <p class="challenge-prompt">按住 Shift 再按方向键或 WASD 可以原地转身。触屏上长按方向按钮即可。</p>
       <p class="challenge-prompt">打开地图探索十个区域，或到溪畔花园转动水渠。月亮按钮可以减少动态。</p>
       <div class="setup-note">进度自动保存在当前浏览器。清除网站数据会删除存档。</div>`);
   } else $('#open-benchmarks').onclick = () => taskCatalog();
@@ -314,6 +315,10 @@ function accept(o:Observation,events:Frame['events'],action:Action|null=null){
  }
  if (isReplay || tuckedChallenge?.run !== o.run_id || tuckedChallenge.id !== o.challenge?.id) tuckedChallenge = null;
  observation=o;if(!isReplay)journey.observe(o);renderer.set(o);
+ if (isReplay && o.actor === 'human' && action?.type === 'interact') {
+   const target = o.world_view.entities.find(e => e.id === action.params.entity_id);
+   if (target) renderer.face(target.position);
+ }
  if(!seenSeq.has(o.seq)){seenSeq.add(o.seq);frames.push({seq:o.seq,timestamp_ms:Date.now(),observation:o,events,action});if(events.some(e=>e.kind==='challenge.finished'||e.kind==='run.finished'))beep();}
  render();
  if(!isReplay&&o.actor==='human'&&events.some(e=>e.kind==='quest.started')){showPanel('dialogue',`${panelHeader('THE GUILD · QUEST','公会导师 · 艾琳')}<p class="challenge-prompt">${esc(o.message)}</p><button id="accept-quest" class="button primary full" autofocus>接受委托</button>`);$('#accept-quest').onclick=()=>{closePanel();$('#world').focus();};}
@@ -856,25 +861,41 @@ $('#next-stop').onclick = () => {
 };
 $('#meet-mentor').onclick = () => renderer.onEntity('mentor');
 for (const button of [$('#interact'), $('#touch-interact'), promptButton]) button.onclick = interact;
-function move(dx: number, dy: number) {
+function move(dx: number, dy: number, turnOnly = false) {
   stopWalking();
-  // Holding a direction against a character should leave the action prompt
-  // visible without repeatedly sending invalid moves.
+  // Turning is local. It never walks into an NPC or spends an action.
   const o = observation;
   if (o?.actor === 'human' && o.status === 'RUNNING' && !isReplay && !o.challenge) {
     const { player } = o.world_view;
     const x = player.x + dx, y = player.y + dy;
-    if (!walkable(o.world_view, x, y)) {
+    if (turnOnly || !walkable(o.world_view, x, y)) {
       renderer.face({x, y});
       syncGuidance();
       return;
     }
   }
-  void act({type:'move',params:{dx,dy}});
+  if (!turnOnly) void act({type:'move',params:{dx,dy}});
 }
-document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>b.onclick=()=>{
+document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b => {
   const [dx,dy]=b.dataset.move!.split(',').map(Number);
-  move(dx,dy);
+  let hold: number | undefined;
+  let turned = false;
+  const cancelHold = () => window.clearTimeout(hold);
+  b.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    cancelHold();
+    turned = false;
+    hold = window.setTimeout(() => {
+      turned = true;
+      if (!dialog.open && !runDetails.open) move(dx, dy, true);
+    }, 350);
+  };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = cancelHold;
+  b.oncontextmenu = e => e.preventDefault();
+  b.onclick = e => {
+    if (!turned || e.detail === 0) move(dx, dy, e.shiftKey);
+    turned = false;
+  };
 });
 $('#pause').onclick=()=>{if(isReplay){if(auto){auto=false;generation++;render();}else void playReplay();return;}if(observation?.status==='PAUSED')void control('resume');else if(auto||observation?.actor==='human')void control('pause');else void runAgent();};
 $('#step').onclick=()=>{auto=false;generation++;if(isReplay){replayIndex=Math.min(replayIndex+1,replayFrames.length-1);replayFrame();}else if(observation?.status==='PAUSED'){void api(`/sessions/${observation.run_id}/resume`,'POST',{}).then(r=>{accept(r.observation,r.events);return agentStep();}).catch(e=>toast(e.message));}else void agentStep();};
@@ -933,7 +954,7 @@ window.addEventListener('keydown', e => {
   if (Object.hasOwn(moves, key)) {
     e.preventDefault();
     const [dx,dy] = moves[key];
-    move(dx,dy);
+    move(dx, dy, e.shiftKey);
   } else if (key === 'e' || key === ' ') {
     e.preventDefault();
     if (!e.repeat) interact();

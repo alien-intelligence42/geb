@@ -124,7 +124,13 @@ export class WorldRenderer {
   return Math.abs(x-(this.companionAt.x*T+16))<12&&Math.abs(y-(this.companionAt.y*T+8))<14;
  }
  set(o: WorldScene) {
-  this.turn = undefined;
+  // A local turn survives dialogue and pause updates on the same tile.
+  const previous = this.o?.world_view.player;
+  const player = o.world_view.player;
+  if (this.o?.run_id !== o.run_id || this.o.actor !== o.actor ||
+      previous?.x !== player.x || previous.y !== player.y || o.seq === 0) {
+   this.turn = undefined;
+  }
   if (!this.o || this.o.run_id !== o.run_id) {
    this.at = { ...o.world_view.player };
    this.companionAt = null;
@@ -373,10 +379,8 @@ export class WorldRenderer {
   this.at.x+=(target.x-this.at.x)*(this.reduced?1:dt);this.at.y+=(target.y-this.at.y)*(this.reduced?1:dt);
   const px=this.at.x*T+16,py=this.at.y*T+18;
   const arrival = this.o?.world_view.id === 'guild' && this.o.seq === 0;
-  const talk = nearby && people.has(nearby.kind) && (!moving || this.reduced) && !this.route.length &&
-    Math.abs(nearby.position.x-target.x) + Math.abs(nearby.position.y-target.y) === 1;
-  const direction = this.turn ?? (talk && this.o?.actor === 'human' ? facing(target, nearby.position)
-    : arrival ? 'up' : this.o?.world_view.facing ?? 'down');
+  // Only NPCs track the player. Proximity alone never changes the player's pose.
+  const direction = this.turn ?? (arrival ? 'up' : this.o?.world_view.facing ?? 'down');
   drawCharacter(c,px,py,this.o?.actor==='human'?'human':'robot',direction,t,moving,this.reduced);
   if(!this.reduced)for(let i=0;i<5;i++){const x=50+(i*61)%420+Math.sin(t/3200+i)*8,y=45+(i*43)%280+Math.cos(t/2500+i)*6;this.rect(x,y,1,1,`rgba(219,235,168,${.22+Math.sin(t/1400+i)*.18})`);}
   const shade=c.createRadialGradient(256,190,130,256,190,310);shade.addColorStop(0,'transparent');shade.addColorStop(1,'#111e284d');c.fillStyle=shade;c.fillRect(0,0,W,H);
